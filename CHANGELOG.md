@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1 - nutrition-scale server agent
+
+- Fix the deployed 1.0.0 agent being skipped when `Nutrition` had already been loaded by an
+  earlier Java agent: add `Can-Retransform-Classes: true`, scan
+  `Instrumentation.getAllLoadedClasses()` at premain, and retransform the target once if
+  present.
+- Offline transform test still passes; preload-agent test confirms retransform logs
+  `retransformed already-loaded zombie.characters.BodyDamage.Nutrition`.
+
 ## 1.0.0 - nutrition-scale server agent
 
 - Add `patches/nutrition-scale`: a server-only Java agent that scales the six

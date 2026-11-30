@@ -15,7 +15,9 @@
 
 ## 修改内容
 
-在 `Nutrition` 类加载时替换六个常量：
+在 `Nutrition` 类加载时替换六个常量；如果另一个 Java agent 在本 agent 之前已经加载了
+`Nutrition`，本 agent 会在 `premain` 中扫描已加载类并执行一次 retransform，避免因为 agent
+参数顺序而漏补丁（`Can-Retransform-Classes: true`）。
 
 | 字段 | 原值 | 缩放后 |
 | --- | ---: | ---: |

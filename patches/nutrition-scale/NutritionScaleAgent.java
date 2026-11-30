@@ -62,7 +62,32 @@ public final class NutritionScaleAgent {
             "[NutritionScaleAgent] premain: installing transformer scale=%.6f (%s)",
             scale, scale == 0.05d ? "20x slower than unscaled" : "custom"
         ));
-        inst.addTransformer(new Transformer(replacements));
+        Transformer transformer = new Transformer(replacements);
+        inst.addTransformer(transformer, true);
+
+        // If another agent loaded Nutrition before this premain, the initial
+        // load was not seen by our transformer. Retransform the already-loaded
+        // class once, so the patch cannot depend on agent argument order.
+        String targetName = TARGET.replace('/', '.');
+        for (Class<?> loaded : inst.getAllLoadedClasses()) {
+            if (!targetName.equals(loaded.getName())) {
+                continue;
+            }
+            if (!inst.isModifiableClass(loaded)) {
+                System.out.println("[NutritionScaleAgent] " + targetName
+                    + " is already loaded but not modifiable");
+                return;
+            }
+            try {
+                inst.retransformClasses(loaded);
+                System.out.println("[NutritionScaleAgent] retransformed already-loaded "
+                    + targetName);
+            } catch (Throwable t) {
+                System.out.println("[NutritionScaleAgent] retransform failed for "
+                    + targetName + ": " + t);
+            }
+            return;
+        }
     }
 
     private static final class Transformer implements ClassFileTransformer {
