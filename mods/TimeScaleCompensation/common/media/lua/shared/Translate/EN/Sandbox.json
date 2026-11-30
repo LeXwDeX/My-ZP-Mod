@@ -1,0 +1,10 @@
+{
+    "Sandbox_TimeScaleCompensation": "Time Scale Compensation",
+    "Sandbox_TimeScaleCompensation_tooltip": "Treats the configured reference day as one human 24-hour day. If the actual day is shorter, hunger, thirst, fatigue, calories/protein and other nutrition, and fire fuel are slowed by the same ratio.",
+    "Sandbox_TimeScaleCompensationReferenceDayMinutes": "Reference day length (minutes)",
+    "Sandbox_TimeScaleCompensationReferenceDayMinutes_tooltip": "The day length that represents one human 24-hour day. 180 = 3 real hours per in-game day. Example: with a 30-minute day and 180 here, survival needs and fire fuel run at 1/6 of vanilla speed.",
+    "Sandbox_TimeScaleCompensationGlobalScalePercent": "Global scale (%%)",
+    "Sandbox_TimeScaleCompensationGlobalScalePercent_tooltip": "Fine-tuning on top of the automatic reference-day ratio. 100 = use the automatic ratio; 50 = half as fast; 0 = no hunger/thirst/fatigue increase and no fire fuel drain. The final factor is capped at 100%% (vanilla).",
+    "Sandbox_TimeScaleCompensationDebugLog": "Debug logging",
+    "Sandbox_TimeScaleCompensationDebugLog_tooltip": "Write a status line to console.txt every 60 real seconds. Leave off in normal play."
+}

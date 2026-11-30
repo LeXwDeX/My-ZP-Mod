@@ -1,0 +1,17 @@
+{
+    "IGUI_CraftingWindow_TerziMasasi": "裁缝工作台",
+    "IGUI_CraftingCategories_AdvancedTailoring": "高级裁缝",
+    "IGUI_CraftingCategories_TM_FirstAid": "急救",
+    "IGUI_CraftingCategories_TM_FabricPrep": "布料处理",
+    "IGUI_CraftingCategories_TM_Garments": "服装缝制",
+    "IGUI_CraftingCategories_TM_GarmentUpgrades": "服装升级",
+    "IGUI_CraftingCategories_TM_SeasonalLining": "季节衬里",
+    "IGUI_CraftingCategories_TM_Bags": "包袋与携带",
+    "IGUI_CraftingCategories_TM_Repair": "修理与保养",
+    "IGUI_CraftingCategories_TM_Gear": "装备与露营",
+    "IGUI_CraftingWindow_TerziMasasiGelismis": "高级裁缝工作台",
+    "IGUI_TM_NoPower": "没有电力：该配方需要电力（发电机或电网）。",
+    "IGUI_Fish_Small": "小",
+    "IGUI_Fish_Medium": "中",
+    "IGUI_Fish_Big": "大"
+}

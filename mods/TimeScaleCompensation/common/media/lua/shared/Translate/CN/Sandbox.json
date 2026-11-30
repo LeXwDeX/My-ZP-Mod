@@ -1,0 +1,10 @@
+{
+    "Sandbox_TimeScaleCompensation": "时间倍率补偿",
+    "Sandbox_TimeScaleCompensation_tooltip": "把配置的参考日长当作人类 24 小时。实际日长更短时，饥饿、口渴、疲劳、卡路里/蛋白质等营养和火源燃料按同一比例放慢。",
+    "Sandbox_TimeScaleCompensationReferenceDayMinutes": "参考日长（分钟）",
+    "Sandbox_TimeScaleCompensationReferenceDayMinutes_tooltip": "代表人类 24 小时的日长。180 = 游戏内一天相当于现实 3 小时。例如实际一天 30 分钟、这里填 180，生存需求和火源燃料就是原版速度的 1/6。",
+    "Sandbox_TimeScaleCompensationGlobalScalePercent": "全局倍率 (%%)",
+    "Sandbox_TimeScaleCompensationGlobalScalePercent_tooltip": "在自动参考日长比例之上的微调。100 = 使用自动比例；50 = 再慢一半；0 = 饥饿/口渴/疲劳不增加、火源燃料不消耗。最终倍率上限为 100%%（原版）。",
+    "Sandbox_TimeScaleCompensationDebugLog": "调试日志",
+    "Sandbox_TimeScaleCompensationDebugLog_tooltip": "每 60 秒向 console.txt 写一行状态。正常游玩时关闭。"
+}

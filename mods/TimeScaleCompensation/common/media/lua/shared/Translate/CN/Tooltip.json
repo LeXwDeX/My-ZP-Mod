@@ -1,0 +1,22 @@
+{
+    "Tooltip_craft_TM_TerziMasasiDesc": "一台带脚踏缝纫机的坚固工作台，无需电力。<br>可在此制作裁缝配方。自带储物空间。",
+    "Tooltip_TM_SterileCompress": "缝制紧密并消毒过的敷料。比普通绷带恢复更快，并能防止感染。",
+    "Tooltip_TM_Jacket_Fireman_Light": "厚重的内层已换成更轻的布料。防护不变，重量更轻。",
+    "Tooltip_TM_SummerLining": "厚内层换成透气的棉衬里。防护不变，更凉快；冬天会更冷。",
+    "Tooltip_TM_WinterLining": "填充冬季衬里。更保暖、更防风，但略重，夏天会很热。",
+    "Tooltip_TM_Reinforced": "在薄弱处额外缝上皮革层。防护更好，略重。",
+    "Tooltip_TM_Trousers_Fireman_Light": "厚重的内层已换成更轻的布料。防护不变，重量更轻。",
+    "Tooltip_TM_Waterproof": "内侧缝有一层塑料。能挡雨，但略重且不太舒适。",
+    "Tooltip_TM_Lightened": "厚重的内层已换成更轻的布料。防护不变，重量更轻。",
+    "Tooltip_TM_Collar": "缝上硬质皮革领，用来保护颈部。",
+    "Tooltip_craft_TM_TerziMasasiGelismisDesc": "一台带电缝纫机的裁缝工作台。<br>部分机器配方需要电力；有电时所有配方耗时减半。自带储物空间。",
+    "Tooltip_TM_NeedsPower": "仅高级裁缝工作台。需要电力（发电机或电网）。",
+    "Tooltip_UnifiedCarts_AcetyleneCylinder": "用于乙炔焊接车的乙炔气瓶。",
+    "Tooltip_UnifiedCarts_TravoisHarnessHorse": "用于马匹的拖橇挽具。",
+    "Tooltip_UnifiedCarts_TravoisLoadHorseMedium": "拖橇上的中型载物容器，由马匹牵引。",
+    "Tooltip_UnifiedCarts_TravoisLoadHorseLarge": "拖橇上的大型载物容器，由马匹牵引。",
+    "Tooltip_UnifiedCarts_TravoisLoadHorseBodyBag": "拖橇上的尸体袋载具，由马匹牵引。",
+    "Tooltip_UnifiedCarts_TravoisLoadDogMedium": "拖橇上的中型载物容器，由狗牵引。",
+    "Tooltip_UnifiedCarts_TravoisLoadDogLarge": "拖橇上的大型载物容器，由狗牵引。",
+    "Tooltip_UnifiedCarts_TravoisLoadDogBodyBag": "拖橇上的尸体袋载具，由狗牵引。"
+}

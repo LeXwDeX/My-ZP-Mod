@@ -1,0 +1,42 @@
+--[[
+TimeScaleGlobals - merged into TimeScaleCompensation.
+
+Core.java calls LuaManager.LoadDirBase() (vanilla shared files and all mod
+shared files) and only then calls ZomboidGlobals.Load(). Changing the
+ZomboidGlobals table here changes the values Java copies into
+ZomboidGlobals.hungerIncrease / thirstIncrease etc., before any player updates.
+
+This is a one-time table edit: no OnTick, no per-player scan, no client logic.
+It runs in the shared load phase on both sides, but only the server's
+IsoGameCharacter.updateStats_WakeState() uses these constants in multiplayer;
+the client receives authoritative stats from the server.
+]]--
+
+local SLOW = 5.0
+local NAMES = {
+    "HungerIncrease",
+    "HungerIncreaseWhenExercise",
+    "HungerIncreaseWhileAsleep",
+    "ThirstIncrease",
+    "ThirstSleepingIncrease",
+}
+
+if not ZomboidGlobals then
+    print("[TimeScaleGlobals] ZomboidGlobals table missing; skipped")
+    return
+end
+
+for _, name in ipairs(NAMES) do
+    local value = ZomboidGlobals[name]
+    if type(value) == "number" then
+        ZomboidGlobals[name] = value / SLOW
+        print(string.format(
+            "[TimeScaleGlobals] %s: %.10f -> %.10f (1/%.1f)",
+            name, value, ZomboidGlobals[name], SLOW
+        ))
+    else
+        print("[TimeScaleGlobals] " .. name .. " missing or not numeric; skipped")
+    end
+end
+
+print("[TimeScaleGlobals] constants applied; no per-tick code")

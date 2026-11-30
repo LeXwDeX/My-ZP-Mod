@@ -1,0 +1,5 @@
+build/
+*.class
+*.patched.class
+.DS_Store
+Thumbs.db
