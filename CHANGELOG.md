@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.18 - Brass Nameplate runtime name fix
+
+- `Base.BrassNameplate` uses `ItemCodeOnCreate.onCreateIDCard`, which builds a custom
+  name such as `Brass Nameplate: Elliott Outerbridge` at creation and stores it on the
+  item. A normal `Translate/CN/ItemName.json` key cannot replace that serialized name.
+- Add a guarded `ItemCodeOnCreate.onCreateIDCard` wrapper for new nameplates, plus a
+  throttled client inventory scan for existing nameplates. Both rewrite only the
+  `Brass Nameplate:` prefix to `黄铜铭牌：`; the generated survivor name is left unchanged.
+- Add `Base.BrassNameplate` to the CN `ItemName.json` as a fallback. No item data, weapon
+  stats, recipes, nutrition or networking changes.
+- Deployed to the server and client package built; server restarted.
+
 ## 1.0.1 - nutrition-scale server agent
 
 - Fix the deployed 1.0.0 agent being skipped when `Nutrition` had already been loaded by an

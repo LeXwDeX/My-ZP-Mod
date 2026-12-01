@@ -123,6 +123,89 @@ local wildCN = {
 
 local sizeCN = { Small = "小", Medium = "中", Big = "大" }
 
+-- BrassNameplate is special: ItemCodeOnCreate.onCreateIDCard builds
+-- "Brass Nameplate: <random survivor>" and stores it as a custom name. The
+-- ordinary Base.BrassNameplate translation cannot replace that stored string.
+-- Translate the prefix while keeping the generated person's name.
+local function translateNameplate(item)
+    if not item then return end
+
+    local full
+    local ok = pcall(function() full = item:getFullType() end)
+    if not ok or full ~= "Base.BrassNameplate" then return end
+
+    local name
+    ok = pcall(function() name = item:getName() end)
+    if not ok or type(name) ~= "string" then return end
+
+    local suffix = name:match("^Brass Nameplate:%s*(.+)$")
+    if not suffix then
+        suffix = name:match("^Brass Nameplate%s*%((.+)%)$")
+    end
+    if not suffix then
+        suffix = name:match("^黄铜铭牌[:：]%s*(.+)$")
+    end
+    if suffix and suffix ~= "" then
+        pcall(function() item:setName("黄铜铭牌：" .. suffix) end)
+    end
+end
+
+local function scanInventoryForNameplates(inv, depth)
+    if not inv or depth > 3 then return end
+
+    local ok, items = pcall(function() return inv:getItems() end)
+    if not ok or not items then return end
+
+    for i = 0, items:size() - 1 do
+        local item = items:get(i)
+        pcall(translateNameplate, item)
+
+        local child
+        local childOK = pcall(function()
+            if item and item.getInventory then
+                child = item:getInventory()
+            end
+        end)
+        if childOK and child then
+            scanInventoryForNameplates(child, depth + 1)
+        end
+    end
+end
+
+local lastNameplateScan = -1
+local function onPlayerUpdateNameplates(player)
+    if not player then return end
+
+    local now = os.time()
+    if now == lastNameplateScan then return end
+    lastNameplateScan = now
+
+    local ok, inv = pcall(function() return player:getInventory() end)
+    if ok and inv then
+        scanInventoryForNameplates(inv, 0)
+    end
+end
+
+-- Also fix items created after this file loads. This is server-authoritative in
+-- MP, so future loot/nameplates get the Chinese prefix for every client.
+local function installNameplateCreate()
+    if not ItemCodeOnCreate or not ItemCodeOnCreate.onCreateIDCard then return end
+    if ItemCodeOnCreate._tsNameplateCreate then return end
+
+    local ok = pcall(function()
+        ItemCodeOnCreate._tsNameplateCreate = true
+        local original = ItemCodeOnCreate.onCreateIDCard
+        ItemCodeOnCreate.onCreateIDCard = function(item)
+            local result = original(item)
+            pcall(translateNameplate, item)
+            return result
+        end
+    end)
+    if not ok then
+        ItemCodeOnCreate._tsNameplateCreate = nil
+    end
+end
+
 local function fishBase(item)
     local full = item:getFullType()
     if fishCN[full] then return fishCN[full] end
@@ -180,6 +263,12 @@ local function install()
 end
 
 install()
-if not Fish or not Fish._tsNameFix or not forageSystem or not forageSystem._tsNameFix then
+installNameplateCreate()
+if isClient() then
+    Events.OnPlayerUpdate.Add(onPlayerUpdateNameplates)
+end
+if not Fish or not Fish._tsNameFix or not forageSystem or not forageSystem._tsNameFix
+    or not ItemCodeOnCreate or not ItemCodeOnCreate._tsNameplateCreate then
     Events.OnGameStart.Add(install)
+    Events.OnGameStart.Add(installNameplateCreate)
 end
