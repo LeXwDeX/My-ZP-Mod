@@ -18,6 +18,69 @@ local function refreshPage(page)
     end
 end
 
+local function findItemById(container, id, depth)
+    if not container or depth > 3 then
+        return nil
+    end
+    local item = container:getItemById(id)
+    if item then
+        return item
+    end
+    local items = container:getItems()
+    for i = 0, items:size() - 1 do
+        local child = items:get(i)
+        if child and child:getCategory() == "Container" and child:getInventory() then
+            local found = findItemById(child:getInventory(), id, depth + 1)
+            if found then
+                return found
+            end
+        end
+    end
+    return nil
+end
+
+-- Server-side GameServer drops RemoveInventoryItemFromContainer packets when the
+-- source is a bag with no parent/world object (vehicle trunk cooler, nested
+-- bag). The bag keeps a ghost item locally, so every later drag uses a stale
+-- ID and YAII answers not_found / src == dest. Delete the moved IDs from the
+-- matching bag on the client before rebuilding the panes.
+local function applyRemovedBags(playerNum, removedBags)
+    if type(removedBags) ~= "table" then
+        return
+    end
+    local player = getSpecificPlayer(playerNum)
+    if not player then
+        return
+    end
+    local roots = { player:getInventory() }
+    local loot = getPlayerLoot(playerNum)
+    if loot and loot.inventoryPane and loot.inventoryPane.inventory then
+        roots[#roots + 1] = loot.inventoryPane.inventory
+    end
+
+    for _, entry in ipairs(removedBags) do
+        local bagId = tonumber(entry.bagId) or entry.bagId
+        local bag
+        for _, root in ipairs(roots) do
+            if root then
+                bag = findItemById(root, bagId, 0)
+                if bag then
+                    break
+                end
+            end
+        end
+        if bag and bag.getInventory then
+            local inv = bag:getInventory()
+            for _, id in ipairs(entry.ids or {}) do
+                local item = inv:getItemById(tonumber(id) or id)
+                if item then
+                    inv:DoRemoveItem(item)
+                end
+            end
+        end
+    end
+end
+
 local function refreshPlayer(playerNum, playerId)
     local player = getSpecificPlayer(playerNum)
     if player and player:getOnlineID() == playerId then
@@ -56,6 +119,7 @@ Events.OnServerCommand.Add(function(module, command, args)
     for playerNum = 0, getNumActivePlayers() - 1 do
         local player = getSpecificPlayer(playerNum)
         if player and player:getOnlineID() == args.playerId then
+            applyRemovedBags(playerNum, args.removedBags)
             local refresh = pending[playerNum]
             if not refresh or refresh.playerId ~= args.playerId then
                 refresh = { playerId = args.playerId, first = true, deadline = tick + MAX_WAIT_TICKS }

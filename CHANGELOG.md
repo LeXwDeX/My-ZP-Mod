@@ -1,16 +1,77 @@
 # Changelog
 
-## 0.1.18 - Brass Nameplate runtime name fix
+## 0.1.22
 
-- `Base.BrassNameplate` uses `ItemCodeOnCreate.onCreateIDCard`, which builds a custom
-  name such as `Brass Nameplate: Elliott Outerbridge` at creation and stores it on the
-  item. A normal `Translate/CN/ItemName.json` key cannot replace that serialized name.
-- Add a guarded `ItemCodeOnCreate.onCreateIDCard` wrapper for new nameplates, plus a
-  throttled client inventory scan for existing nameplates. Both rewrite only the
-  `Brass Nameplate:` prefix to `黄铜铭牌：`; the generated survivor name is left unchanged.
-- Add `Base.BrassNameplate` to the CN `ItemName.json` as a fallback. No item data, weapon
-  stats, recipes, nutrition or networking changes.
-- Deployed to the server and client package built; server restarted.
+- Translate vehicle-key names. Vanilla `BaseVehicle.keyNamerVehicle` stores
+  `"Vehicle Key - <model>"` at creation with the server's language, so
+  dedicated-server keys keep the English model name. `TimeScaleNameFix.lua`
+  now carries a generated 143-entry EN→CN `IGUI_VehicleName*` map, matches
+  `^Vehicle Key - (.+)$` on `Base.CarKey`, and rewrites the display name to
+  `车钥匙 - <中文车型>` in inventory panes and the player-inventory scan.
+- Fix licorice items whose custom name is the plain English `Licorice`:
+  `Base.LicoriceRed` → 红甘草糖, `Base.LicoriceBlack` → 黑甘草糖, and add a
+  `Base.Licorice` CN ItemName fallback.
+- Includes the 0.1.21 YAII drag/resync fix and the 0.1.19/0.1.20 entries.
+
+## 0.1.21
+
+- Fix the "drag does nothing / inventory does not refresh" recurrence when two
+  players loot the same container. YAII's server batch handler skips stale item
+  IDs (`not_found`) or sees them already in the destination (`src == dest`), so
+  it sends no remove/add packets; the old code only sent `containerResync` when
+  packets were captured, leaving every open loot pane stale.
+- Always send `containerResync` after a YAII batch, including stack merges and
+  moved=0/skipped batches, and send it to nearby players (within 15 tiles) as
+  well as the actor. Each client gets its own `playerId` so its inventory and
+  loot panes rebuild.
+- Add `removedBags` to the resync payload: for each source bag container, the
+  server sends its containing bag item ID plus the moved item IDs. The client
+  finds that bag (player inventory or open loot container, nested up to depth 3)
+  and deletes the moved IDs locally before refreshing. This clears the ghost
+  item that `GameServer.sendRemoveItemFromContainer` never sends for bag
+  containers with no parent/world object (vehicle coolers, nested bags).
+- Client Lua changed: `TimeScaleInventoryFix.lua` now performs the local bag
+  cleanup; both sides must update to 0.1.21.
+
+## 0.1.20
+
+- Translate the runtime newspaper names built by
+  `ItemCodeOnCreate.onCreateOldNewspaper` (`Base.Newspaper`). The method calls
+  `IGUI_Newspaper_Name` with the server's language and stores the result as a
+  custom item name, so a normal CN `ItemName.json` entry cannot replace it.
+  `TimeScaleNameFix.lua` now maps the 25 baked English newspaper titles
+  (`Knox Knews`, `Wall Street Insider`, ...) back to their CN
+  `IGUI_NewspaperTitle_*` text, wraps `onCreateOldNewspaper`, and rewrites
+  existing items when an inventory pane refreshes. Only the display name is
+  changed; `collectibleKey` is left untouched so reading still works.
+- Add CN `ItemName.json` entries for the 15 visible armor items of
+  ConstelarMotorhome (front/rear/cab/living-area grilles and plates), which the
+  installed translation packs did not cover.
+- Includes the 0.1.19 MakeFabricRoll recipe-name entries.
+
+## 0.1.19
+
+- Add Simplified Chinese recipe names for the MakeFabricRoll mod (Workshop
+  3507621137). Its recipe script names are English sentences such as
+  `Make Cotton Fabric Roll from Cotton clothes`, which the crafting queue and
+  progress bar show verbatim because the translation packs do not cover them.
+  Add all four CN `Recipes.json` entries: cotton clothes, sheet, whole roll from
+  20 sheets, and denim clothes. No item, recipe, Lua or network changes.
+
+## 0.1.18
+
+- Fix the Brass Nameplate display name. `Base.BrassNameplate`
+  (`BrassNameplate` in vanilla weapon scripts) uses
+  `ItemCodeOnCreate.onCreateIDCard`, which builds a custom name such as
+  `Brass Nameplate: Elliott Outerbridge` and stores it on the item. A normal
+  `Translate/CN/ItemName.json` entry cannot replace that serialized name.
+- Add a guarded wrapper around `ItemCodeOnCreate.onCreateIDCard` for newly
+  created nameplates, plus a throttled client inventory scan for nameplates that
+  already exist. Both only rewrite the `Brass Nameplate:` prefix to
+  `黄铜铭牌：`; the generated survivor name is left unchanged. No item data,
+  weapon stats, recipes, nutrition or networking changes.
+- Add `Base.BrassNameplate` to the CN `ItemName.json` as a fallback for
+  nameplates created without the custom OnCreate name.
 
 ## 1.0.1 - nutrition-scale server agent
 

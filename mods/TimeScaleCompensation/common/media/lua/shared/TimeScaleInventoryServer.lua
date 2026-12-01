@@ -76,6 +76,30 @@ local function requestedItems(raw)
     return ids
 end
 
+local function resyncPlayers(player, removedBags)
+    local players = getOnlinePlayers and getOnlinePlayers() or nil
+    if not players then
+        sendServerCommand(player, MODULE, "containerResync", { playerId = player:getOnlineID(), removedBags = removedBags })
+        return
+    end
+
+    local psq = player:getCurrentSquare()
+    for i = 0, players:size() - 1 do
+        local p = players:get(i)
+        if p then
+            local send = p == player
+            if not send and psq and p:getCurrentSquare() then
+                local dx = math.abs(p:getCurrentSquare():getX() - psq:getX())
+                local dy = math.abs(p:getCurrentSquare():getY() - psq:getY())
+                send = dx <= 15 and dy <= 15
+            end
+            if send then
+                sendServerCommand(p, MODULE, "containerResync", { playerId = p:getOnlineID(), removedBags = removedBags })
+            end
+        end
+    end
+end
+
 local function handleBatch(handler, module, command, player, args)
     if module ~= "YAIITransfer" or command ~= "batch" or not player or not args then
         return handler(module, command, player, args)
@@ -113,9 +137,30 @@ local function handleBatch(handler, module, command, player, args)
     -- failed. Remove from the old container before adding to the new one.
     sendPackets(removals, removeOne, sendRemoveItemsFromContainer)
     sendPackets(additions, addOne, sendAddItemsToContainer)
-    if #removals > 0 or #additions > 0 then
-        sendServerCommand(player, MODULE, "containerResync", { playerId = player:getOnlineID() })
+
+    -- Always resync: stack merges and skipped/no-op batches send no packets for
+    -- the requested IDs, leaving every open loot pane with stale item IDs. The
+    -- actor and nearby players must rebuild their containers even when moved=0.
+    -- Also report which bag containers lost items: GameServer drops remove
+    -- packets for bag containers with no parent/world object, so clients need
+    -- to delete those IDs from the matching bag themselves.
+    local removedBags = {}
+    for _, group in ipairs(removals) do
+        local bagItem = nil
+        if group.container and group.container.getContainingItem then
+            local okBag, value = pcall(function() return group.container:getContainingItem() end)
+            if okBag then bagItem = value end
+        end
+        if bagItem then
+            local ids = {}
+            for _, item in ipairs(group.items) do
+                ids[#ids + 1] = item:getID()
+            end
+            removedBags[#removedBags + 1] = { bagId = bagItem:getID(), ids = ids }
+        end
     end
+    resyncPlayers(player, removedBags)
+
     if not ok then
         error(err, 0)
     end
@@ -134,7 +179,7 @@ interceptRegistration = function(handler)
         addHandler(function(module, command, player, args)
             return handleBatch(handler, module, command, player, args)
         end)
-        print("[TimeScaleInventoryServer] YAII batch synchronization active (0.1.11)")
+        print("[TimeScaleInventoryServer] YAII batch synchronization active (0.1.21)")
     else
         return addHandler(handler)
     end

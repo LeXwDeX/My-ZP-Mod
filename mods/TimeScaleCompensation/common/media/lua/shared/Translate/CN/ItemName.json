@@ -1262,5 +1262,21 @@
     "OCP.MilkBottleBox": "牛奶瓶盒",
     "OCP.Milk_PersonalsizedBox": "个人装牛奶盒",
     "OCP.ChampagneBox": "香槟盒",
-    "OCP.CoffeeLiquerBox": "咖啡利口酒盒"
+    "OCP.CoffeeLiquerBox": "咖啡利口酒盒",
+    "Base.ConstelarBlind_Frente_Leve": "轻型前装甲（防撞杠）",
+    "Base.ConstelarBlind_Frente_Pesada": "重型前装甲（楔形铲）",
+    "Base.ConstelarBlind_Frente_MataZumbi": "僵尸清除刀片",
+    "Base.ConstelarBlind_Parabrisa_Leve": "挡风玻璃格栅",
+    "Base.ConstelarBlind_Parabrisa_Pesada": "带缝挡风玻璃装甲板",
+    "Base.ConstelarBlind_CabineEsq_Leve": "驾驶室车窗格栅（左）",
+    "Base.ConstelarBlind_CabineEsq_Pesada": "驾驶室装甲车门（左）",
+    "Base.ConstelarBlind_CabineDir_Leve": "驾驶室车窗格栅（右）",
+    "Base.ConstelarBlind_CabineDir_Pesada": "驾驶室装甲车门（右）",
+    "Base.ConstelarBlind_CasaEsq_Leve": "生活区车窗格栅（左）",
+    "Base.ConstelarBlind_CasaEsq_Pesada": "生活区装甲板（左）",
+    "Base.ConstelarBlind_CasaDir_Leve": "生活区车窗格栅（右）",
+    "Base.ConstelarBlind_CasaDir_Pesada": "生活区装甲板（右）",
+    "Base.ConstelarBlind_Traseira_Leve": "后部格栅",
+    "Base.ConstelarBlind_Traseira_Pesada": "后部装甲板",
+    "Base.Licorice": "甘草糖"
 }
