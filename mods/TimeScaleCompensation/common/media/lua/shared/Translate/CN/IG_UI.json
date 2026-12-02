@@ -13,5 +13,17 @@
     "IGUI_TM_NoPower": "没有电力：该配方需要电力（发电机或电网）。",
     "IGUI_Fish_Small": "小",
     "IGUI_Fish_Medium": "中",
-    "IGUI_Fish_Big": "大"
+    "IGUI_Fish_Big": "大",
+    "IGUI_SimpleSuppressors_RemovedOilFilter": "已取下机油滤清器",
+    "IGUI_SimpleSuppressors_InstalledOilFilter": "已安装机油滤清器",
+    "IGUI_SimpleSuppressors_AlreadyRemoved": "机油滤清器已经取下。",
+    "IGUI_SimpleSuppressors_WorkInProgress": "其他人正在处理机油滤清器。",
+    "IGUI_SimpleSuppressors_NotReadyRemoval": "机油滤清器还不能取下。",
+    "IGUI_SimpleSuppressors_NeedOilFilter": "背包里需要有机油滤清器。",
+    "IGUI_SimpleSuppressors_InventoryFull": "请先在背包里腾出空间放机油滤清器。",
+    "IGUI_SimpleSuppressors_NotReadyInstall": "机油滤清器还不能安装。",
+    "IGUI_SimpleSuppressors_OilRefilled": "已补充机油。",
+    "IGUI_SimpleSuppressors_OilCollected": "已收集机油。",
+    "IGUI_SimpleSuppressors_OilDrained": "机油已排出，启动发动机前请补充。",
+    "IGUI_SimpleSuppressors_OilServiceFailed": "机油保养未能完成，请检查滤清器、机油和发动机。"
 }

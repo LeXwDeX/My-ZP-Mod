@@ -1,0 +1,11 @@
+{
+    "ContextMenu_SimpleSuppressors_OilFilterMissing": "机油滤清器: 缺失",
+    "ContextMenu_SimpleSuppressors_InstallOilFilter": "安装机油滤清器",
+    "ContextMenu_SimpleSuppressors_RemoveOilFilter": "取下机油滤清器",
+    "ContextMenu_SimpleSuppressors_EngineOil": "机油: %1 / %2 (存量 %3%%)",
+    "ContextMenu_SimpleSuppressors_TopUpOil": "补充机油 (可用: %1)",
+    "ContextMenu_SimpleSuppressors_CollectOil": "把机油排入 %1 (可容纳 %2)",
+    "ContextMenu_SimpleSuppressors_DrainOil": "把机油排到地上",
+    "ContextMenu_SimpleSuppressors_FitFilterFirst": "补充机油前请先安装机油滤清器",
+    "ContextMenu_SimpleSuppressors_StopEngine": "保养前请先关闭发动机"
+}

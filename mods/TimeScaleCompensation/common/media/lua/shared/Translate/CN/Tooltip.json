@@ -18,5 +18,6 @@
     "Tooltip_UnifiedCarts_TravoisLoadHorseBodyBag": "拖橇上的尸体袋载具，由马匹牵引。",
     "Tooltip_UnifiedCarts_TravoisLoadDogMedium": "拖橇上的中型载物容器，由狗牵引。",
     "Tooltip_UnifiedCarts_TravoisLoadDogLarge": "拖橇上的大型载物容器，由狗牵引。",
-    "Tooltip_UnifiedCarts_TravoisLoadDogBodyBag": "拖橇上的尸体袋载具，由狗牵引。"
+    "Tooltip_UnifiedCarts_TravoisLoadDogBodyBag": "拖橇上的尸体袋载具，由狗牵引。",
+    "Tooltip_SimpleSuppressors_EngineOil": "1 升装机油。用「流体 > 转移流体」倒入兼容容器。"
 }

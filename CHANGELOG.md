@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.1.23
+
+- Complete the evolved-meal ingredient table. The previous list covered 74
+  common words, so any recipe containing an unlisted ingredient (for example
+  `Bacon Bits Rabbit and Potato Roast`) was left fully English because the
+  matcher aborts the whole name on the first unknown word. The table now maps
+  every `EvolvedRecipeName` shipped with Build 42 scripts (117 entries,
+  extracted from `media/scripts` and translated through the official CN
+  `ItemName.json`).
+- Match compound ingredient phrases greedily by longest word, with a space
+  boundary. `Bacon Bits Rabbit and Potato Roast` now renders as
+  `烤培根碎兔肉和土豆` even though the name has no `and` between `Bacon Bits`
+  and `Rabbit`; `Chocolate-Covered Coffee Bean` is no longer split into
+  `Chocolate` + `Coffee`.
+- Unknown names still fall through unchanged, and no recipe, nutrition, item or
+  networking data is modified.
+- Encode every non-ASCII character in Lua string literals as decimal UTF-8
+  byte escapes (`\228\189\166`). On the Windows client the Chinese literal was
+  mis-decoded at load time, so keys renamed by `TimeScaleNameFix` turned into
+  junk such as `f - Qf` after pickup while vanilla Chinese names displayed
+  correctly. Escaped bytes reach the runtime unchanged; comments stay ASCII.
+- Add `GarmentHoleRed.lua` (client): the clothing inspector's "- Hole" line is
+  drawn in red instead of the near-white bad-highlight colour, so a damaged
+  body part is visible at a glance. Display only.
+- Add CN translations for the SimpleSuppressors vehicle-oil series: context
+  menu (`机油: x / y`, `补充机油`, `把机油排到地上`, filter install/remove),
+  fluid and item names, tooltip, and the oil-service notifications. The
+  Workshop translation pack covers these keys only in newer builds, so a
+  slightly older client copy fell back to English; shipping the keys in this
+  MOD keeps the menu Chinese regardless of pack version.
+
 ## 0.1.22
 
 - Translate vehicle-key names. Vanilla `BaseVehicle.keyNamerVehicle` stores
