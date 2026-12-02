@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.25
+
+- `TimeScaleInventoryServer.lua`: fix drags into bags that live inside placed
+  containers (freezer/fridge/cooler) or nested bags. YAII flattens the
+  destination to `bag:<id>` and drops the parent chain, so its server decoder
+  only looks in the player inventory and the top level of nearby containers;
+  anything deeper aborts with `dest=nil` and the client keeps a ghost item.
+  The wrapper now deep-searches containers within 12 squares (recursing into
+  bags, world items, vehicles and corpses) and performs the move itself when
+  YAII cannot reach the bag; if the bag does not exist server-side at all
+  (client ghost), the batch is skipped and a container resync is forced.
+
 ## 0.1.24
 
 - Add `TimeScaleLiteratureFix.lua` (client): rebuild baked literature names in
