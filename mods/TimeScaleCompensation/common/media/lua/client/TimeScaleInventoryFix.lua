@@ -12,6 +12,12 @@ local function refreshPage(page)
     if not page or not page:getIsVisible() then
         return
     end
+    -- refreshContainer() only rebuilds the local list; ask the server to resend
+    -- the container so nested ghost items are actually replaced.
+    local inv = page.inventoryPane and page.inventoryPane.inventory
+    if inv and inv.requestSync then
+        pcall(function() inv:requestSync() end)
+    end
     page:refreshBackpacks()
     if page.inventoryPane then
         page.inventoryPane:refreshContainer()

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.26
+
+- `TimeScaleInventoryServer.lua` hardening after code review:
+  - one bounded resolver replaces the old shallow+deep double scan (radius 12,
+    container depth 4, 3000-item visit budget), so a drag no longer walks 289
+    squares twice;
+  - unresolved bag ids are cached per player for 5 s, and the "unresolved bag"
+    log is rate-limited, so a ghost container cannot cause a rescan loop;
+  - `src` and `dest` are resolved symmetrically: dragging **out of** a bag that
+    lives inside a freezer now works too;
+  - two-phase transfer: every item is validated first (`contains`,
+    `hasRoomFor`, `isItemAllowed`), then moved, so a failure cannot leave a
+    half-applied batch;
+  - Java-object identity check replaced with `container:contains(item)`;
+  - corpse bags in `getStaticMovingObjects()` are searched as well.
+- `TimeScaleInventoryFix.lua` (client): resync now calls
+  `container:requestSync()` before rebuilding, so the server actually resends
+  the container instead of only redrawing stale local data.
+
 ## 0.1.25
 
 - `TimeScaleInventoryServer.lua`: fix drags into bags that live inside placed

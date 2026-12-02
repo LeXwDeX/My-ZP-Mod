@@ -5,6 +5,15 @@ end
 
 local MODULE = "TimeScaleCompensation"
 local BATCH_SIZE = 16
+-- Search limits for the fallback resolver. A bag destination that YAII cannot
+-- decode triggers a bounded scan only; the budget keeps a pathological or
+-- ghost container from stalling the server tick.
+local SEARCH_RADIUS = 12
+local MAX_CONTAINER_DEPTH = 4
+local VISIT_BUDGET = 3000
+local UNRESOLVED_TTL_MS = 5000
+local LOG_INTERVAL_MS = 5000
+
 local event = Events.OnClientCommand
 local addHandler = event.Add
 local interceptRegistration
@@ -13,6 +22,50 @@ local function restoreRegistration()
     if event.Add == interceptRegistration then
         event.Add = addHandler
     end
+end
+
+local function nowMs()
+    if getTimestampMs then
+        return getTimestampMs()
+    end
+    return 0
+end
+
+-- Rate-limited diagnostics: a client retrying the same broken drag must not
+-- fill the console.
+local lastLog = {}
+local function logLimited(key, message)
+    local now = nowMs()
+    if now - (lastLog[key] or -LOG_INTERVAL_MS) >= LOG_INTERVAL_MS then
+        lastLog[key] = now
+        print("[TimeScaleInventoryServer] " .. message)
+    end
+end
+
+-- Bags the server could not find are remembered briefly so repeated drags do
+-- not repeat a full scan.
+local unresolved = {}
+local function isUnresolved(player, bagId)
+    local perPlayer = unresolved[player:getOnlineID()]
+    local expiry = perPlayer and perPlayer[bagId]
+    if not expiry then
+        return false
+    end
+    if expiry < nowMs() then
+        perPlayer[bagId] = nil
+        return false
+    end
+    return true
+end
+
+local function markUnresolved(player, bagId)
+    local id = player:getOnlineID()
+    local perPlayer = unresolved[id]
+    if not perPlayer then
+        perPlayer = {}
+        unresolved[id] = perPlayer
+    end
+    perPlayer[bagId] = nowMs() + UNRESOLVED_TTL_MS
 end
 
 local function queuePacket(groups, container, item)
@@ -76,8 +129,21 @@ local function requestedItems(raw)
     return ids
 end
 
-local function itemByIdDeep(container, itemId, depth)
-    if not container or depth > 3 then
+-- ---------------------------------------------------------------------------
+-- Bounded container search
+-- ---------------------------------------------------------------------------
+
+local function newSearch(player)
+    return { cell = getCell(), square = player:getCurrentSquare(), budget = VISIT_BUDGET }
+end
+
+local function spend(ctx, count)
+    ctx.budget = ctx.budget - count
+    return ctx.budget > 0
+end
+
+local function itemByIdDeep(ctx, container, itemId, depth)
+    if not container or depth > MAX_CONTAINER_DEPTH or ctx.budget <= 0 then
         return nil
     end
     local ok, item = pcall(function() return container:getItemById(itemId) end)
@@ -88,14 +154,18 @@ local function itemByIdDeep(container, itemId, depth)
     if not okItems or not items then
         return nil
     end
-    for i = 0, items:size() - 1 do
+    local count = items:size()
+    if not spend(ctx, count) then
+        return nil
+    end
+    for i = 0, count - 1 do
         local child = items:get(i)
         if child then
             local okCat, category = pcall(function() return child:getCategory() end)
             if okCat and category == "Container" then
                 local okInv, inv = pcall(function() return child:getInventory() end)
                 if okInv and inv then
-                    local found = itemByIdDeep(inv, itemId, depth + 1)
+                    local found = itemByIdDeep(ctx, inv, itemId, depth + 1)
                     if found then
                         return found
                     end
@@ -106,193 +176,211 @@ local function itemByIdDeep(container, itemId, depth)
     return nil
 end
 
--- Reach of YAII's own decoder: player inventory (two bag levels) or the
--- top-level items of containers within 8 squares.
-local function findBagShallow(player, itemId)
-    local inv = player:getInventory()
-    local found = inv:getItemById(itemId)
-    if found then return found end
-    local items = inv:getItems()
-    for i = 0, items:size() - 1 do
-        local it = items:get(i)
-        if it and it:getCategory() == "Container" and it:getInventory() then
-            found = it:getInventory():getItemById(itemId)
-            if found then return found end
-            local nested = it:getInventory():getItems()
-            for j = 0, nested:size() - 1 do
-                local n = nested:get(j)
-                if n and n:getCategory() == "Container" and n:getInventory() then
-                    found = n:getInventory():getItemById(itemId)
-                    if found then return found end
+local function searchObjectContainers(ctx, object, itemId)
+    if not object then
+        return nil
+    end
+    local okCount, count = pcall(function() return object:getContainerCount() end)
+    if okCount and count and count > 0 then
+        for ci = 0, count - 1 do
+            local okContainer, container = pcall(function() return object:getContainerByIndex(ci) end)
+            if okContainer and container then
+                local found = itemByIdDeep(ctx, container, itemId, 0)
+                if found then
+                    return found
                 end
+            end
+            if ctx.budget <= 0 then
+                return nil
             end
         end
     end
-
-    local psq = player:getCurrentSquare()
-    local cell = getCell()
-    if not psq or not cell then return nil end
-    for dy = -8, 8 do
-        for dx = -8, 8 do
-            local sq = cell:getGridSquare(psq:getX() + dx, psq:getY() + dy, psq:getZ())
-            if sq then
-                local objs = sq:getObjects()
-                for i = 0, objs:size() - 1 do
-                    local o = objs:get(i)
-                    if o then
-                        if o.getContainerCount and o:getContainerCount() > 0 then
-                            for ci = 0, o:getContainerCount() - 1 do
-                                local c = o:getContainerByIndex(ci)
-                                if c then
-                                    found = c:getItemById(itemId)
-                                    if found then return found end
-                                end
-                            end
-                        elseif o.getContainer and o:getContainer() then
-                            found = o:getContainer():getItemById(itemId)
-                            if found then return found end
-                        end
-                        if instanceof(o, "IsoWorldInventoryObject") and o.getItem then
-                            local it = o:getItem()
-                            if it and it:getID() == itemId then return it end
-                        end
-                    end
-                end
-                if sq.getFloorContainer then
-                    local fc = sq:getFloorContainer()
-                    if fc then
-                        found = fc:getItemById(itemId)
-                        if found then return found end
-                    end
-                end
-            end
-        end
+    local okSingle, single = pcall(function() return object:getContainer() end)
+    if okSingle and single then
+        return itemByIdDeep(ctx, single, itemId, 0)
     end
     return nil
 end
 
--- Bags inside a placed object (freezer/fridge/cooler), nested bags, or world
--- items: YAII never looks there, so drags into them abort with dest=nil.
-local function findBagDeep(player, itemId)
-    local found = itemByIdDeep(player:getInventory(), itemId, 0)
-    if found then return found end
+local function searchSquare(ctx, square, itemId)
+    local objects = square:getObjects()
+    for i = 0, objects:size() - 1 do
+        local object = objects:get(i)
+        if object then
+            local found = searchObjectContainers(ctx, object, itemId)
+            if found then
+                return found
+            end
+            if instanceof(object, "IsoWorldInventoryObject") and object.getItem then
+                local worldItem = object:getItem()
+                if worldItem then
+                    if worldItem:getID() == itemId then
+                        return worldItem
+                    end
+                    local okInv, inv = pcall(function() return worldItem:getInventory() end)
+                    if okInv and inv then
+                        found = itemByIdDeep(ctx, inv, itemId, 0)
+                        if found then
+                            return found
+                        end
+                    end
+                end
+            end
+        end
+        if ctx.budget <= 0 then
+            return nil
+        end
+    end
 
-    local psq = player:getCurrentSquare()
-    local cell = getCell()
-    if not psq or not cell then return nil end
-    for dy = -12, 12 do
-        for dx = -12, 12 do
-            local sq = cell:getGridSquare(psq:getX() + dx, psq:getY() + dy, psq:getZ())
-            if sq then
-                local objs = sq:getObjects()
-                for i = 0, objs:size() - 1 do
-                    local o = objs:get(i)
-                    if o then
-                        if o.getContainerCount and o:getContainerCount() > 0 then
-                            for ci = 0, o:getContainerCount() - 1 do
-                                local c = o:getContainerByIndex(ci)
-                                if c then
-                                    found = itemByIdDeep(c, itemId, 0)
-                                    if found then return found end
-                                end
-                            end
-                        end
-                        if o.getContainer and o:getContainer() then
-                            found = itemByIdDeep(o:getContainer(), itemId, 0)
-                            if found then return found end
-                        end
-                        if instanceof(o, "IsoWorldInventoryObject") and o.getItem then
-                            local it = o:getItem()
-                            if it then
-                                if it:getID() == itemId then return it end
-                                local okInv, inv = pcall(function() return it:getInventory() end)
-                                if okInv and inv then
-                                    found = itemByIdDeep(inv, itemId, 0)
-                                    if found then return found end
-                                end
-                            end
-                        end
+    if square.getFloorContainer then
+        local floor = square:getFloorContainer()
+        if floor then
+            local found = itemByIdDeep(ctx, floor, itemId, 0)
+            if found then
+                return found
+            end
+        end
+    end
+
+    local moving = square:getMovingObjects()
+    for i = 0, moving:size() - 1 do
+        local object = moving:get(i)
+        if instanceof(object, "BaseVehicle") then
+            for pi = 0, object:getPartCount() - 1 do
+                local part = object:getPartByIndex(pi)
+                if part and part:getItemContainer() then
+                    local found = itemByIdDeep(ctx, part:getItemContainer(), itemId, 0)
+                    if found then
+                        return found
                     end
                 end
-                if sq.getFloorContainer then
-                    local fc = sq:getFloorContainer()
-                    if fc then
-                        found = itemByIdDeep(fc, itemId, 0)
-                        if found then return found end
-                    end
-                end
-                local moving = sq:getMovingObjects()
-                for i = 0, moving:size() - 1 do
-                    local o = moving:get(i)
-                    if instanceof(o, "BaseVehicle") then
-                        for pi = 0, o:getPartCount() - 1 do
-                            local part = o:getPartByIndex(pi)
-                            if part and part:getItemContainer() then
-                                found = itemByIdDeep(part:getItemContainer(), itemId, 0)
-                                if found then return found end
-                            end
-                        end
-                    elseif o.getContainerCount then
-                        for ci = 0, o:getContainerCount() - 1 do
-                            local c = o:getContainerByIndex(ci)
-                            if c then
-                                found = itemByIdDeep(c, itemId, 0)
-                                if found then return found end
-                            end
-                        end
-                    end
-                end
+            end
+        else
+            local found = searchObjectContainers(ctx, object, itemId)
+            if found then
+                return found
+            end
+        end
+    end
+
+    if square.getStaticMovingObjects then
+        local statics = square:getStaticMovingObjects()
+        for i = 0, statics:size() - 1 do
+            local found = searchObjectContainers(ctx, statics:get(i), itemId)
+            if found then
+                return found
             end
         end
     end
     return nil
 end
 
-local function decodeSimpleSource(player, enc)
-    if type(enc) ~= "string" or enc == "" then return nil end
-    if enc == "inv" then return player:getInventory() end
-    local id = enc:match("^bag:(%d+)$")
-    if id then
-        local bag = findBagShallow(player, tonumber(id)) or findBagDeep(player, tonumber(id))
-        if bag and bag.getInventory then
-            return bag:getInventory()
+-- Find an item container by item id in the player inventory or in any
+-- container within SEARCH_RADIUS squares, recursing into nested bags.
+local function findBag(player, bagId)
+    local ctx = newSearch(player)
+    local found = itemByIdDeep(ctx, player:getInventory(), bagId, 0)
+    if found then
+        return found
+    end
+    if not ctx.square or not ctx.cell then
+        return nil
+    end
+    local px, py, pz = ctx.square:getX(), ctx.square:getY(), ctx.square:getZ()
+    for dy = -SEARCH_RADIUS, SEARCH_RADIUS do
+        for dx = -SEARCH_RADIUS, SEARCH_RADIUS do
+            local square = ctx.cell:getGridSquare(px + dx, py + dy, pz)
+            if square then
+                found = searchSquare(ctx, square, bagId)
+                if found then
+                    return found
+                end
+            end
+            if ctx.budget <= 0 then
+                return nil
+            end
         end
     end
     return nil
 end
 
--- YAII's wire format flattens a bag to "bag:<id>" and drops its parent, so a
--- bag that lives inside a placed freezer/fridge can never be decoded there.
--- Move the items ourselves when the deep search finds it.
-local function deepTransfer(player, args, destBag)
-    local src = decodeSimpleSource(player, args.src)
-    local okDest, destInv = pcall(function() return destBag:getInventory() end)
-    if not src or not okDest or not destInv then return false end
+-- Returns container, handled:
+--   container != nil, true  -> resolved, keep going
+--   nil, true               -> encoding is ours but the container is missing
+--   nil, false              -> not our encoding (floor/veh/obj), pass to YAII
+local function resolveContainer(player, encoding)
+    if encoding == nil or encoding == "" or encoding == "inv" then
+        return player:getInventory(), true
+    end
+    if type(encoding) ~= "string" then
+        return nil, false
+    end
+    local bagId = encoding:match("^bag:(%d+)$")
+    if not bagId then
+        return nil, false
+    end
+    bagId = tonumber(bagId)
+    if isUnresolved(player, bagId) then
+        return nil, true
+    end
+    local bag = findBag(player, bagId)
+    if bag then
+        local okInv, inv = pcall(function() return bag:getInventory() end)
+        if okInv and inv then
+            return inv, true
+        end
+    end
+    markUnresolved(player, bagId)
+    logLimited("bag:" .. tostring(bagId), "unresolved bag " .. tostring(bagId) .. "; forcing resync")
+    return nil, true
+end
 
-    local ids = requestedItems(args.itemIds)
-    if not ids then return false end
+-- Two phases: validate every item first, then move. A failure mid-way must not
+-- leave the batch half applied.
+local function moveItems(player, src, dest, ids)
+    local items = {}
+    for itemId in pairs(ids) do
+        local okItem, item = pcall(function() return src:getItemById(itemId) end)
+        if okItem and item then
+            local okContained, contained = pcall(function() return src:contains(item) end)
+            if not okContained or contained then
+                items[#items + 1] = item
+            end
+        end
+    end
+    if #items == 0 then
+        return 0
+    end
+
+    local valid = {}
+    for _, item in ipairs(items) do
+        local okRoom, room = pcall(function() return dest:hasRoomFor(player, item) end)
+        local okAllowed, allowed = pcall(function() return dest:isItemAllowed(item) end)
+        if (not okRoom or room ~= false) and (not okAllowed or allowed ~= false) then
+            valid[#valid + 1] = item
+        end
+    end
+    if #valid == 0 then
+        return 0
+    end
 
     local moved = 0
-    for itemId in pairs(ids) do
-        local item = src:getItemById(itemId)
-        if item and item:getContainer() == src then
-            local ok = pcall(function()
-                src:DoRemoveItem(item)
-                sendRemoveItemFromContainer(src, item)
-                destInv:AddItem(item)
-                sendAddItemToContainer(destInv, item)
-                if player:getInventory() ~= destInv then
-                    ISTransferAction:removeItemOnCharacter(player, item)
-                end
-            end)
-            if ok then
-                moved = moved + 1
-            else
-                return false
+    for _, item in ipairs(valid) do
+        local ok = pcall(function()
+            src:DoRemoveItem(item)
+            sendRemoveItemFromContainer(src, item)
+            dest:AddItem(item)
+            sendAddItemToContainer(dest, item)
+            if player:getInventory() ~= dest then
+                ISTransferAction:removeItemOnCharacter(player, item)
             end
+        end)
+        if not ok then
+            break
         end
+        moved = moved + 1
     end
-    return moved > 0
+    return moved
 end
 
 local function resyncPlayers(player, removedBags)
@@ -324,12 +412,11 @@ local function handleBatch(handler, module, command, player, args)
         return handler(module, command, player, args)
     end
 
-    -- The installed YAII handler still resolves containers, checks access and
-    -- performs the move. Capture only packets it actually sends for these IDs.
     local ids = requestedItems(args.itemIds)
     if not ids then
         return handler(module, command, player, args)
     end
+
     local removeOne = sendRemoveItemFromContainer
     local addOne = sendAddItemToContainer
     local removals, additions = {}, {}
@@ -349,26 +436,25 @@ local function handleBatch(handler, module, command, player, args)
     end
 
     local ok, err = pcall(function()
-        -- Bags nested inside placed containers (freezer/fridge) are invisible
-        -- to YAII's decoder: the client sends "bag:<id>" without the parent
-        -- chain, so it aborts with dest=nil and the client keeps a ghost.
-        local destStr = args.dest
-        local bagId = type(destStr) == "string" and destStr:match("^bag:(%d+)$") or nil
-        if bagId then
-            bagId = tonumber(bagId)
-            if not findBagShallow(player, bagId) then
-                local bag = findBagDeep(player, bagId)
-                if bag then
-                    if deepTransfer(player, args, bag) then
-                        return true
-                    end
-                else
-                    print("[TimeScaleInventoryServer] unresolved bag " .. tostring(bagId) .. "; forcing resync")
-                    return true
-                end
-            end
+        local dest, destOurs = resolveContainer(player, args.dest)
+        if not destOurs then
+            -- Floor / vehicle / world-object destinations stay with YAII.
+            return handler(module, command, player, args)
         end
-        return handler(module, command, player, args)
+        if not dest then
+            return true
+        end
+
+        local src, srcOurs = resolveContainer(player, args.src)
+        if not srcOurs then
+            return handler(module, command, player, args)
+        end
+        if not src then
+            return true
+        end
+
+        moveItems(player, src, dest, ids)
+        return true
     end)
     sendRemoveItemFromContainer = removeOne
     sendAddItemToContainer = addOne
@@ -392,11 +478,11 @@ local function handleBatch(handler, module, command, player, args)
             if okBag then bagItem = value end
         end
         if bagItem then
-            local ids = {}
+            local bagIds = {}
             for _, item in ipairs(group.items) do
-                ids[#ids + 1] = item:getID()
+                bagIds[#bagIds + 1] = item:getID()
             end
-            removedBags[#removedBags + 1] = { bagId = bagItem:getID(), ids = ids }
+            removedBags[#removedBags + 1] = { bagId = bagItem:getID(), ids = bagIds }
         end
     end
     resyncPlayers(player, removedBags)
@@ -419,7 +505,7 @@ interceptRegistration = function(handler)
         addHandler(function(module, command, player, args)
             return handleBatch(handler, module, command, player, args)
         end)
-        print("[TimeScaleInventoryServer] YAII batch synchronization active (0.1.25)")
+        print("[TimeScaleInventoryServer] YAII batch synchronization active (0.1.26)")
     else
         return addHandler(handler)
     end
