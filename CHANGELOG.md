@@ -11,6 +11,13 @@
   open loot container, including nested bags. Display only; modData and the
   server are not touched. Uses the same getText keys/format as CatLangFor42 so
   the two never fight over the name.
+- Add `TimeScaleMoveableNameFix.lua` (client): Chinese names for moveables.
+  Fixes vanilla placeholder tiles whose `CustomName` is the literal
+  `CustomName` (`ValuTech CustomName` -> `ValuTech Radio` -> 廉科牌收音机),
+  translates radio/TV window titles, and renames picked-up furniture items.
+  Uses `Translator.getMoveableDisplayName`, so 昂科/廉科/极科 brand names and all
+  other Moveables entries resolve from the game's own translation tables.
+  Names containing Chinese are never touched.
 
 ## 0.1.23
 
