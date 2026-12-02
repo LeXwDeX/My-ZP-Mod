@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.24
+
+- Add `TimeScaleLiteratureFix.lua` (client): rebuild baked literature names in
+  Chinese from the item's `literatureTitle` modData. Magazines
+  (`IGUI_MagazineTitle_GameZ_8_1987` -> `僵尸游戏: 八月 1987`), books
+  (`IGUI_BookTitle_*` -> `<平装书>: 《...》`) and comics (`IGUI_ComicTitle_*#N`)
+  are covered; names that already contain Chinese (localized by the pack, or
+  renamed by the player) are left untouched. Scans the player inventory and any
+  open loot container, including nested bags. Display only; modData and the
+  server are not touched. Uses the same getText keys/format as CatLangFor42 so
+  the two never fight over the name.
+
 ## 0.1.23
 
 - Complete the evolved-meal ingredient table. The previous list covered 74
@@ -103,29 +115,6 @@
   weapon stats, recipes, nutrition or networking changes.
 - Add `Base.BrassNameplate` to the CN `ItemName.json` as a fallback for
   nameplates created without the custom OnCreate name.
-
-## 1.0.1 - nutrition-scale server agent
-
-- Fix the deployed 1.0.0 agent being skipped when `Nutrition` had already been loaded by an
-  earlier Java agent: add `Can-Retransform-Classes: true`, scan
-  `Instrumentation.getAllLoadedClasses()` at premain, and retransform the target once if
-  present.
-- Offline transform test still passes; preload-agent test confirms retransform logs
-  `retransformed already-loaded zombie.characters.BodyDamage.Nutrition`.
-
-## 1.0.0 - nutrition-scale server agent
-
-- Add `patches/nutrition-scale`: a server-only Java agent that scales the six
-  natural-drain constants in `zombie.characters.BodyDamage.Nutrition` to 5% of
-  the unscaled value (20x slower). It covers calories, carbohydrates, lipids and
-  proteins; food intake and admin edits are untouched.
-- Why a Java agent: `Nutrition.update()` runs on the dedicated server, while the
-  old Lua `adjustNutrition` was registered on the client-only
-  `Events.OnPlayerUpdate`, so it never ran for remote players. The existing
-  `factor=0.035` was not applied to nutrition at all.
-- No client changes and no MOD version bump; `TimeScaleCompensation` remains
-  0.1.17. The agent is installed through `-javaagent` and `prepare.py`, not the
-  PZ Mods list.
 
 ## 0.1.17
 
