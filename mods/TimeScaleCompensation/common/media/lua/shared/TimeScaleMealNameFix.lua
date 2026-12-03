@@ -162,6 +162,9 @@ local function translateSegment(segment)
 end
 
 local function translateBody(body)
+    -- Project Cook sometimes emits an Oxford comma: "Rabbit, Vegetable and
+    -- Mushroom". Treat the comma as another "and" separator.
+    body = body:gsub(",%s*", " and ")
     local parts = {}
     for part in (body .. " and "):gmatch("(.-) and ") do
         local translated = translateSegment(part)
@@ -232,4 +235,73 @@ end
 install()
 if not ISAddItemInRecipe or not ISAddItemInRecipe._tsMealFix then
     Events.OnGameStart.Add(install)
+end
+
+-- Meals created before this fix keep the English name baked into the item.
+-- Rename them in place whenever a container is opened or refreshed.
+local function fixItemName(item)
+    if not item then
+        return
+    end
+    local okName, name = pcall(function() return item:getName() end)
+    if not okName or type(name) ~= "string" or name == "" then
+        return
+    end
+    local translated = translateMeal(name)
+    if translated ~= name then
+        pcall(function() item:setName(translated) end)
+    end
+end
+
+local function scanContainer(container, depth)
+    if not container or depth > 3 then
+        return
+    end
+    local ok, items = pcall(function() return container:getItems() end)
+    if not ok or not items then
+        return
+    end
+    for i = 0, items:size() - 1 do
+        local item = items:get(i)
+        if item then
+            fixItemName(item)
+            local okBag, isBag = pcall(function() return item:IsInventoryContainer() end)
+            if okBag and isBag then
+                local okInv, inv = pcall(function() return item:getInventory() end)
+                if okInv and inv then
+                    scanContainer(inv, depth + 1)
+                end
+            end
+        end
+    end
+end
+
+local function scanClientContainers()
+    if not isClient() then
+        return
+    end
+    local playerObj = getSpecificPlayer(0) or getPlayer()
+    if playerObj then
+        scanContainer(playerObj:getInventory(), 0)
+    end
+    if getPlayerLoot then
+        for playerIndex = 0, 3 do
+            local page = getPlayerLoot(playerIndex)
+            if page and page.inventory then
+                scanContainer(page.inventory, 0)
+            end
+        end
+    end
+end
+
+if isClient() then
+    Events.OnGameStart.Add(scanClientContainers)
+    Events.OnCreatePlayer.Add(function() scanClientContainers() end)
+    Events.OnContainerUpdate.Add(scanClientContainers)
+    Events.OnRefreshInventoryWindowContainers.Add(function(_, state)
+        if state == "end" then
+            scanClientContainers()
+        end
+    end)
+    Events.EveryOneMinute.Add(scanClientContainers)
 end
