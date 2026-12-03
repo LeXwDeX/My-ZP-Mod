@@ -179,7 +179,7 @@ local function translateBody(body)
     return table.concat(parts, "\229\146\140")
 end
 
-local function translateMeal(name)
+local function translateMealUncached(name)
     if type(name) ~= "string" then
         return name
     end
@@ -209,6 +209,29 @@ local function translateMeal(name)
         return translatedBody
     end
     return name
+end
+
+-- UI code asks for item names constantly; memoise the result by original name
+-- and keep the table bounded.
+local translationCache = {}
+local translationCacheCount = 0
+
+local function translateMeal(name)
+    if type(name) ~= "string" then
+        return name
+    end
+    local cached = translationCache[name]
+    if cached ~= nil then
+        return cached
+    end
+    local result = translateMealUncached(name)
+    if translationCacheCount >= 800 then
+        translationCache = {}
+        translationCacheCount = 0
+    end
+    translationCache[name] = result
+    translationCacheCount = translationCacheCount + 1
+    return result
 end
 
 local function install()
@@ -253,8 +276,8 @@ local function fixItemName(item)
     end
 end
 
-local function scanContainer(container, depth)
-    if not container or depth > 3 then
+local function scanContainer(container, depth, budget)
+    if not container or depth > 3 or budget.left <= 0 then
         return
     end
     local ok, items = pcall(function() return container:getItems() end)
@@ -262,6 +285,10 @@ local function scanContainer(container, depth)
         return
     end
     for i = 0, items:size() - 1 do
+        if budget.left <= 0 then
+            return
+        end
+        budget.left = budget.left - 1
         local item = items:get(i)
         if item then
             fixItemName(item)
@@ -269,7 +296,7 @@ local function scanContainer(container, depth)
             if okBag and isBag then
                 local okInv, inv = pcall(function() return item:getInventory() end)
                 if okInv and inv then
-                    scanContainer(inv, depth + 1)
+                    scanContainer(inv, depth + 1, budget)
                 end
             end
         end
@@ -280,28 +307,37 @@ local function scanClientContainers()
     if not isClient() then
         return
     end
+    local budget = { left = 800 }
     local playerObj = getSpecificPlayer(0) or getPlayer()
     if playerObj then
-        scanContainer(playerObj:getInventory(), 0)
+        scanContainer(playerObj:getInventory(), 0, budget)
     end
     if getPlayerLoot then
         for playerIndex = 0, 3 do
             local page = getPlayerLoot(playerIndex)
             if page and page.inventory then
-                scanContainer(page.inventory, 0)
+                scanContainer(page.inventory, 0, budget)
             end
         end
     end
 end
 
+local lastScanMs = 0
+local function throttledScan()
+    local now = getTimestampMs and getTimestampMs() or 0
+    if now - lastScanMs < 2000 then
+        return
+    end
+    lastScanMs = now
+    scanClientContainers()
+end
+
 if isClient() then
     Events.OnGameStart.Add(scanClientContainers)
     Events.OnCreatePlayer.Add(function() scanClientContainers() end)
-    Events.OnContainerUpdate.Add(scanClientContainers)
     Events.OnRefreshInventoryWindowContainers.Add(function(_, state)
         if state == "end" then
-            scanClientContainers()
+            throttledScan()
         end
     end)
-    Events.EveryOneMinute.Add(scanClientContainers)
 end

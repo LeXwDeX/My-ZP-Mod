@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.30
+
+- Performance fixes after the PZO overlay showed TimeScaleCompensation at 15%
+  of frame time:
+  - meal / literature / moveable name scanners no longer run on every
+    `OnContainerUpdate` or every minute; they run only when an inventory window
+    finishes refreshing, throttled to once per 2 s, with an 800-item budget per
+    pass;
+  - meal translation results are memoised by original name (bounded cache);
+  - `TimeScaleInventoryFix` only calls `container:requestSync()` when the
+    server marks the batch uncertain; ordinary moves just redraw locally,
+    avoiding a full container resend on every drag;
+  - server resolver budget 20000 → 6000 items (spiral order keeps the nearby
+    target first), so a drag cannot scan a whole warehouse.
+
 ## 0.1.29
 
 - `TimeScaleInventoryServer.lua` resolver coverage:

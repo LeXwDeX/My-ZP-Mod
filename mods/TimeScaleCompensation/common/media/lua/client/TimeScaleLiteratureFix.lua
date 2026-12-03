@@ -134,13 +134,15 @@ local function fixItem(item)
     return 0
 end
 
-local function scanContainer(container, depth)
-    if not container or (depth or 0) > 4 then return 0 end
+local function scanContainer(container, depth, budget)
+    if not container or (depth or 0) > 4 or budget.left <= 0 then return 0 end
     local ok, items = pcall(function() return container:getItems() end)
     if not ok or not items then return 0 end
     local fixed = 0
     local count = items:size()
     for i = 0, count - 1 do
+        if budget.left <= 0 then return fixed end
+        budget.left = budget.left - 1
         local item = items:get(i)
         fixed = fixed + fixItem(item)
         if item then
@@ -148,7 +150,7 @@ local function scanContainer(container, depth)
             if okBag and isBag then
                 local okInv, inv = pcall(function() return item:getInventory() end)
                 if okInv and inv then
-                    fixed = fixed + scanContainer(inv, (depth or 0) + 1)
+                    fixed = fixed + scanContainer(inv, (depth or 0) + 1, budget)
                 end
             end
         end
@@ -158,16 +160,17 @@ end
 
 local function scanPlayer(playerObj)
     if not playerObj then return end
-    scanContainer(playerObj:getInventory(), 0)
+    scanContainer(playerObj:getInventory(), 0, { left = 800 })
 end
 
 local function scanOpenLoot()
     if not getPlayerLoot then return end
+    local budget = { left = 800 }
     for playerIndex = 0, 3 do
         if getSpecificPlayer(playerIndex) then
             local page = getPlayerLoot(playerIndex)
             if page and page.inventory then
-                scanContainer(page.inventory, 0)
+                scanContainer(page.inventory, 0, budget)
             end
         end
     end
@@ -188,19 +191,18 @@ Events.OnCreatePlayer.Add(function(_, playerObj)
 end)
 Events.OnGameStart.Add(onStart)
 
-Events.OnContainerUpdate.Add(function()
-    if not clientOnly() then return end
+local lastScanMs = 0
+local function throttledScan()
+    local now = getTimestampMs and getTimestampMs() or 0
+    if now - lastScanMs < 2000 then
+        return
+    end
+    lastScanMs = now
     scanOpenLoot()
-end)
+    scanPlayer(getSpecificPlayer(0) or getPlayer())
+end
 
 Events.OnRefreshInventoryWindowContainers.Add(function(_, state)
     if not clientOnly() or state ~= "end" then return end
-    scanOpenLoot()
-    scanPlayer(getSpecificPlayer(0) or getPlayer())
-end)
-
-Events.EveryOneMinute.Add(function()
-    if not clientOnly() then return end
-    scanPlayer(getSpecificPlayer(0) or getPlayer())
-    scanOpenLoot()
+    throttledScan()
 end)

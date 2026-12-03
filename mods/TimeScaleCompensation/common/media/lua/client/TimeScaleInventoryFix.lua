@@ -8,14 +8,14 @@ local listening = false
 local SETTLE_TICKS = 12
 local MAX_WAIT_TICKS = 24
 
-local function refreshPage(page)
+local function refreshPage(page, force)
     if not page or not page:getIsVisible() then
         return
     end
-    -- refreshContainer() only rebuilds the local list; ask the server to resend
-    -- the container so nested ghost items are actually replaced.
+    -- Full server resend only when the server is unsure about the result;
+    -- ordinary moves already carry explicit add/remove packets.
     local inv = page.inventoryPane and page.inventoryPane.inventory
-    if inv and inv.requestSync then
+    if force and inv and inv.requestSync then
         pcall(function() inv:requestSync() end)
     end
     page:refreshBackpacks()
@@ -87,11 +87,11 @@ local function applyRemovedBags(playerNum, removedBags)
     end
 end
 
-local function refreshPlayer(playerNum, playerId)
+local function refreshPlayer(playerNum, playerId, force)
     local player = getSpecificPlayer(playerNum)
     if player and player:getOnlineID() == playerId then
-        refreshPage(getPlayerInventory(playerNum))
-        refreshPage(getPlayerLoot(playerNum))
+        refreshPage(getPlayerInventory(playerNum), force)
+        refreshPage(getPlayerLoot(playerNum), force)
     end
 end
 
@@ -101,12 +101,12 @@ local function onTick()
     for playerNum, refresh in pairs(pending) do
         if tick >= refresh.settleAt or tick >= refresh.deadline then
             pending[playerNum] = nil
-            refreshPlayer(playerNum, refresh.playerId)
+            refreshPlayer(playerNum, refresh.playerId, refresh.force)
         else
             hasPending = true
             if refresh.first then
                 refresh.first = false
-                refreshPlayer(playerNum, refresh.playerId)
+                refreshPlayer(playerNum, refresh.playerId, refresh.force)
             end
         end
     end
@@ -128,7 +128,7 @@ Events.OnServerCommand.Add(function(module, command, args)
             applyRemovedBags(playerNum, args.removedBags)
             local refresh = pending[playerNum]
             if not refresh or refresh.playerId ~= args.playerId then
-                refresh = { playerId = args.playerId, first = true, deadline = tick + MAX_WAIT_TICKS }
+                refresh = { playerId = args.playerId, force = args.force and true or false, first = true, deadline = tick + MAX_WAIT_TICKS }
                 pending[playerNum] = refresh
             end
             -- Packets may still be in flight when the Lua command arrives.

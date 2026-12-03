@@ -10,7 +10,7 @@ local BATCH_SIZE = 16
 -- ghost container from stalling the server tick.
 local SEARCH_RADIUS = 12
 local MAX_CONTAINER_DEPTH = 4
-local VISIT_BUDGET = 20000
+local VISIT_BUDGET = 6000
 local UNRESOLVED_TTL_MS = 5000
 local LOG_INTERVAL_MS = 5000
 
@@ -503,10 +503,10 @@ local function moveItems(player, src, dest, ids)
     return moved
 end
 
-local function resyncPlayers(player, removedBags)
+local function resyncPlayers(player, removedBags, force)
     local players = getOnlinePlayers and getOnlinePlayers() or nil
     if not players then
-        sendServerCommand(player, MODULE, "containerResync", { playerId = player:getOnlineID(), removedBags = removedBags })
+        sendServerCommand(player, MODULE, "containerResync", { playerId = player:getOnlineID(), removedBags = removedBags, force = force and true or false })
         return
     end
 
@@ -521,7 +521,7 @@ local function resyncPlayers(player, removedBags)
                 send = dx <= 15 and dy <= 15
             end
             if send then
-                sendServerCommand(p, MODULE, "containerResync", { playerId = p:getOnlineID(), removedBags = removedBags })
+                sendServerCommand(p, MODULE, "containerResync", { playerId = p:getOnlineID(), removedBags = removedBags, force = force and true or false })
             end
         end
     end
@@ -555,6 +555,7 @@ local function handleBatch(handler, module, command, player, args)
         end
     end
 
+    local uncertain = false
     local ok, err = pcall(function()
         local dest, destOurs = resolveContainer(player, args.dest)
         if not destOurs then
@@ -564,6 +565,7 @@ local function handleBatch(handler, module, command, player, args)
         if not dest then
             -- Our bounded search missed it; let YAII try its own resolution
             -- instead of dropping the batch.
+            uncertain = true
             return handler(module, command, player, args)
         end
 
@@ -572,14 +574,25 @@ local function handleBatch(handler, module, command, player, args)
             return handler(module, command, player, args)
         end
         if not src then
+            uncertain = true
             return handler(module, command, player, args)
         end
 
-        moveItems(player, src, dest, ids)
+        local requested = 0
+        for _ in pairs(ids) do
+            requested = requested + 1
+        end
+        local moved = moveItems(player, src, dest, ids)
+        if moved < requested then
+            uncertain = true
+        end
         return true
     end)
     sendRemoveItemFromContainer = removeOne
     sendAddItemToContainer = addOne
+    if not ok then
+        uncertain = true
+    end
 
     -- Forward packets for completed moves even if a later item in the batch
     -- failed. Remove from the old container before adding to the new one.
@@ -607,7 +620,7 @@ local function handleBatch(handler, module, command, player, args)
             removedBags[#removedBags + 1] = { bagId = bagItem:getID(), ids = bagIds }
         end
     end
-    resyncPlayers(player, removedBags)
+    resyncPlayers(player, removedBags, uncertain)
 
     if not ok then
         error(err, 0)
@@ -627,7 +640,7 @@ interceptRegistration = function(handler)
         addHandler(function(module, command, player, args)
             return handleBatch(handler, module, command, player, args)
         end)
-        print("[TimeScaleInventoryServer] YAII batch synchronization active (0.1.29)")
+        print("[TimeScaleInventoryServer] YAII batch synchronization active (0.1.30)")
     else
         return addHandler(handler)
     end
