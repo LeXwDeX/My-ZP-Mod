@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.27
+
+- `TimeScaleInventoryServer.lua` fixes for container resolution:
+  - do not call `getInventory()` on ordinary world items; a non-container
+    world item threw a Java exception that `pcall` did not catch, aborting the
+    whole batch and spamming the console (this blocked dragging onto carts);
+  - match vehicle-part / object containers by their containing item id, so
+    `bag:<id>` destinations such as carts and trunks resolve even though the
+    containing item is not stored inside any inventory;
+  - guard nil `getObjects()` / `getMovingObjects()` / `getStaticMovingObjects()`
+    and wrap vehicle part lookups.
+
 ## 0.1.26
 
 - `TimeScaleInventoryServer.lua` hardening after code review:

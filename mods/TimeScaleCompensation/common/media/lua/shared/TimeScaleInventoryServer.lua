@@ -176,6 +176,20 @@ local function itemByIdDeep(ctx, container, itemId, depth)
     return nil
 end
 
+-- A vehicle part container (and some object containers) is itself the "bag":
+-- its getContainingItem() is the item the client names as bag:<id>, but that
+-- item is not stored inside any container. Match the container directly.
+local function containerForItem(container, itemId)
+    if not container or not container.getContainingItem then
+        return nil
+    end
+    local ok, item = pcall(function() return container:getContainingItem() end)
+    if ok and item and item:getID() == itemId then
+        return container
+    end
+    return nil
+end
+
 local function searchObjectContainers(ctx, object, itemId)
     if not object then
         return nil
@@ -185,6 +199,10 @@ local function searchObjectContainers(ctx, object, itemId)
         for ci = 0, count - 1 do
             local okContainer, container = pcall(function() return object:getContainerByIndex(ci) end)
             if okContainer and container then
+                local direct = containerForItem(container, itemId)
+                if direct then
+                    return direct
+                end
                 local found = itemByIdDeep(ctx, container, itemId, 0)
                 if found then
                     return found
@@ -197,31 +215,44 @@ local function searchObjectContainers(ctx, object, itemId)
     end
     local okSingle, single = pcall(function() return object:getContainer() end)
     if okSingle and single then
+        local direct = containerForItem(single, itemId)
+        if direct then
+            return direct
+        end
         return itemByIdDeep(ctx, single, itemId, 0)
     end
     return nil
 end
 
 local function searchSquare(ctx, square, itemId)
-    local objects = square:getObjects()
+    local okObjects, objects = pcall(function() return square:getObjects() end)
+    if not okObjects or not objects then
+        return nil
+    end
     for i = 0, objects:size() - 1 do
         local object = objects:get(i)
         if object then
-            local found = searchObjectContainers(ctx, object, itemId)
-            if found then
+            local okFound, found = pcall(function() return searchObjectContainers(ctx, object, itemId) end)
+            if okFound and found then
                 return found
             end
             if instanceof(object, "IsoWorldInventoryObject") and object.getItem then
-                local worldItem = object:getItem()
-                if worldItem then
+                local okItem, worldItem = pcall(function() return object:getItem() end)
+                if okItem and worldItem then
                     if worldItem:getID() == itemId then
                         return worldItem
                     end
-                    local okInv, inv = pcall(function() return worldItem:getInventory() end)
-                    if okInv and inv then
-                        found = itemByIdDeep(ctx, inv, itemId, 0)
-                        if found then
-                            return found
+                    -- Only container items expose a usable inventory; calling
+                    -- getInventory() on an ordinary world item throws a Java
+                    -- exception that pcall does not catch.
+                    local okCat, category = pcall(function() return worldItem:getCategory() end)
+                    if okCat and category == "Container" then
+                        local okInv, inv = pcall(function() return worldItem:getInventory() end)
+                        if okInv and inv then
+                            found = itemByIdDeep(ctx, inv, itemId, 0)
+                            if found then
+                                return found
+                            end
                         end
                     end
                 end
@@ -243,32 +274,48 @@ local function searchSquare(ctx, square, itemId)
     end
 
     local moving = square:getMovingObjects()
-    for i = 0, moving:size() - 1 do
-        local object = moving:get(i)
-        if instanceof(object, "BaseVehicle") then
-            for pi = 0, object:getPartCount() - 1 do
-                local part = object:getPartByIndex(pi)
-                if part and part:getItemContainer() then
-                    local found = itemByIdDeep(ctx, part:getItemContainer(), itemId, 0)
-                    if found then
+    if moving then
+        for i = 0, moving:size() - 1 do
+            local object = moving:get(i)
+            if object then
+                if instanceof(object, "BaseVehicle") then
+                    local okParts, partCount = pcall(function() return object:getPartCount() end)
+                    if okParts and partCount then
+                        for pi = 0, partCount - 1 do
+                            local okPart, part = pcall(function() return object:getPartByIndex(pi) end)
+                            if okPart and part then
+                                local okContainer, container = pcall(function() return part:getItemContainer() end)
+                                if okContainer and container then
+                                    local direct = containerForItem(container, itemId)
+                                    if direct then
+                                        return direct
+                                    end
+                                    local found = itemByIdDeep(ctx, container, itemId, 0)
+                                    if found then
+                                        return found
+                                    end
+                                end
+                            end
+                        end
+                    end
+                else
+                    local okFound, found = pcall(function() return searchObjectContainers(ctx, object, itemId) end)
+                    if okFound and found then
                         return found
                     end
                 end
-            end
-        else
-            local found = searchObjectContainers(ctx, object, itemId)
-            if found then
-                return found
             end
         end
     end
 
     if square.getStaticMovingObjects then
         local statics = square:getStaticMovingObjects()
-        for i = 0, statics:size() - 1 do
-            local found = searchObjectContainers(ctx, statics:get(i), itemId)
-            if found then
-                return found
+        if statics then
+            for i = 0, statics:size() - 1 do
+                local okFound, found = pcall(function() return searchObjectContainers(ctx, statics:get(i), itemId) end)
+                if okFound and found then
+                    return found
+                end
             end
         end
     end
@@ -325,6 +372,11 @@ local function resolveContainer(player, encoding)
     end
     local bag = findBag(player, bagId)
     if bag then
+        -- findBag may return the container itself (vehicle part containers and
+        -- other containers whose containing item is not stored in an inventory).
+        if bag.getItems then
+            return bag, true
+        end
         local okInv, inv = pcall(function() return bag:getInventory() end)
         if okInv and inv then
             return inv, true
@@ -505,7 +557,7 @@ interceptRegistration = function(handler)
         addHandler(function(module, command, player, args)
             return handleBatch(handler, module, command, player, args)
         end)
-        print("[TimeScaleInventoryServer] YAII batch synchronization active (0.1.26)")
+        print("[TimeScaleInventoryServer] YAII batch synchronization active (0.1.27)")
     else
         return addHandler(handler)
     end
