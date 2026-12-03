@@ -427,7 +427,7 @@ local function onPlayerUpdateNameplates(player)
     if not player then return end
 
     local now = os.time()
-    if now == lastNameplateScan then return end
+    if now - lastNameplateScan < 10 then return end
     lastNameplateScan = now
 
     local ok, inv = pcall(function() return player:getInventory() end)

@@ -122,6 +122,13 @@ Events.OnServerCommand.Add(function(module, command, args)
         return
     end
 
+    local hasBags = args.removedBags and #args.removedBags > 0
+    if not args.force and not hasBags then
+        -- Explicit add/remove packets already updated the panes; rebuilding the
+        -- whole inventory after every drag was showing up as frame stutter.
+        return
+    end
+
     for playerNum = 0, getNumActivePlayers() - 1 do
         local player = getSpecificPlayer(playerNum)
         if player and player:getOnlineID() == args.playerId then

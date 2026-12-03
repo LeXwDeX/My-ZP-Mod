@@ -132,6 +132,16 @@ end
 -- timer therefore drains about 4.8x too fast on a 4.8x fast-forward server.
 -- Scale only the negative delta so the food-healing buff lasts for the same
 -- reference-day duration (30 min day + 180 min reference = 1/6 of vanilla).
+local cachedPlayer = nil
+local cachedUsername = nil
+local function usernameKey(player)
+    if player ~= cachedPlayer then
+        cachedPlayer = player
+        cachedUsername = tostring(player:getUsername())
+    end
+    return cachedUsername
+end
+
 local function adjustFoodHealing(player, factor)
     if factor >= 0.999 then
         return
@@ -144,7 +154,7 @@ local function adjustFoodHealing(player, factor)
     if not current then
         return
     end
-    local key = tostring(player:getUsername())
+    local key = usernameKey(player)
     local previous = lastFoodHealing[key]
     if previous == nil then
         lastFoodHealing[key] = current
@@ -161,6 +171,8 @@ local function adjustFoodHealing(player, factor)
     end
 end
 
+local lastUpdateMs = 0
+
 local function onPlayerUpdate(player)
     if not player or player ~= getPlayer() then
         return
@@ -169,6 +181,14 @@ local function onPlayerUpdate(player)
         requestParams()
         return
     end
+
+    -- The food-healing timer only needs a few samples per second; running the
+    -- Java getters/setters on every frame showed up as mod script time in PZO.
+    local nowMs = getTimestampMs and getTimestampMs() or 0
+    if nowMs - lastUpdateMs < 250 then
+        return
+    end
+    lastUpdateMs = nowMs
 
     local factor = computeFactor()
     adjustFoodHealing(player, factor)

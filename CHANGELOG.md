@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.32
+
+- More client-side cost removed:
+  - `TimeScaleInventoryFix` no longer rebuilds the inventory panes for ordinary
+    drags; it only does so when the server marks a batch uncertain or reports
+    items removed from a bag. This removes two full pane rebuilds per drag.
+  - `TimeScaleStats` samples the food-healing timer 4 times per second instead
+    of every frame and caches the username string.
+  - nameplate scan interval 1 s → 10 s.
+
+## 0.1.31
+
+- `TimeScaleInventoryServer.lua`: stop calling `getPartCount()` on arbitrary
+  moving objects. A non-vehicle moving object can throw an un-catchable Java
+  exception (`KahluaUtil.fail`), aborting the whole drag with
+  `unresolved bag`/Lua stack traces. Vehicle part containers are now scanned
+  only for `BaseVehicle`; other moving objects are searched as containers.
+- This is the 0.1.29/0.1.30 crash path seen at `searchSquare` line 288.
+
 ## 0.1.30
 
 - Performance fixes after the PZO overlay showed TimeScaleCompensation at 15%
