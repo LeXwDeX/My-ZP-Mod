@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.29
+
+- `TimeScaleInventoryServer.lua` resolver coverage:
+  - search the player's own square first, then spiral outwards, so a cart at
+    the player's feet is found before nearby shelves can exhaust the budget;
+  - raise the visit budget to 20000 items;
+  - duck-type `getPartCount()`/`getPartByIndex()` instead of relying on
+    `instanceof(..., "BaseVehicle")`, covering modded carts and trailers;
+  - resolve `veh:<id>:<part>:<index>` destinations ourselves (vehicle part
+    containers), instead of depending on YAII's decoder;
+  - when our bounded search still misses a `bag:` destination, fall back to
+    the YAII handler instead of dropping the batch, so a miss cannot block a
+    transfer that YAII can still complete.
+
 ## 0.1.28
 
 - `TimeScaleMealNameFix.lua`:

@@ -10,7 +10,7 @@ local BATCH_SIZE = 16
 -- ghost container from stalling the server tick.
 local SEARCH_RADIUS = 12
 local MAX_CONTAINER_DEPTH = 4
-local VISIT_BUDGET = 3000
+local VISIT_BUDGET = 20000
 local UNRESOLVED_TTL_MS = 5000
 local LOG_INTERVAL_MS = 5000
 
@@ -278,30 +278,30 @@ local function searchSquare(ctx, square, itemId)
         for i = 0, moving:size() - 1 do
             local object = moving:get(i)
             if object then
-                if instanceof(object, "BaseVehicle") then
-                    local okParts, partCount = pcall(function() return object:getPartCount() end)
-                    if okParts and partCount then
-                        for pi = 0, partCount - 1 do
-                            local okPart, part = pcall(function() return object:getPartByIndex(pi) end)
-                            if okPart and part then
-                                local okContainer, container = pcall(function() return part:getItemContainer() end)
-                                if okContainer and container then
-                                    local direct = containerForItem(container, itemId)
-                                    if direct then
-                                        return direct
-                                    end
-                                    local found = itemByIdDeep(ctx, container, itemId, 0)
-                                    if found then
-                                        return found
-                                    end
+                local okFound, found = pcall(function() return searchObjectContainers(ctx, object, itemId) end)
+                if okFound and found then
+                    return found
+                end
+                -- Duck-type the vehicle interface: modded carts/trailers are not
+                -- always reported as BaseVehicle by instanceof, but they still
+                -- expose getPartCount()/getPartByIndex().
+                local okParts, partCount = pcall(function() return object:getPartCount() end)
+                if okParts and partCount and partCount > 0 then
+                    for pi = 0, partCount - 1 do
+                        local okPart, part = pcall(function() return object:getPartByIndex(pi) end)
+                        if okPart and part then
+                            local okContainer, container = pcall(function() return part:getItemContainer() end)
+                            if okContainer and container then
+                                local direct = containerForItem(container, itemId)
+                                if direct then
+                                    return direct
+                                end
+                                local foundPart = itemByIdDeep(ctx, container, itemId, 0)
+                                if foundPart then
+                                    return foundPart
                                 end
                             end
                         end
-                    end
-                else
-                    local okFound, found = pcall(function() return searchObjectContainers(ctx, object, itemId) end)
-                    if okFound and found then
-                        return found
                     end
                 end
             end
@@ -334,17 +334,58 @@ local function findBag(player, bagId)
         return nil
     end
     local px, py, pz = ctx.square:getX(), ctx.square:getY(), ctx.square:getZ()
-    for dy = -SEARCH_RADIUS, SEARCH_RADIUS do
-        for dx = -SEARCH_RADIUS, SEARCH_RADIUS do
-            local square = ctx.cell:getGridSquare(px + dx, py + dy, pz)
-            if square then
-                found = searchSquare(ctx, square, bagId)
-                if found then
-                    return found
+    -- Spiral outwards: the container being dragged onto is almost always on the
+    -- player's own square or the next ring, so it must be scanned before large
+    -- nearby shelves can exhaust the visit budget.
+    for radius = 0, SEARCH_RADIUS do
+        for dy = -radius, radius do
+            for dx = -radius, radius do
+                if math.max(math.abs(dx), math.abs(dy)) == radius then
+                    local square = ctx.cell:getGridSquare(px + dx, py + dy, pz)
+                    if square then
+                        found = searchSquare(ctx, square, bagId)
+                        if found then
+                            return found
+                        end
+                    end
+                    if ctx.budget <= 0 then
+                        return nil
+                    end
                 end
             end
-            if ctx.budget <= 0 then
-                return nil
+        end
+    end
+    return nil
+end
+
+-- Locate a vehicle by id within the search radius (modded carts/trailers too).
+local function findVehicleNear(player, vehicleId)
+    local square = player:getCurrentSquare()
+    local cell = getCell()
+    if not square or not cell then
+        return nil
+    end
+    local px, py, pz = square:getX(), square:getY(), square:getZ()
+    for radius = 0, SEARCH_RADIUS do
+        for dy = -radius, radius do
+            for dx = -radius, radius do
+                if math.max(math.abs(dx), math.abs(dy)) == radius then
+                    local sq = cell:getGridSquare(px + dx, py + dy, pz)
+                    if sq then
+                        local moving = sq:getMovingObjects()
+                        if moving then
+                            for i = 0, moving:size() - 1 do
+                                local object = moving:get(i)
+                                if object and object.getId then
+                                    local okId, id = pcall(function() return object:getId() end)
+                                    if okId and tonumber(id) == vehicleId then
+                                        return object
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
             end
         end
     end
@@ -361,6 +402,33 @@ local function resolveContainer(player, encoding)
     end
     if type(encoding) ~= "string" then
         return nil, false
+    end
+    local vid, partId, pindex = encoding:match("^veh:(%d+):([^:]*):(%-?%d+)$")
+    if vid then
+        local vehicle = findVehicleNear(player, tonumber(vid))
+        if vehicle then
+            local index = tonumber(pindex)
+            local part = nil
+            if index and index >= 0 then
+                local ok, value = pcall(function() return vehicle:getPartByIndex(index) end)
+                if ok then
+                    part = value
+                end
+            end
+            if not part and partId and partId ~= "" then
+                local ok, value = pcall(function() return vehicle:getPartById(partId) end)
+                if ok then
+                    part = value
+                end
+            end
+            if part then
+                local ok, container = pcall(function() return part:getItemContainer() end)
+                if ok and container then
+                    return container, true
+                end
+            end
+        end
+        return nil, true
     end
     local bagId = encoding:match("^bag:(%d+)$")
     if not bagId then
@@ -490,11 +558,13 @@ local function handleBatch(handler, module, command, player, args)
     local ok, err = pcall(function()
         local dest, destOurs = resolveContainer(player, args.dest)
         if not destOurs then
-            -- Floor / vehicle / world-object destinations stay with YAII.
+            -- Floor / world-object destinations stay with YAII.
             return handler(module, command, player, args)
         end
         if not dest then
-            return true
+            -- Our bounded search missed it; let YAII try its own resolution
+            -- instead of dropping the batch.
+            return handler(module, command, player, args)
         end
 
         local src, srcOurs = resolveContainer(player, args.src)
@@ -502,7 +572,7 @@ local function handleBatch(handler, module, command, player, args)
             return handler(module, command, player, args)
         end
         if not src then
-            return true
+            return handler(module, command, player, args)
         end
 
         moveItems(player, src, dest, ids)
@@ -557,7 +627,7 @@ interceptRegistration = function(handler)
         addHandler(function(module, command, player, args)
             return handleBatch(handler, module, command, player, args)
         end)
-        print("[TimeScaleInventoryServer] YAII batch synchronization active (0.1.27)")
+        print("[TimeScaleInventoryServer] YAII batch synchronization active (0.1.29)")
     else
         return addHandler(handler)
     end
