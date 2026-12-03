@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.27
+## 0.1.28
 
 - `TimeScaleMealNameFix.lua`:
   - translate Oxford-comma names such as
@@ -8,6 +8,9 @@
   - rename already-created meals in place when a container is opened or
     refreshed, so roast names baked into old saves turn Chinese without
     recrafting them.
+
+## 0.1.27
+
 - `TimeScaleInventoryServer.lua` fixes for container resolution:
   - do not call `getInventory()` on ordinary world items; a non-container
     world item threw a Java exception that `pcall` did not catch, aborting the
