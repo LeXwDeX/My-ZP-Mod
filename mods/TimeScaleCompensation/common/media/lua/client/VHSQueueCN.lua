@@ -223,3 +223,109 @@ if ISModalDialog and ISModalDialog.initialise then
         return originalInitialise(self)
     end
 end
+
+--[[
+Some saves contain VHS tapes whose media index was lost and whose baked-in
+display name is mojibake, e.g. "VHS y>;n". These appear as disabled world-item
+entries in the context menu. Repair the display name from the media data (or a
+readable fallback) whenever the item is shown, and update the menu labels built
+before this handler ran.
+]]--
+
+local function mediaDisplayName(item)
+    local ok, md = pcall(function() return item:getMediaData() end)
+    if not ok or not md then return nil end
+    local ok2, name = pcall(function() return md:getTranslatedItemDisplayName() end)
+    if ok2 and type(name) == "string" and name ~= "" and name ~= "nil" then
+        return name
+    end
+    return nil
+end
+
+local function isVHSTape(item)
+    if not item or not item.getFullType then return false end
+    local ft = item:getFullType()
+    if ft == "Base.VHS_Home" or ft == "Base.VHS_Retail" then return true end
+    local name = item.getName and item:getName() or ""
+    return type(name) == "string" and name:sub(1, 4) == "VHS "
+end
+
+local function fixVHSItem(item)
+    if not isVHSTape(item) then return nil end
+    local old = item:getName()
+    local nice = mediaDisplayName(item)
+    if not nice then
+        nice = "VHS 录像带（标题丢失）"
+    end
+    if nice ~= old then
+        print("[VHSQueueCN] VHS item: " .. tostring(old) .. " -> " .. tostring(nice))
+        item:setName(nice)
+        return old, nice
+    end
+    return old, nice
+end
+
+local function fixContainer(container, renamed)
+    if not container or not container.getItems then return end
+    local ok, items = pcall(function() return container:getItems() end)
+    if not ok or not items then return end
+    for i = 0, items:size() - 1 do
+        local old, nice = fixVHSItem(items:get(i))
+        if old and nice and old ~= nice then renamed[old] = nice end
+    end
+end
+
+local function rewriteOptions(context, renamed)
+    if not context or not context.options then return end
+    for i = 1, #context.options do
+        local opt = context.options[i]
+        if opt and opt.name then
+            if renamed[opt.name] then
+                opt.name = renamed[opt.name]
+            elseif renamed["拿起 " .. opt.name] then
+                opt.name = "拿起 " .. renamed["拿起 " .. opt.name]
+            end
+            if opt.target and opt.target.getItem then
+                local ok, item = pcall(function() return opt.target:getItem() end)
+                if ok and item then
+                    local old, nice = fixVHSItem(item)
+                    if old and nice and old ~= nice then opt.name = nice end
+                end
+            end
+        end
+    end
+end
+
+if Events and Events.OnFillWorldObjectContextMenu then
+    Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldobjects, test)
+        local renamed = {}
+        for _, obj in ipairs(worldobjects or {}) do
+            local ok, isWorldItem = pcall(function() return instanceof(obj, "IsoWorldInventoryObject") end)
+            if ok and isWorldItem then
+                local ok2, item = pcall(function() return obj:getItem() end)
+                if ok2 and item then
+                    local old, nice = fixVHSItem(item)
+                    if old and nice and old ~= nice then renamed[old] = nice end
+                end
+            end
+            if obj and obj.getContainer then
+                local ok3, container = pcall(function() return obj:getContainer() end)
+                if ok3 and container then fixContainer(container, renamed) end
+            end
+        end
+        rewriteOptions(context, renamed)
+    end)
+end
+
+if Events and Events.OnFillInventoryObjectContextMenu then
+    Events.OnFillInventoryObjectContextMenu.Add(function(playerNum, context, items)
+        local renamed = {}
+        for _, entry in ipairs(items or {}) do
+            local item = entry
+            if type(entry) == "table" and entry.items then item = entry.items[1] end
+            local old, nice = fixVHSItem(item)
+            if old and nice and old ~= nice then renamed[old] = nice end
+        end
+        rewriteOptions(context, renamed)
+    end)
+end
