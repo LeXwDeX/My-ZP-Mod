@@ -4,6 +4,10 @@ Project Zomboid Build 42 自用 MOD 与服务器补丁主仓库。
 
 这个仓库以后作为唯一主仓库维护；`My-ZP-Chs` 是汉化包仓库，不是本仓库的一部分。
 
+## 开发规范
+
+改 MOD、Lua、翻译 JSON、物品脚本、客户端包或做交付前，先读 [AGENTS.md](AGENTS.md)。它包含分析、原则、汉化、CODE_REVIEW、FIX 和交付流程。
+
 ## 目录
 
 ```text

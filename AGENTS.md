@@ -1,0 +1,566 @@
+# My-ZP-Mod MOD 开发规范（AGENTS.md）
+
+本文件适用于 `My-ZP-Mod` 仓库内所有 MOD、补丁、汉化、客户端包和版本交付工作。
+
+**阅读时机（强制）**
+
+- 开始任何 MOD 代码、Lua、翻译 JSON、物品脚本、配方、UI、版本号或打包任务之前，先读本文件。
+- 运维在同步、部署、回滚 `TimeScaleCompensation` 之前，也要读第 8 节。
+- 本文件与服务端运维规则 `~/projects/ZombieProject/AGENTS.md` 同时有效：重启、备份、在线玩家、安全边界以运维规则为准；MOD 开发、汉化、代码审查和交付以本文件为准。
+- 用户当前指令优先于本文件；用户说“不要重启”“先别改”“只做操作”时，立即按用户指令收缩范围。
+
+---
+
+## 0. 十条铁律
+
+1. **先分析，后动手。** 不猜 API、不猜字段、不猜翻译 key、不猜加载顺序。
+2. **一个物品一个名字。** 同一 ID 的物品名、液体容器名、Moveables 名、配方显示名必须统一；不同 ID 不强行合并。
+3. **显示与数据分离。** 翻译只改显示，不改物品 ID、属性、配方和存档数据。
+4. **中文必须走 JSON 翻译。** 不把中文直接写进 Lua 字符串；PZ 客户端会按字节渲染成乱码。
+5. **自定义翻译 key 必须带类别前缀。** `ContextMenu_`、`IGUI_` 等；无前缀 key 会被 `Translator` 静默忽略。
+6. **改完必须 CODE_REVIEW。** 没有真实命令输出和 CODE_REVIEW 段，不得说“完成”或发客户端包。
+7. **交付必须版本化。** 版本号、CHANGELOG、zip、SHA-256、部署位置、是否重启，一个都不能少。
+8. **不擅自重启。** 先确认 0 人在线、`save`、备份和审批；用户没明确要求就只部署不重启。
+9. **客户端和服务端同版本。** 服务端 Lua 改动后旧客户端会 `Lua/script checksums do not match`；客户端必须整包替换。
+10. **没有证据不报完成。** 文件存在、命令返回、日志行、截图、SHA 都是证据；不能拿“应该可以”代替验证。
+
+---
+
+## 1. 分析
+
+### 1.1 先判断“这是不是同一个东西”
+
+看到“一会叫 A，一会叫 B”时，先不要改翻译。按顺序判断：
+
+1. 是不是**同一个物品 ID** 的不同显示字段？
+   - 物品名：`ItemName.json` → `Base.<ItemID>`
+   - 液体容器类型名：`Fluids.json` → `Fluid_Container_<ContainerName>`
+   - 世界对象名：`Moveables.json` → moveable key
+   - 配方显示名：`Recipes.json` → recipe key
+2. 是不是**两个不同物品 ID** 恰好中文名相似？
+   - 例：`Base.BlacksmithAnvil`（铁砧，40kg，锻造站用）和 `Base.BenchAnvil`（台砧，20kg，台式小砧）是两件东西，不能合并。
+   - 例：`Base.BucketWood`（小木桶，容量 10）和 `Base.BucketLargeWood`（大木桶，容量 20）是两个 ID。
+3. 是不是**共享容器类型**被多个物品使用？
+   - 例：`ContainerName = Bucket` 被 6 个物品共用（木桶、金属桶、雕刻木桶等），不能为了一个物品把它全局改成“木桶（小）”。
+
+**禁止用中文名判断身份。** 中文名可能重复、可能来自不同 mod；一律用 `Base.*` ID、`ContainerName`、moveable key 说话。
+
+### 1.2 查全链路，不要只看截图那一个文件
+
+对每个显示名，追完这四层：
+
+```text
+物品/配方定义（scripts）
+  → 翻译文件（ItemName / Fluids / Moveables / Recipes / ContextMenu / IG_UI）
+  → UI 代码（Lua 的 getText / item:getName / getContainerName）
+  → 实际客户端显示
+```
+
+至少记录：
+
+- 物品 ID / 容器类型 / moveable key
+- 翻译 key 和所在 JSON 文件、行号
+- UI 在哪个界面调用它
+- 当前语言（CN/CH/EN）和实际生效值
+
+### 1.3 查加载顺序和覆盖关系
+
+PZ 翻译按 Mods 顺序加载，**后加载覆盖先加载**。分析时必须：
+
+1. 读当前 `MyZombie.ini` 的 `Mods` 和 `WorkshopItems`，确认哪些汉化包真的启用。
+2. 不要假设某个汉化包生效；`MinidoracatLangFor42` 这类已下载但未启用的包不参与最终显示。
+3. 对同一个 key，列出所有提供它的 mod，按加载顺序算出最终值。
+4. 注意 base 游戏 CN 文件也是一层来源，不能被忽略。
+5. 自定义 JSON 文件名可能根本不会被加载；`Translator` 只认固定分类文件（`ItemName.json`、`Fluids.json`、`Moveables.json`、`ContextMenu.json`、`IG_UI.json`、`Recipes.json` 等）。
+
+### 1.4 全量排查同类，禁止只修一个点
+
+用户指出一个名字问题时，必须做一次同类扫描：
+
+- 所有带 `FluidContainer` 的物品，列出 `item → ContainerName`。
+- 所有 `ContainerName` 的使用次数；共享类型单独标记。
+- 所有翻译成同一中文名的不同 ID；列出碰撞组。
+- 所有 `Moveables` 名和对应物品名的差异。
+- 所有自定义 UI key 的前缀和所在文件。
+- 所有语言（CN/CH/EN）是否都有 key。
+
+只修截图里那一个，等于没修；同类问题会在下一个物品上再次出现。
+
+### 1.5 复现、证据和影响面
+
+- 能复现的先复现：截图、客户端 `console.txt`、服务端日志、RCON 输出、命令输出。
+- 记录文件路径和行号；不要用“我印象里”当证据。
+- 不能复现时，明确写出假设、验证方法和需要用户配合的步骤。
+- 影响面至少覆盖：客户端/服务端、单机/联机、旧存档、其他 MOD、CN/CH/EN、共享类型、旧客户端兼容。
+- 分析完成前不写代码；分析结论要能回答“为什么会出现两个名字”。
+
+### 1.6 方案
+
+动手前给出至少两个方案（推荐 + 备选），每个写清：
+
+- 具体改哪些文件/key
+- 对玩家显示的影响
+- 是否需要改物品脚本/重启/换客户端
+- 风险、回滚方式
+- 不能验证的部分
+
+用户确认后执行；用户已经明确说“改”时，按最小范围直接执行，但仍要先完成上述分析。
+
+---
+
+## 2. 原则
+
+### 2.1 单一事实来源（SSOT）
+
+同一个物品 ID 只能有一个正式中文名。以下字段必须对齐：
+
+- `ItemName.json` 的物品名
+- `Fluids.json` 的 `Fluid_Container_*`（如果该物品是液体容器）
+- `Moveables.json` 的世界对象名（如果该物品可放置/可拾取）
+- `Recipes.json` 的产出/材料显示名（如果配方引用它）
+
+如果字段语义确实不同（例如“瓶装啤酒”是物品，“啤酒瓶”是容器类型），可以不同；但必须在分析里说明**为什么不同**，不能靠感觉。
+
+### 2.2 用 ID 做逻辑，用翻译做显示
+
+- 代码判断用 `Base.*`、tag、`ContainerName`、moveable key。
+- 不要用中文名做 `if` 判断、去重键或匹配条件。
+- 翻译只影响显示；改翻译不能改变物品行为。
+
+### 2.3 合并而不是覆盖
+
+- 修改现有翻译文件时，先读原文件，保留已有 key；只增改目标 key。
+- 不要用整个新文件覆盖掉其他功能的翻译（例如 SimpleSuppressors 的 9 个键）。
+- 合并后对比 key 数量，确认没有丢失。
+
+### 2.4 共享类型不私有化
+
+`ContainerName` 是**类型**，不是单个物品的私有字段。
+
+- 一个类型被多个物品使用时，不能把它改成某个具体物品名。
+- 如果某个物品必须有自己的容器名，做法是：改该物品脚本的 `ContainerName` 为新的唯一 token，再新增 `Fluid_Container_<token>` 翻译。这会改物品脚本，必须评估存档/重启/客户端影响。
+
+### 2.5 最小改动，可回滚
+
+- 一次只做一个可验证的变更；不顺手重构、不批量改无关文件。
+- 行为变更升版本；纯翻译修订可用 `-rN` 包名区分，但 `mod.info` 版本要能看出当前线。
+- 保留旧版 zip 和 git 历史；出问题能整版回滚，不靠记忆恢复。
+
+### 2.6 兼容优先
+
+- 不破坏旧存档：不改物品 ID、不改配方 ID、不删 key。
+- 不破坏旧客户端：服务端 Lua 改动后必须整包替换客户端；翻译改动也要给新包。
+- 不破坏其他 MOD：不覆盖别人的 key；不与已启用汉化包抢同一 key，除非分析确认最终值和影响。
+
+### 2.7 证据驱动
+
+- 每个结论都有文件/行号/命令输出/截图。
+- 每个“已修复”都有可复现的验证步骤。
+- 不能验证的，明确列为残余风险，不假装通过。
+
+### 2.8 重启是高风险操作
+
+- 任何重启、停服、`save`、配置变更，先按 `ZombieProject/AGENTS.md` 第 0 节执行。
+- 用户说“不要重启”时，只同步文件，不重启，并明确报告“未重启”。
+- 用户说“重启and更新”时，才进入重启流程：确认 0 人 → `save` → 备份 → 重启 → 验证日志/RCON。
+
+---
+
+## 3. 汉化：怎么办、怎么理解
+
+### 3.1 PZ 翻译文件的结构
+
+翻译文件在：
+
+```text
+common/media/lua/shared/Translate/<CN|CH|EN>/<Category>.json
+```
+
+`<Category>` 是固定分类文件名，常见的有：
+
+| 文件 | 用途 | key 形态 |
+|---|---|---|
+| `ItemName.json` | 物品名 | `Base.<ItemID>` |
+| `Fluids.json` | 液体名/容器类型名 | `Fluid_Name_*`、`Fluid_Container_*` |
+| `Moveables.json` | 世界对象/家具名 | moveable key，如 `Distillery_Barrel` |
+| `Recipes.json` | 配方名 | recipe key |
+| `ContextMenu.json` | 右键菜单/弹窗 | 必须以 `ContextMenu_` 开头 |
+| `IG_UI.json` | 通用 UI | 必须以 `IGUI_` 开头 |
+
+**关键点：**
+
+- `ItemName.json` 的 key 是 `Base.<ItemID>`，不要写成 `ItemName_Base.X`。
+- `Fluid_Container_*` 的 key 由 `ContainerName` 去掉空格得到：`Large Bucket` → `Fluid_Container_LargeBucket`。
+- `ContextMenu.json` / `IG_UI.json` 里的自定义 key 必须带对应前缀；`Translator.getTextInternal` 按前缀分派，无前缀 key 会被静默忽略，界面上就显示英文或原 key。
+- 自定义文件名（例如 `VHSQueue.json`）不会被加载；必须放进上述固定分类文件。
+
+### 3.2 为什么中文不能直接写进 Lua
+
+PZ 客户端把 Lua 字符串按字节渲染，字体/渲染路径不保证 UTF-8 中文；直接写 `"开始播放"` 会显示成 `VHS y>;n` 这类乱码。
+
+正确做法：
+
+```lua
+local text = getText("ContextMenu_VHSQueue_Start")
+```
+
+翻译值放在 UTF-8 JSON 里，由 `getText` 读取。不要在 Lua 里硬编码中文，也不要用 `string.char` 拼字节绕过。
+
+### 3.3 同一个物品出现多个名字时怎么理解
+
+按字段拆开看：
+
+- **物品名**：背包、地上、配方结果、右键菜单里的物品名。
+- **液体容器名**：装水/倒水界面里的容器类型标签（`Fluid_Container_*`），不是“里面有没有水”。
+- **世界对象名**：放置后的家具/物件名（`Moveables.json`）。
+- **配方名**：制作菜单里的配方显示名（`Recipes.json`）。
+
+“木桶（大）”和“大木桶”如果分别来自 `ItemName` 和 `Fluid_Container`，它们指同一个桶；正确做法是统一成一个名字，而不是解释成两个东西。
+
+“铁砧”和“台砧”如果来自 `Base.BlacksmithAnvil` 和 `Base.BenchAnvil`，它们是两个不同 ID；正确做法是保留差异，并在名字上明确区分，不能合并。
+
+### 3.4 命名碰撞怎么处理
+
+多个 ID 被翻译成同一个中文名时：
+
+1. 列出碰撞组：ID、英文名、当前中文名、用途。
+2. 选一个能区分的命名方案，例如：
+   - `Base.BucketWood` → 木桶（小）
+   - `Base.BucketLargeWood` → 木桶（大）
+   - `Base.BlacksmithAnvil` → 铁砧
+   - `Base.BenchAnvil` → 台砧
+3. **只改显示名，不改 ID。**
+4. 同步检查该 ID 的 `Fluid_Container`、`Moveables`、`Recipes` 显示名。
+5. 检查 CN/CH/EN 是否都需要更新；至少保证当前客户端语言完整。
+
+### 3.5 共享容器类型怎么处理
+
+先统计 `ContainerName` 被多少物品使用：
+
+- 只被 1 个物品使用：可以安全地把 `Fluid_Container_<name>` 改成该物品的名字。
+- 被多个物品使用：不能改全局类型名；要么接受通用名（如“水桶”），要么给目标物品新建唯一 `ContainerName`（需要改物品脚本，评估重启/存档/客户端）。
+
+例：
+
+- `Large Bucket` 只被 `BucketLargeWood` 使用 → 可以把 `Fluid_Container_LargeBucket` 统一成“木桶（大）”。
+- `Bucket` 被 6 个物品共用 → 不能改成“木桶（小）”，否则金属桶也会被叫成木桶。
+
+### 3.6 翻译加载顺序和覆盖
+
+- 按 `MyZombie.ini` 的 `Mods` 顺序加载；后加载覆盖先加载。
+- base CN 是最底层；之后按 `Mods` 顺序，TSC 和汉化包谁在后谁覆盖。不要假设 TSC 一定最后。
+- 不要假设“我改了 TSC 就一定生效”；如果后面的汉化包也定义了同一个 key，最终值可能不是 TSC 的。
+- 用脚本按 Mods 顺序合并所有 `Translate/CN/*.json`，打印目标 key 的最终值和来源文件；不要靠肉眼猜。
+- 修改后至少验证：JSON 合法、key 存在、最终值正确、客户端实际显示正确（截图）。
+
+### 3.7 汉化验收清单
+
+- [ ] 目标 key 在正确的分类文件里（不是自定义文件名）。
+- [ ] 自定义 UI key 带 `ContextMenu_` / `IGUI_` 前缀。
+- [ ] `ItemName`、`Fluid_Container`、`Moveables`、`Recipes` 中同一 ID 的显示名一致（或已说明合理差异）。
+- [ ] 目标语言文件都有 key（至少 CN/CH；TSC 自定义 UI 要 CN/CH/EN 三份）；没有缺失或多余。
+- [ ] JSON 合法；原有 key 没丢；key 数量对比有记录。
+- [ ] 按 Mods 顺序合并后，最终生效值正确。
+- [ ] 客户端截图确认；不是只看服务端文件。
+- [ ] 没有把中文写进 Lua 字符串。
+
+---
+
+## 4. 编码和修改
+
+### 4.1 先读真实源码
+
+- 调用任何函数/字段前，先在实际 Lua/Java/脚本里确认它存在，参数和返回值正确。
+- 不根据记忆或旧版本猜 API；PZ Build 42.22.2 的实际文件是唯一依据。
+- 涉及 Java 类时，用 `javap`/反编译确认，不靠猜测。
+
+### 4.2 Lua 规则
+
+- 目标环境是 Lua 5.1；每个改动的 `.lua` 都跑 `luac5.1 -p`。
+- 事件钩子必须幂等：用 `installed` 标志防止重复注册；禁用功能时能恢复。
+- 处理 `nil`、空容器、玩家不存在、MP 客户端没有本地玩家等情况。
+- 不在每帧做全量扫描；需要轮询时控制频率（如 500ms）并限制范围。
+- UI 面板要处理长文本、窄宽度、分页/滚轮、鼠标事件；`setWantMouseEvents(true)` 不能漏。
+- 不在 Lua 里硬编码中文；所有显示文本走翻译 key。
+
+### 4.3 物品脚本/配方
+
+- 改物品 ID、`ContainerName`、配方 ID 属于数据变更，必须评估旧存档和客户端兼容性。
+- 能通过翻译层解决的，不改物品脚本。
+- 必须改脚本时，先备份、先测试、明确是否需要重启和客户端更新。
+
+### 4.4 版本和变更记录
+
+- 行为变更升 `modversion`；纯翻译修订可用 `-rN` 包名，但要在 CHANGELOG 写清。
+- 每次变更写 CHANGELOG：日期、版本、问题、根因、改动、验证、残余风险。
+- 提交信息用一句话说清“改了什么”，不写“fix bug”这种空话。
+
+---
+
+## 5. CODE_REVIEW
+
+**每次编码任务结束、交付前必须执行。** 没有 CODE_REVIEW 段，不得发 zip 或说“完成”。
+
+### 5.1 范围
+
+- `git status --short`、`git diff --check`、`git diff --stat`。
+- 确认只改了预期文件；没有无关格式化、没有误删、没有覆盖别人的 key。
+- 生成包时列出 zip 内容，确认新文件在、旧文件不在、根目录结构正确。
+
+### 5.2 静态检查
+
+- 所有改动的 Lua：`luac5.1 -p <file>` 全部通过。
+- 所有改动的 JSON：`python3 -m json.tool <file>` 全部通过。
+- 所有改动的 Python/Java/脚本：对应语法检查。
+- 旧 key/旧函数名 grep 为 0；确认没有残留引用。
+
+### 5.3 契约和字段
+
+- 每个调用的 API/字段都在真实源码里存在。
+- 翻译 key 的文件名、前缀、大小写正确。
+- `ContainerName` 的 `Fluid_Container_*` key 拼写正确（空格去掉，保留大小写）。
+- 物品 ID、配方 ID、moveable key 没有写错。
+
+### 5.4 数据和翻译
+
+- 同一物品 ID 的 `ItemName` / `Fluid_Container` / `Moveables` / `Recipes` 显示名一致（或已说明合理差异）。
+- 不同物品 ID 没有被误合并。
+- 共享 `ContainerName` 没有被改成某个具体物品名。
+- 目标语言（至少 CN/CH；自定义 UI 含 EN）key 覆盖完整；没有缺失、没有多余。
+- 合并翻译文件后，原有 key 数量没有减少；保留其他功能的键。
+- 按 Mods 顺序合并后，目标 key 的最终值和来源正确。
+
+### 5.5 UI 和运行时
+
+- 面板宽度、长文本、分页、滚轮、按钮点击、窗口缩放都检查。
+- MP 和 SP 的差异检查：本地玩家、`currentTape`、容器同步、客户端/服务端回调。
+- 钩子幂等；没有重复注册；禁用后能恢复。
+- 没有每帧全量扫描；轮询频率合理。
+
+### 5.6 证据和残余风险
+
+- 贴出实际命令和结果，不只写“通过”。
+- 不能验证的（例如客户端 UI 没启动）明确写“未验证”，并给出用户验证步骤/诊断文件。
+- 评审发现的问题必须先修；确实不修的，列为残余风险并说明原因。
+
+### 5.7 CODE_REVIEW 输出模板
+
+```text
+## CODE_REVIEW
+- 范围：<改了哪些文件/功能>
+- 检查：<命令 + 结果，如 luac5.1 -p、json.tool、key 覆盖>
+- 修复：<评审中发现并修掉的问题>
+- 残余风险：<未验证/已知限制>
+- 交付：<版本、包路径、SHA-256、部署/重启状态>
+```
+
+---
+
+## 6. FIX
+
+### 6.1 先复现，再修
+
+- 能复现的先写一个最小检查（脚本、grep、截图对比）。
+- 不能复现的，先补日志/探针，不盲改。
+- 修完用同一个检查证明问题消失。
+
+### 6.2 找根因，不修症状
+
+- 菜单英文 → 先查 key 前缀/文件名/加载顺序，不要先改文案。
+- 同一物品两个名字 → 先查是哪个字段，不要直接把其中一个翻译删掉。
+- 拖拽/容器回归 → 先找共同代码路径，不要按单个物品绕行（0.1.27 的教训）。
+
+### 6.3 最小修复
+
+- 一次只改一个根因；不做顺手重构。
+- 翻译问题只改翻译；代码问题只改必要逻辑。
+- 需要改共享类型/物品脚本时，先评估影响，再决定是否值得。
+
+### 6.4 修完回归
+
+- 重跑 CODE_REVIEW 全部检查。
+- 检查同类物品/同类 UI 是否也被修好。
+- 检查旧功能没有被破坏（其他翻译键、其他面板、MP/SP）。
+- 旧客户端是否还能进；不能就明确要求整包替换。
+
+### 6.5 修不了就干净回退
+
+- 用户说“弄不了还原”时，整版回退，不留下半成品。
+- 回退要：移除新增文件、恢复版本号、更新 CHANGELOG、重新打包、部署、验证。
+- 回退后在 `HISTORY.md` 记录原因和教训，不只写“已还原”。
+
+### 6.6 回滚点
+
+- git 历史 + 旧版 zip + 配置备份。
+- 回滚前确认当前在线玩家和存档状态；按运维规则执行。
+- 不用硬链接当可编辑备份；用独立副本或一致性快照。
+
+---
+
+## 7. 交付
+
+### 7.1 版本
+
+- 行为变更升 `mod.info` 的 `modversion`；客户端包名带版本和修订号。
+- 当前线：`TimeScaleCompensation 0.1.35`；翻译修订包可用 `0.1.35-rN`。
+- 交付前读回 `mod.info`，确认版本和包名一致。
+
+### 7.2 构建客户端包
+
+- 从 `mods/TimeScaleCompensation` 整包打包，根目录必须是 `TimeScaleCompensation/`。
+- 不要只发改动文件；客户端需要完整目录。
+- 计算字节数和 SHA-256，写进交付消息。
+- 保留旧版 zip，便于回滚。
+
+### 7.3 服务端同步
+
+- 两个位置都要同步：
+  - `/DATA/AppData/ProjectZomboid/data/mods/TimeScaleCompensation`
+  - `/DATA/AppData/ProjectZomboid/steam/Zomboid/mods/TimeScaleCompensation`
+- 文件属主保持 `999:982`。
+- 同步后读回关键文件，确认内容/版本正确；不能只看 `scp` 返回 0。
+- 服务端 Lua 改动后，客户端必须整包替换；否则 `Lua/script checksums do not match`。
+
+### 7.4 重启
+
+- 默认**只部署，不重启**。
+- 需要重启时，先按 `ZombieProject/AGENTS.md` 第 0 节：确认 0 人 → `save` → 备份 → 重启 → 验证 `SERVER STARTED`、`loadMods`、0 ERROR/Exception、RCON 正常。
+- 用户说“不要重启”时，明确报告“服务端未重启，仍在运行”；不要偷偷重启。
+- 用户说“重启and更新”时，才执行重启流程。
+
+### 7.5 交付消息必须包含
+
+- 改了什么、为什么改
+- CODE_REVIEW 结果
+- 客户端包路径 + SHA-256 + 字节数
+- 服务端两处是否已同步
+- 是否重启；当前在线人数
+- 残余风险和用户验证步骤
+
+### 7.6 记录
+
+- `CHANGELOG.md`：版本、改动、验证。
+- `HISTORY.md`：实际变更、证据、故障、复盘。
+- `skills/project-zomboid-ops/SKILL.md`：可复用的流程和坑。
+- 有长期价值的事实写入 Hindsight/Knowledge；密钥不写入任何文件。
+
+---
+
+## 8. 本项目固定事实（执行前以现场为准）
+
+### 8.1 路径和主机
+
+| 项目 | 值 |
+|---|---|
+| MOD 主仓库 | `/home/suntao/projects/My-ZP-Mod` |
+| 服务端 SSH | `lex@10.0.1.200` |
+| 服务端目录 A | `/DATA/AppData/ProjectZomboid/data/mods/TimeScaleCompensation` |
+| 服务端目录 B | `/DATA/AppData/ProjectZomboid/steam/Zomboid/mods/TimeScaleCompensation` |
+| 客户端包目录 | `/home/suntao/projects/ZombieProject/server-patches/time-scale-compensation/` |
+| RCON 脚本 | `/DATA/AppData/ProjectZomboid/deploy/rcon.py` |
+| 重启审批 | `python3 ~/.hermes/hooks/shell/pz-restart-approve.py "用户同意的原话"` |
+| 运维规则 | `/home/suntao/projects/ZombieProject/AGENTS.md` |
+
+### 8.2 当前 MOD 事实
+
+- 当前版本：`TimeScaleCompensation 0.1.35`（以 `mod.info` 为准）。
+- VHS Queue 已并入 TSC：`shared/VHSQueueShared.lua`、`server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`、`client/VHSQueue/VHSQueueContext.lua`。
+- 服务端不再加载工坊 `VHSQueue` / `3781912830`。
+- 电视 UI 右侧 `PLAYBACK LIST` 在 `client/VHSTvPlaylist.lua`，仅安装 VHS 站点后显示。
+- 服务端和客户端必须同版本；服务端 Lua 改动会导致旧客户端校验失败。
+
+### 8.3 翻译事实
+
+- `ItemName.json` 的 key 是 `Base.<ItemID>`。
+- `Fluid_Container_LargeBucket` 只被 `BucketLargeWood` 使用，可以安全统一。
+- `Fluid_Container_Bucket` 被 6 个物品共用，不能改成某个具体物品名。
+- `Base.BlacksmithAnvil`（铁砧）和 `Base.BenchAnvil`（台砧）是两个不同物品，不能合并。
+- `Base.BucketWood`（木桶（小））和 `Base.BucketLargeWood`（木桶（大））是两个不同物品。
+- 当前命名决定：
+  - `Base.BucketWood` → 木桶（小）
+  - `Base.BucketLargeWood` → 木桶（大）
+  - `Fluid_Container_LargeBucket` → 木桶（大）
+  - `Base.BlacksmithAnvil` → 铁砧
+  - `Base.BenchAnvil` → 台砧
+- 小木桶的液体容器仍是共享类型 `Bucket` → “水桶”；要单独叫“木桶（小）”，必须给物品脚本新建唯一 `ContainerName`，并评估重启/存档/客户端。
+
+### 8.4 汉化排序
+
+- 按 `MyZombie.ini` 的 `Mods` 顺序：本体汉化在前，模组汉化在后，专项补丁最后。
+- 当前启用顺序以现场为准，不要凭记忆。
+- 任何新汉化包都要检查是否覆盖 TSC 的 key；不要假设“放最后就一定对”。
+
+---
+
+## 9. 复盘案例（只记教训，不写流水账）
+
+### 9.1 木桶/大桶
+
+- 现象：同一个大木桶，物品名“木桶（大）”，液体容器名“大木桶”。
+- 根因：只改了 `ItemName`，没有同步 `Fluid_Container_LargeBucket`。
+- 修复：把 `Fluid_Container_LargeBucket` 统一成“木桶（大）”。
+- 教训：**同一 ID 的所有显示字段必须一起改**；先做全量字段分析，再动手。
+
+### 9.2 铁砧/台砧
+
+- 现象：一时“铁砧”，一时“台砧”。
+- 根因：不是翻译错，是 `Base.BlacksmithAnvil` 和 `Base.BenchAnvil` 两个不同 ID。
+- 处理：保留差异，名字明确区分；不要为了“统一”把两个物品合并。
+- 教训：**先用 ID 判断是不是同一个东西**，中文名只能作线索。
+
+### 9.3 VHS 菜单汉化
+
+- 现象 1：Lua 直接写中文，客户端显示 `VHS y>;n` 乱码。
+  - 教训：中文必须走 JSON 翻译，不能硬编码。
+- 现象 2：翻译写进自定义 `VHSQueue.json`，菜单仍是英文。
+  - 根因：`Translator` 只加载固定分类文件；自定义文件名不生效。
+- 现象 3：翻译写进 `ContextMenu.json` 但仍英文。
+  - 根因：key 没有 `ContextMenu_` 前缀，被 `getTextInternal` 静默忽略。
+- 修复：菜单用 `ContextMenu_VHSQueue_*`，播放列表用 `IGUI_VHSQueue_*`；面板加宽、分页、滚轮、`setWantMouseEvents(true)`。
+- 教训：**文件名、key 前缀、加载顺序**三件事必须同时查。
+
+### 9.4 0.1.27 库存回归
+
+- 现象：拖拽/容器出现通用回归，不是单个物品问题。
+- 处理：整版回滚到 0.1.26，不在单个物品上绕行。
+- 教训：**共同代码路径出问题时，整版回滚比逐物品打补丁更安全**；先止损再定位。
+
+### 9.5 重启纪律
+
+- 用户说“你不要重启”时，只同步文件，服务端保持运行；用户说“重启and更新”后才重启。
+- 重启前必须确认 0 人在线并 `save`；重启后验证 `SERVER STARTED`、`loadMods`、0 ERROR、RCON。
+- 教训：**“部署完成”不等于“已重启”**，报告中必须分开写。
+
+---
+
+## 10. 一页检查表
+
+### 动手前
+
+- [ ] 读本文件 + `ZombieProject/AGENTS.md`
+- [ ] 用 ID 确认是不是同一个物品
+- [ ] 查全链路：定义 → 翻译 → UI → 显示
+- [ ] 查加载顺序和同 key 覆盖
+- [ ] 全量扫描同类，不只修一个
+- [ ] 写清方案、影响、回滚
+
+### 改完
+
+- [ ] `luac5.1 -p` 全部 Lua
+- [ ] `json.tool` 全部 JSON
+- [ ] key 前缀/文件名正确
+- [ ] CN/CH/EN 覆盖完整
+- [ ] 同一 ID 各显示字段一致
+- [ ] 共享 `ContainerName` 没有被误改
+- [ ] 原有 key 没丢
+- [ ] CODE_REVIEW 输出已写
+
+### 交付前
+
+- [ ] 版本号/CHANGELOG/git commit
+- [ ] 客户端 zip 根目录正确
+- [ ] SHA-256/字节数
+- [ ] 服务端两处已同步并读回
+- [ ] 是否重启已说明
+- [ ] 残余风险和用户验证步骤已写
+- [ ] `HISTORY.md`/skill 已更新
