@@ -3,12 +3,14 @@ require "ISUI/ISPanel"
 -- Right-side playback list for the vanilla TV window. The panel is only shown
 -- for a television whose VHS Queue station marker is installed; it reads the
 -- live batch queue plus the linked storage container and keeps watched tapes
--- at the bottom, with the next unwatched tape at the top.
+-- at the bottom, with the next unwatched tape at the top. Long lists are split
+-- into pages with mouse-wheel / arrow-button navigation.
 
 VHSTvPlaylistPanel = ISPanel:derive("VHSTvPlaylistPanel")
 
 local FONT = UIFont.Small
-local PANEL_WIDTH = 190
+local PANEL_WIDTH = 260
+local FOOTER_HEIGHT = 20
 
 local function fontHeight()
     return getTextManager():getFontHeight(FONT)
@@ -46,6 +48,12 @@ local function tapeName(item)
     return "VHS"
 end
 
+local function tapeKey(item)
+    local ok, id = pcall(function() return item:getID() end)
+    if ok and id ~= nil then return "id:" .. tostring(id) end
+    return "name:" .. tapeName(item)
+end
+
 local function isVHSTape(item)
     if not item or not VHSQueueShared or not VHSQueueShared.isVHS then return false end
     local ok, value = pcall(VHSQueueShared.isVHS, item)
@@ -79,6 +87,9 @@ function VHSTvPlaylistPanel:new(window)
     o.window = window
     o.rows = {}
     o.lastRefresh = 0
+    o.page = 1
+    o.pageSize = 1
+    o.maxPage = 1
     o.background = false
     return o
 end
@@ -103,8 +114,9 @@ function VHSTvPlaylistPanel:refresh()
         for index, item in ipairs(queue) do
             if item then
                 local name = tapeName(item)
-                if not seen[name] then
-                    seen[name] = true
+                local key = tapeKey(item)
+                if not seen[key] then
+                    seen[key] = true
                     if index == 1 then
                         add("> " .. name, 0.55, 1.0, 0.55)
                     else
@@ -116,8 +128,9 @@ function VHSTvPlaylistPanel:refresh()
     else
         for index, item in ipairs(unwatched) do
             local name = tapeName(item)
-            if not seen[name] then
-                seen[name] = true
+            local key = tapeKey(item)
+            if not seen[key] then
+                seen[key] = true
                 if index == 1 then
                     add("> " .. name, 0.55, 1.0, 0.55)
                 else
@@ -129,49 +142,116 @@ function VHSTvPlaylistPanel:refresh()
 
     if current then
         local name = tapeName(current)
-        if not seen[name] then
-            seen[name] = true
-            add("* " .. T("VHSQueue_PlaylistPlaying", "正在播放") .. ": " .. name, 1.0, 0.78, 0.3)
+        local key = tapeKey(current)
+        if not seen[key] then
+            seen[key] = true
+            add("* " .. T("IGUI_VHSQueue_PlaylistPlaying", "正在播放") .. ": " .. name, 1.0, 0.78, 0.3)
         end
     end
 
     if #watched > 0 then
         rows[#rows + 1] = { text = " ", r = 0.5, g = 0.5, b = 0.5 }
-        add(T("VHSQueue_PlaylistPlayed", "已播放"), 0.55, 0.55, 0.55)
-        local playedNames = {}
+        add(T("IGUI_VHSQueue_PlaylistPlayed", "已播放"), 0.55, 0.55, 0.55)
+        local playedSeen = {}
         for _, item in ipairs(watched) do
             local name = tapeName(item)
-            if not playedNames[name] then
-                playedNames[name] = true
+            local key = tapeKey(item)
+            if not playedSeen[key] then
+                playedSeen[key] = true
                 add("- " .. name, 0.5, 0.5, 0.5)
             end
         end
     end
 
     if #rows == 0 then
-        add(T("VHSQueue_PlaylistEmpty", "暂无录像带"), 0.6, 0.6, 0.6)
+        add(T("IGUI_VHSQueue_PlaylistEmpty", "暂无录像带"), 0.6, 0.6, 0.6)
     end
     self.rows = rows
 end
 
+function VHSTvPlaylistPanel:layoutPages()
+    local fh = fontHeight()
+    local rowsTop = 6 + fh + 6
+    local footerTop = self.height - FOOTER_HEIGHT
+    self.pageSize = math.max(1, math.floor((footerTop - rowsTop) / (fh + 1)))
+    self.maxPage = math.max(1, math.ceil(#self.rows / self.pageSize))
+    if self.page > self.maxPage then self.page = self.maxPage end
+    if self.page < 1 then self.page = 1 end
+end
+
 function VHSTvPlaylistPanel:render()
     self:refresh()
+    self:layoutPages()
+
     local fh = fontHeight()
     local maxWidth = self.width - 16
     self:drawRect(0, 0, self.width, self.height, 0.82, 0.07, 0.07, 0.07)
     self:drawRectBorder(0, 0, self.width, self.height, 0.55, 0.45, 0.45, 0.45)
 
     local y = 6
-    self:drawText(T("VHSQueue_PlaylistTitle", "PLAYBACK LIST"), 8, y, 0.85, 0.85, 0.85, 1, FONT)
+    self:drawText(T("IGUI_VHSQueue_PlaylistTitle", "PLAYBACK LIST"), 8, y, 0.85, 0.85, 0.85, 1, FONT)
     y = y + fh + 2
     self:drawRect(8, y, self.width - 16, 1, 0.45, 0.5, 0.5, 0.5)
     y = y + 4
 
-    for _, row in ipairs(self.rows) do
-        if y + fh > self.height - 6 then break end
+    local first = (self.page - 1) * self.pageSize + 1
+    local last = math.min(#self.rows, first + self.pageSize - 1)
+    local footerTop = self.height - FOOTER_HEIGHT
+    for index = first, last do
+        local row = self.rows[index]
+        if y + fh > footerTop - 2 then break end
         self:drawText(fitText(row.text, maxWidth), 8, y, row.r or 0.9, row.g or 0.9, row.b or 0.9, 1, FONT)
         y = y + fh + 1
     end
+
+    if self.maxPage > 1 then
+        self:drawRect(8, footerTop, self.width - 16, 1, 0.45, 0.5, 0.5, 0.5)
+        local buttonY = footerTop + 3
+        local prevEnabled = self.page > 1
+        local nextEnabled = self.page < self.maxPage
+        self.prevRect = { x = 8, y = buttonY, w = 26, h = fh }
+        self.nextRect = { x = self.width - 34, y = buttonY, w = 26, h = fh }
+        for _, rect in ipairs({ self.prevRect, self.nextRect }) do
+            self:drawRect(rect.x, rect.y, rect.w, rect.h, 0.5, 0.16, 0.16, 0.16)
+            self:drawRectBorder(rect.x, rect.y, rect.w, rect.h, 0.6, 0.4, 0.4, 0.4)
+        end
+        local prevWidth = getTextManager():MeasureStringX(FONT, "<")
+        local nextWidth = getTextManager():MeasureStringX(FONT, ">")
+        self:drawText("<", self.prevRect.x + math.floor((self.prevRect.w - prevWidth) / 2), buttonY, prevEnabled and 0.85 or 0.4, prevEnabled and 0.85 or 0.4, prevEnabled and 0.85 or 0.4, 1, FONT)
+        self:drawText(">", self.nextRect.x + math.floor((self.nextRect.w - nextWidth) / 2), buttonY, nextEnabled and 0.85 or 0.4, nextEnabled and 0.85 or 0.4, nextEnabled and 0.85 or 0.4, 1, FONT)
+        local pageText = tostring(self.page) .. "/" .. tostring(self.maxPage)
+        local pageWidth = getTextManager():MeasureStringX(FONT, pageText)
+        self:drawText(pageText, math.floor((self.width - pageWidth) / 2), buttonY, 0.7, 0.7, 0.7, 1, FONT)
+    else
+        self.prevRect = nil
+        self.nextRect = nil
+    end
+end
+
+function VHSTvPlaylistPanel:onMouseDown(x, y)
+    if not self.maxPage or self.maxPage <= 1 then return false end
+    if self.prevRect and x >= self.prevRect.x and x <= self.prevRect.x + self.prevRect.w
+        and y >= self.prevRect.y and y <= self.prevRect.y + self.prevRect.h then
+        if self.page > 1 then self.page = self.page - 1 end
+        return true
+    end
+    if self.nextRect and x >= self.nextRect.x and x <= self.nextRect.x + self.nextRect.w
+        and y >= self.nextRect.y and y <= self.nextRect.y + self.nextRect.h then
+        if self.page < self.maxPage then self.page = self.page + 1 end
+        return true
+    end
+    return false
+end
+
+function VHSTvPlaylistPanel:onMouseWheel(del)
+    if not self.maxPage or self.maxPage <= 1 then return false end
+    if del and del ~= 0 then
+        self.page = self.page - del
+        if self.page < 1 then self.page = 1 end
+        if self.page > self.maxPage then self.page = self.maxPage end
+        return true
+    end
+    return false
 end
 
 local function installVhsPlaylist()
@@ -182,6 +262,7 @@ local function installVhsPlaylist()
     function ISRadioWindow:createChildren()
         originalCreateChildren(self)
         self.vhsPlaylistPanel = VHSTvPlaylistPanel:new(self)
+        self.vhsPlaylistPanel:setWantMouseEvents(true)
         self.vhsPlaylistPanel:setVisible(false)
         self:addChild(self.vhsPlaylistPanel)
     end

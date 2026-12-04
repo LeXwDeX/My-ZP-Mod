@@ -1,0 +1,8 @@
+{
+  "IGUI_VHSQueue_PlaylistTitle": "PLAYBACK LIST",
+  "IGUI_VHSQueue_PlaylistEmpty": "暂无录像带",
+  "IGUI_VHSQueue_PlaylistPlaying": "正在播放",
+  "IGUI_VHSQueue_PlaylistPlayed": "已播放",
+  "IGUI_VHSQueue_PagePrev": "上一页",
+  "IGUI_VHSQueue_PageNext": "下一页"
+}

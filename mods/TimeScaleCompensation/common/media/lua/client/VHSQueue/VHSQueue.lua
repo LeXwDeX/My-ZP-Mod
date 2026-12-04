@@ -120,14 +120,14 @@ end
 
 function VHSQueue.showInstallationRequirements(tv)
     if not isPremiumTelevision(tv) then
-        showScreen(T("VHSQueue_Title", "VHS Batch Play Programme"), T("VHSQueue_NotPremium", "This is not a Premium Technologies Television.\n\nThe programme requires a Premium Technologies Television."))
+        showScreen(T("ContextMenu_VHSQueue_Title", "VHS Batch Play Programme"), T("ContextMenu_VHSQueue_NotPremium", "This is not a Premium Technologies Television.\n\nThe programme requires a Premium Technologies Television."))
         return
     end
     local valid, missing = stationRequirements(getPlayer(), tv)
     if valid then
-        showScreen(T("VHSQueue_Title", "VHS Batch Play Programme"), T("VHSQueue_ReqReady", "All installation requirements are present.\n\nChoose Install VHS Batch Play Programme to configure this TV."))
+        showScreen(T("ContextMenu_VHSQueue_Title", "VHS Batch Play Programme"), T("ContextMenu_VHSQueue_ReqReady", "All installation requirements are present.\n\nChoose Install VHS Batch Play Programme to configure this TV."))
     else
-        showScreen(T("VHSQueue_Title", "VHS Batch Play Programme"), T("VHSQueue_ReqMissing", "Installation requirements missing:") .. "\n\n- " .. table.concat(missing, "\n- "))
+        showScreen(T("ContextMenu_VHSQueue_Title", "VHS Batch Play Programme"), T("ContextMenu_VHSQueue_ReqMissing", "Installation requirements missing:") .. "\n\n- " .. table.concat(missing, "\n- "))
     end
 end
 
@@ -731,11 +731,11 @@ local function addWorldMenuEntry(playerNum, context, worldobjects)
     -- installing client, but it can still safely identify the configured TV.
     if tv and (isPremiumTelevision(tv) or isInstalled(tv)) then
         if not isInstalled(tv) then
-            context:addOption(T("VHSQueue_MenuCheck", "VHS Batch: Check Installation Requirements"), tv, VHSQueue.showInstallationRequirements)
-            context:addOption(T("VHSQueue_MenuInstall", "Install VHS Batch Play Programme"), tv, installStation)
+            context:addOption(T("ContextMenu_VHSQueue_MenuCheck", "VHS Batch: Check Installation Requirements"), tv, VHSQueue.showInstallationRequirements)
+            context:addOption(T("ContextMenu_VHSQueue_MenuInstall", "Install VHS Batch Play Programme"), tv, installStation)
         else
             VHSQueue.selectedDevice = tv
-            context:addOption(T("VHSQueue_MenuStart", "VHS Batch: Start Playback"), nil, VHSQueue.start)
+            context:addOption(T("ContextMenu_VHSQueue_MenuStart", "VHS Batch: Start Playback"), nil, VHSQueue.start)
 
             local deviceData = getDeviceData(tv)
             local hasTape = deviceData ~= nil and safeCall(deviceData, "hasMedia") == true
@@ -743,14 +743,14 @@ local function addWorldMenuEntry(playerNum, context, worldobjects)
                 and VHSQueue.state ~= "blocked"
                 and VHSQueue.selectedDevice == tv
             if sessionRunning then
-                context:addOption(T("VHSQueue_MenuStop", "VHS Batch: Stop Playback"), nil, VHSQueue.stop)
+                context:addOption(T("ContextMenu_VHSQueue_MenuStop", "VHS Batch: Stop Playback"), nil, VHSQueue.stop)
             elseif hasTape then
-                context:addOption(T("VHSQueue_MenuRetrieve", "VHS Batch: Retrieve Tape"), tv, VHSQueue.stop)
+                context:addOption(T("ContextMenu_VHSQueue_MenuRetrieve", "VHS Batch: Retrieve Tape"), tv, VHSQueue.stop)
             end
 
-            context:addOption(T("VHSQueue_MenuReconnect", "VHS Batch: Reconnect Hardware"), tv, reconnectHardware)
-            context:addOption(T("VHSQueue_MenuDiagnostics", "VHS Batch: Diagnostics"), tv, function(target) showScreen(T("VHSQueue_DiagTitle", "VHS-BATCH Diagnostics"), stationStatus(target)) end)
-            context:addOption(T("VHSQueue_MenuReset", "VHS Batch: MASTER RESET (Reinstall)"), tv, masterReset)
+            context:addOption(T("ContextMenu_VHSQueue_MenuReconnect", "VHS Batch: Reconnect Hardware"), tv, reconnectHardware)
+            context:addOption(T("ContextMenu_VHSQueue_MenuDiagnostics", "VHS Batch: Diagnostics"), tv, function(target) showScreen(T("ContextMenu_VHSQueue_DiagTitle", "VHS-BATCH Diagnostics"), stationStatus(target)) end)
+            context:addOption(T("ContextMenu_VHSQueue_MenuReset", "VHS Batch: MASTER RESET (Reinstall)"), tv, masterReset)
         end
     end
 

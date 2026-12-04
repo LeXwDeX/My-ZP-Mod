@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.35-r4
+
+- 修复 VHS 菜单仍英文的根因：PZ `Translator.getTextInternal` 按 key 前缀
+  分派（`ContextMenu_`、`IGUI_` 等），无前缀的 `VHSQueue_*` 永远查不到。
+  菜单/弹窗 key 改为 `ContextMenu_VHSQueue_*`，播放列表 key 改为
+  `IGUI_VHSQueue_*` 并放入 `IG_UI.json`。
+- PLAYBACK LIST：面板宽度 190 → 260，修复标题和条目被截断；增加分页
+  （`<`/`>` 按钮 + 鼠标滚轮 + 页码），长列表不再超出面板。
+- 列表去重改用物品 ID，避免同名录像带被误合并。
+- 面板设置 `setWantMouseEvents(true)`，确保翻页按钮和滚轮能收到输入。
+
 ## 0.1.35-r2
 
 - 修复 VHS 菜单仍显示英文：PZ 的 `Translator` 只加载固定分类文件名
