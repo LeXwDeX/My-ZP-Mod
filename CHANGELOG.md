@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.35-r2
+
+- 修复 VHS 菜单仍显示英文：PZ 的 `Translator` 只加载固定分类文件名
+  （`ContextMenu.json`、`IG_UI.json`、`ItemName.json` 等），自定义的
+  `VHSQueue.json` 不会被读取，`getText` 取不到键就回退成英文。
+- 翻译键移入 `Translate/CN|CH|EN/ContextMenu.json`；CN 文件已与原有
+  SimpleSuppressors 键合并，未覆盖旧翻译。EN 文件也写入中文，兼容
+  客户端语言为 English 的情况。
+
 ## 0.1.35
 
 - 把 VHS Queue 0.9.2 的 Lua 代码并入本 MOD（`shared/VHSQueueShared.lua`、
