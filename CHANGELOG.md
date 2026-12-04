@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.36
+
+- 修复库存批量移动的丢物品风险：源容器移除后，如果目标容器 `AddItem`
+  抛错，立即把物品放回源容器，并记录失败；不再静默 break。
+- 修复 `TimeScaleInventoryServer` 对普通 moving object 调用
+  `getPartCount()` 造成的 Java 异常刷屏：先检查方法存在再调用。
+- VHS 安装条件的中文显示补全：插线板、无线电接收器/发射器、电线、
+  电子废料、螺丝刀，以及电气等级、电视格储物、附近台式电脑。
+- `VHSQueueServer.stopBatch` 不再在磁带未取回时谎报成功；失败时提示
+  使用 MASTER RESET。
+- `VHSQueueShared.inventoryItems` 增加深度/循环保护，避免异常嵌套容器
+  递归过深。
+- `TimeScaleMoveableNameFix` 按原版静态函数签名包装
+  `ISMoveableSpriteProps.fromObject`；修正 `TimeScaleLiteratureFix`
+  中永远不成立的杂志特殊分支。
+- 版本号、README 和 YAII 启动日志统一到 0.1.36。
+
 ## 0.1.35-r4
 
 - 修复 VHS 菜单仍英文的根因：PZ `Translator.getTextInternal` 按 key 前缀

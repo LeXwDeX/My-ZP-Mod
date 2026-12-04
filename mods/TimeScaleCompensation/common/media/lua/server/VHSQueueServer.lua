@@ -140,13 +140,13 @@ local function installStation(player, args)
     local parts = installationParts(player)
     local missing = {}
     for _, spec in ipairs(S.INSTALL_ITEMS) do
-        if not parts[spec.key] then missing[#missing + 1] = spec.label end
+        if not parts[spec.key] then missing[#missing + 1] = S.specLabel(spec) end
     end
-    if not hasElectricalLevelOne(player) then missing[#missing + 1] = "Electrical level 1" end
-    if not storage then missing[#missing + 1] = "storage on the TV tile" end
-    if not pc then missing[#missing + 1] = "nearby Desktop Computer" end
+    if not hasElectricalLevelOne(player) then missing[#missing + 1] = S.text("ContextMenu_VHSQueue_ReqElectrical", "Electrical level 1") end
+    if not storage then missing[#missing + 1] = S.text("ContextMenu_VHSQueue_ReqStorage", "storage on the TV tile") end
+    if not pc then missing[#missing + 1] = S.text("ContextMenu_VHSQueue_ReqComputer", "nearby Desktop Computer") end
     if #missing > 0 then
-        reply(player, false, "Cannot install programme. Missing: " .. table.concat(missing, ", "), tv)
+        reply(player, false, S.text("ContextMenu_VHSQueue_ServerMissing", "Cannot install programme. Missing: ") .. table.concat(missing, ", "), tv)
         return
     end
 
@@ -307,14 +307,25 @@ local function stopBatch(player, args)
     if session and not samePlayer(player, session.player) then
         return batchReply(player, false, "Only the player who started this VHS Batch can stop it.")
     end
-    if key then batchSessions[key] = nil end
-    local data, container = batchHardware(tv)
-    if data and container and safeCall(data, "hasMedia") then
+    local data, container, reason = batchHardware(tv)
+    local hadMedia = data ~= nil and container ~= nil and safeCall(data, "hasMedia") == true
+    local removed = false
+    if hadMedia then
         if safeCall(data, "isPlayingMedia") then safeCall(data, "StopPlayMedia") end
         safeCall(data, "removeMediaItem", container)
+        removed = safeCall(data, "hasMedia") ~= true
     end
+    if key then batchSessions[key] = nil end
     disableBatchProcessingIfIdle()
-    batchReply(player, true, "VHS Batch stopped. Current tape returned to storage.")
+    if hadMedia and not removed then
+        return batchReply(player, false, "VHS Batch stopped, but the tape is still in the VCR"
+            .. (reason and (" (" .. tostring(reason) .. ")") or "")
+            .. "; use MASTER RESET to force-eject it.")
+    end
+    if hadMedia then
+        return batchReply(player, true, "VHS Batch stopped. Current tape returned to storage.")
+    end
+    return batchReply(player, true, "VHS Batch stopped.")
 end
 
 local function startBatch(player, args)

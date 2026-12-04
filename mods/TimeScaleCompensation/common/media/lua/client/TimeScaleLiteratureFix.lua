@@ -101,9 +101,9 @@ local function rebuildName(item, currentName)
         local monthNumber = tonumber(month)
         if monthNumber and monthNumber >= 1 and monthNumber <= 12 then
             local titleText
-            if magazineKey == "HunkZ" then
+            if magazineKey == "IGUI_MagazineTitle_HunkZ" then
                 titleText = tr("IGUI_MagazineTitle_HunkZ")
-            elseif magazineKey == "HottieZ" or magazineKey == "TVMagazine" then
+            elseif magazineKey == "IGUI_MagazineTitle_HottieZ" or magazineKey == "IGUI_MagazineTitle_TVMagazine" then
                 titleText = base
             else
                 titleText = tr(magazineKey)

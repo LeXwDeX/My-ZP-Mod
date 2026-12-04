@@ -11,5 +11,15 @@
   "ContextMenu_VHSQueue_MenuReset": "VHS 批量播放：主重置（重新安装）",
   "ContextMenu_VHSQueue_NotPremium": "这不是 Premium Technologies 电视。\n\n该程序需要一台 Premium Technologies 电视。",
   "ContextMenu_VHSQueue_ReqReady": "安装条件已满足。\n\n选择“安装 VHS 批量播放程序”来配置这台电视。",
-  "ContextMenu_VHSQueue_ReqMissing": "缺少安装条件："
+  "ContextMenu_VHSQueue_ReqMissing": "缺少安装条件：",
+  "ContextMenu_VHSQueue_ItemPowerBar": "插线板",
+  "ContextMenu_VHSQueue_ItemReceiver": "无线电接收器",
+  "ContextMenu_VHSQueue_ItemTransmitter": "无线电发射器",
+  "ContextMenu_VHSQueue_ItemWire": "电线",
+  "ContextMenu_VHSQueue_ItemScrap": "电子废料",
+  "ContextMenu_VHSQueue_ItemScrewdriver": "螺丝刀",
+  "ContextMenu_VHSQueue_ReqElectrical": "电气等级 1",
+  "ContextMenu_VHSQueue_ReqStorage": "电视所在格的储物容器",
+  "ContextMenu_VHSQueue_ReqComputer": "附近的台式电脑",
+  "ContextMenu_VHSQueue_ServerMissing": "无法安装程序。缺少："
 }

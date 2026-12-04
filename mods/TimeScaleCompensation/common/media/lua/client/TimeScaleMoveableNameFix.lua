@@ -59,8 +59,8 @@ end
 if ISMoveableSpriteProps and ISMoveableSpriteProps.fromObject and not ISMoveableSpriteProps._tsNameFix then
     ISMoveableSpriteProps._tsNameFix = true
     local original = ISMoveableSpriteProps.fromObject
-    function ISMoveableSpriteProps:fromObject(object)
-        local props = original(self, object)
+    function ISMoveableSpriteProps.fromObject(object)
+        local props = original(object)
         if props and props.name then
             props.name = repairPlaceholder(props.name)
         end

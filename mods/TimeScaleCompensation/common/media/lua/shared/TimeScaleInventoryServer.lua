@@ -284,21 +284,25 @@ local function searchSquare(ctx, square, itemId)
                 end
                 -- Duck-type the vehicle interface: modded carts/trailers are not
                 -- always reported as BaseVehicle by instanceof, but they still
-                -- expose getPartCount()/getPartByIndex().
-                local okParts, partCount = pcall(function() return object:getPartCount() end)
-                if okParts and partCount and partCount > 0 then
-                    for pi = 0, partCount - 1 do
-                        local okPart, part = pcall(function() return object:getPartByIndex(pi) end)
-                        if okPart and part then
-                            local okContainer, container = pcall(function() return part:getItemContainer() end)
-                            if okContainer and container then
-                                local direct = containerForItem(container, itemId)
-                                if direct then
-                                    return direct
-                                end
-                                local foundPart = itemByIdDeep(ctx, container, itemId, 0)
-                                if foundPart then
-                                    return foundPart
+                -- expose getPartCount()/getPartByIndex(). Check the method first:
+                -- calling it on ordinary moving objects throws a Java exception
+                -- for every item even though pcall catches it, flooding the log.
+                if object.getPartCount then
+                    local okParts, partCount = pcall(function() return object:getPartCount() end)
+                    if okParts and partCount and partCount > 0 then
+                        for pi = 0, partCount - 1 do
+                            local okPart, part = pcall(function() return object:getPartByIndex(pi) end)
+                            if okPart and part then
+                                local okContainer, container = pcall(function() return part:getItemContainer() end)
+                                if okContainer and container then
+                                    local direct = containerForItem(container, itemId)
+                                    if direct then
+                                        return direct
+                                    end
+                                    local foundPart = itemByIdDeep(ctx, container, itemId, 0)
+                                    if foundPart then
+                                        return foundPart
+                                    end
                                 end
                             end
                         end
@@ -486,16 +490,41 @@ local function moveItems(player, src, dest, ids)
 
     local moved = 0
     for _, item in ipairs(valid) do
-        local ok = pcall(function()
+        local removed = false
+        local added = false
+        local ok, err = pcall(function()
             src:DoRemoveItem(item)
+            if src:contains(item) then
+                error("source did not release item")
+            end
+            removed = true
             sendRemoveItemFromContainer(src, item)
-            dest:AddItem(item)
+            local addOk, addErr = pcall(function() dest:AddItem(item) end)
+            if not addOk then
+                error(addErr)
+            end
+            added = true
             sendAddItemToContainer(dest, item)
             if player:getInventory() ~= dest then
                 ISTransferAction:removeItemOnCharacter(player, item)
             end
         end)
         if not ok then
+            -- AddItem can throw after DoRemoveItem has succeeded (modded
+            -- containers, full/forbidden destinations, stack edge cases).
+            -- Put the item back before aborting so it cannot disappear.
+            if removed and not added then
+                local restored = pcall(function()
+                    if not src:contains(item) then
+                        src:AddItem(item)
+                        sendAddItemToContainer(src, item)
+                    end
+                end)
+                if not restored then
+                    logLimited("move-rollback", "failed to restore item " .. tostring(item:getID()))
+                end
+            end
+            logLimited("move-failed", "move failed for item " .. tostring(item:getID()) .. ": " .. tostring(err))
             break
         end
         moved = moved + 1
@@ -640,7 +669,7 @@ interceptRegistration = function(handler)
         addHandler(function(module, command, player, args)
             return handleBatch(handler, module, command, player, args)
         end)
-        print("[TimeScaleInventoryServer] YAII batch synchronization active (0.1.30)")
+        print("[TimeScaleInventoryServer] YAII batch synchronization active (0.1.36)")
     else
         return addHandler(handler)
     end

@@ -155,8 +155,26 @@ function VHSQueueShared.linkedStorage(tv)
     end)
 end
 
-function VHSQueueShared.inventoryItems(container, result)
+function VHSQueueShared.text(key, fallback)
+    if type(key) ~= "string" or key == "" then return fallback end
+    if type(getText) == "function" then
+        local value = getText(key)
+        if value and value ~= "" and value ~= key then return value end
+    end
+    return fallback
+end
+
+function VHSQueueShared.specLabel(spec)
+    if type(spec) ~= "table" then return "" end
+    return VHSQueueShared.text(spec.labelKey, spec.label or spec.key or "")
+end
+
+function VHSQueueShared.inventoryItems(container, result, depth, seen)
     result = result or {}
+    depth = depth or 0
+    seen = seen or {}
+    if not container or depth > 4 or seen[container] then return result end
+    seen[container] = true
     local items = VHSQueueShared.safeCall(container, "getItems")
     if not items then return result end
     local size = VHSQueueShared.safeCall(items, "size") or 0
@@ -167,7 +185,7 @@ function VHSQueueShared.inventoryItems(container, result)
             local nested = VHSQueueShared.safeCall(item, "getInventoryContainer")
                 or VHSQueueShared.safeCall(item, "getItemContainer")
             if nested and nested ~= container then
-                VHSQueueShared.inventoryItems(nested, result)
+                VHSQueueShared.inventoryItems(nested, result, depth + 1, seen)
             end
         end
     end
@@ -199,12 +217,12 @@ function VHSQueueShared.isVHS(item)
 end
 
 VHSQueueShared.INSTALL_ITEMS = {
-    { key = "powerBar",     label = "Power Bar",         match = {"BASEPOWERBAR"} },
-    { key = "receiver",     label = "Radio Receiver",    match = {"RADIORECEIVER"} },
-    { key = "transmitter",  label = "Radio Transmitter", match = {"RADIOTRANSMITTER"} },
-    { key = "wire",         label = "Electric Wire",     match = {"BASEELECTRICWIRE", "RADIOELECTRICWIRE"} },
-    { key = "scrap",        label = "Scrap Electronics", match = {"ELECTRONICSSCRAP", "SCRAPELECTRONICS"} },
-    { key = "screwdriver",  label = "Screwdriver",       match = {"SCREWDRIVER"}, reusable = true },
+    { key = "powerBar",     label = "Power Bar",         labelKey = "ContextMenu_VHSQueue_ItemPowerBar",     match = {"BASEPOWERBAR"} },
+    { key = "receiver",     label = "Radio Receiver",    labelKey = "ContextMenu_VHSQueue_ItemReceiver",     match = {"RADIORECEIVER"} },
+    { key = "transmitter",  label = "Radio Transmitter", labelKey = "ContextMenu_VHSQueue_ItemTransmitter",  match = {"RADIOTRANSMITTER"} },
+    { key = "wire",         label = "Electric Wire",     labelKey = "ContextMenu_VHSQueue_ItemWire",         match = {"BASEELECTRICWIRE", "RADIOELECTRICWIRE"} },
+    { key = "scrap",        label = "Scrap Electronics", labelKey = "ContextMenu_VHSQueue_ItemScrap",        match = {"ELECTRONICSSCRAP", "SCRAPELECTRONICS"} },
+    { key = "screwdriver",  label = "Screwdriver",       labelKey = "ContextMenu_VHSQueue_ItemScrewdriver",  match = {"SCREWDRIVER"}, reusable = true },
 }
 
 VHSQueueShared.CONSUMABLE_KEYS = {"powerBar", "receiver", "transmitter", "wire", "scrap"}

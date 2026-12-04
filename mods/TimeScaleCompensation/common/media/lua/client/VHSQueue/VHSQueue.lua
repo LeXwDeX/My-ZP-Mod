@@ -110,11 +110,11 @@ local function stationRequirements(player, tv)
     local parts = installationParts(player)
     local missing = {}
     for _, spec in ipairs(S.INSTALL_ITEMS) do
-        if not parts[spec.key] then missing[#missing + 1] = spec.label end
+        if not parts[spec.key] then missing[#missing + 1] = S.specLabel(spec) end
     end
-    if not hasElectricalLevelOne(player) then missing[#missing + 1] = "Electrical level 1" end
-    if not sameTileStorage(tv) then missing[#missing + 1] = "storage on the TV tile" end
-    if not nearbyComputer(tv, PC_RANGE) then missing[#missing + 1] = "nearby Desktop Computer" end
+    if not hasElectricalLevelOne(player) then missing[#missing + 1] = T("ContextMenu_VHSQueue_ReqElectrical", "Electrical level 1") end
+    if not sameTileStorage(tv) then missing[#missing + 1] = T("ContextMenu_VHSQueue_ReqStorage", "storage on the TV tile") end
+    if not nearbyComputer(tv, PC_RANGE) then missing[#missing + 1] = T("ContextMenu_VHSQueue_ReqComputer", "nearby Desktop Computer") end
     return #missing == 0, missing, parts
 end
 
@@ -142,7 +142,7 @@ local function installStationLocally(tv)
     local player = getPlayer()
     local valid, missing, parts = stationRequirements(player, tv)
     if not valid then
-        say("Cannot install programme. Missing: " .. table.concat(missing, ", "))
+        say(T("ContextMenu_VHSQueue_ServerMissing", "Cannot install programme. Missing: ") .. table.concat(missing, ", "))
         return
     end
 
