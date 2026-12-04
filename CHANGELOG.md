@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.34
+
+- 回退 VHS Queue 右键菜单汉化：`VHSQueueCN.lua` 已移除，VHS Queue 恢复原版
+  英文菜单。该菜单由 Lua 动态注入中文，当前客户端字体无法正确显示这些
+  字符，表现为 `VHS y>;n` 一类乱码；在拿到可用的字体/翻译方案前不再注入。
+- 其余 TimeScaleCompensation 功能不变。
+
 ## 0.1.33
 
 - VHS Queue 中文补丁加固：`VHSQueueCN.lua` 现在同时包装
