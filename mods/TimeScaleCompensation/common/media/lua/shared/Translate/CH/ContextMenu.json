@@ -11,5 +11,9 @@
   "VHSQueue_MenuReset": "VHS 批次播放：主重設（重新安裝）",
   "VHSQueue_NotPremium": "這不是 Premium Technologies 電視。\n\n此程式需要一台 Premium Technologies 電視。",
   "VHSQueue_ReqReady": "安裝條件已滿足。\n\n選擇「安裝 VHS 批次播放程式」來設定這台電視。",
-  "VHSQueue_ReqMissing": "缺少安裝條件："
+  "VHSQueue_ReqMissing": "缺少安裝條件：",
+  "VHSQueue_PlaylistTitle": "PLAYBACK LIST",
+  "VHSQueue_PlaylistEmpty": "暫無錄影帶",
+  "VHSQueue_PlaylistPlaying": "正在播放",
+  "VHSQueue_PlaylistPlayed": "已播放"
 }
