@@ -8,6 +8,10 @@
 - 翻译键移入 `Translate/CN|CH|EN/ContextMenu.json`；CN 文件已与原有
   SimpleSuppressors 键合并，未覆盖旧翻译。EN 文件也写入中文，兼容
   客户端语言为 English 的情况。
+- 电视机 UI 右侧新增 `PLAYBACK LIST` 面板，仅在已安装 VHS 站点的电视上显示：
+  未播放录像带在上（下一盘绿色高亮），已播放录像带灰色列在底部。数据来自
+  链接存储容器，并用 `playerFinishedVHS` 区分已看/未看；面板随电视窗口宽度
+  向右扩展，样式沿用原版深色面板。
 
 ## 0.1.35
 
