@@ -111,6 +111,8 @@ local exact = {
 }
 
 local prefixes = {
+    ["VHS Batch: "] = "VHS 批量播放：",
+    ["VHS-BATCH "] = "VHS 批量播放 ",
     ["VHS Batch paused: "] = "VHS 批量播放已暂停：",
     ["Cannot install programme. Missing: "] = "无法安装程序。缺少：",
     ["UNWATCHED TAPES .......... "] = "未观看录像带 .......... ",
@@ -164,12 +166,51 @@ local function translate(value)
     return table.concat(lines, "\n")
 end
 
--- VHS Queue uses context:addOption(...) for all of its world-menu labels.
-if ISContextMenu and ISContextMenu.addOption then
-    local originalAddOption = ISContextMenu.addOption
-    function ISContextMenu:addOption(name, target, onSelect, ...)
-        return originalAddOption(self, translate(name), target, onSelect, ...)
+-- VHS Queue builds every world-menu label through ISContextMenu:addOption and
+-- optionally allocOption (addOptionOnTop / insertOptionAfter). Other Chinese
+-- packs also wrap these methods, and PZ loads UI classes in its own order, so
+-- install the wrappers again on OnGameStart and cover both entry points.
+local hookedAddOption
+local hookedAllocOption
+
+local function patchContextMenu()
+    if not (ISContextMenu and ISContextMenu.addOption and ISContextMenu.allocOption) then
+        return false
     end
+
+    if ISContextMenu.addOption ~= hookedAddOption then
+        local originalAddOption = ISContextMenu.addOption
+        hookedAddOption = function(self, name, target, onSelect, ...)
+            return originalAddOption(self, translate(name), target, onSelect, ...)
+        end
+        ISContextMenu.addOption = hookedAddOption
+    end
+
+    if ISContextMenu.allocOption ~= hookedAllocOption then
+        local originalAllocOption = ISContextMenu.allocOption
+        hookedAllocOption = function(self, name, ...)
+            return originalAllocOption(self, translate(name), ...)
+        end
+        ISContextMenu.allocOption = hookedAllocOption
+    end
+
+    return true
+end
+
+if patchContextMenu() then
+    print("[VHSQueueCN] context-menu hook installed at load")
+else
+    print("[VHSQueueCN] ISContextMenu not ready at load; retrying on game start")
+end
+
+if Events and Events.OnGameStart then
+    Events.OnGameStart.Add(function()
+        if patchContextMenu() then
+            print("[VHSQueueCN] context-menu hook active")
+        else
+            print("[VHSQueueCN] WARNING: ISContextMenu unavailable")
+        end
+    end)
 end
 
 -- VHS Queue's showScreen() creates an ISModalDialog, then sets .title after

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.33
+
+- VHS Queue 中文补丁加固：`VHSQueueCN.lua` 现在同时包装
+  `ISContextMenu.addOption` 与 `allocOption`，并在 `OnGameStart` 再安装一次，
+  避免 PZ 加载顺序或其他汉化包覆盖导致右键菜单仍显示英文。
+- 新增 `VHS Batch: ` / `VHS-BATCH ` 前缀兜底：VHS Queue 后续新增的子项即使
+  没有逐条词条，也会显示为“VHS 批量播放：…”。
+- 客户端控制台会打印 `[VHSQueueCN] context-menu hook active`，便于确认补丁已加载。
+
 ## 0.1.32
 
 - More client-side cost removed:
