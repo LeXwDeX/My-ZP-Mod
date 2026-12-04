@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.35
+
+- 把 VHS Queue 0.9.2 的 Lua 代码并入本 MOD（`shared/VHSQueueShared.lua`、
+  `server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`），服务端
+  `Mods`/`WorkshopItems` 中移除原 `VHSQueue` 和工坊 3781912830。
+- VHS Queue 右键菜单改为通过 `VHSQueue_*` 翻译键显示中文（CN/CH 两份
+  Translate JSON），不再用 Lua 直接注入中文。菜单项：
+  - VHS 批量播放：检查安装条件 / 安装 VHS 批量播放程序
+  - VHS 批量播放：开始播放 / 停止播放 / 取回录像带
+  - VHS 批量播放：重新连接硬件 / 诊断 / 主重置（重新安装）
+- 安装条件弹窗和诊断窗口标题同步中文化。
+
 ## 0.1.34
 
 - 回退 VHS Queue 右键菜单汉化：`VHSQueueCN.lua` 已移除，VHS Queue 恢复原版

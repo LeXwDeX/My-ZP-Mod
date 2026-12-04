@@ -1,0 +1,274 @@
+VHSQueueShared = VHSQueueShared or {}
+
+VHSQueueShared.PC_RANGE = 3
+
+local function log(message)
+    print("[VHSQueue] " .. tostring(message))
+end
+
+VHSQueueShared.log = log
+
+function VHSQueueShared.safeCall(object, method, ...)
+    if not object then return nil end
+    local fn = object[method]
+    if not fn then return nil end
+    local ok, result = pcall(fn, object, ...)
+    if ok then return result end
+    log(method .. " failed: " .. tostring(result))
+    return nil
+end
+
+function VHSQueueShared.getSquare(object)
+    return VHSQueueShared.safeCall(object, "getSquare")
+end
+
+function VHSQueueShared.getCoordinates(object)
+    local square = VHSQueueShared.getSquare(object)
+    if not square then return nil end
+    return square:getX(), square:getY(), square:getZ()
+end
+
+function VHSQueueShared.distance(a, b)
+    local ax, ay, az = VHSQueueShared.getCoordinates(a)
+    local bx, by, bz = VHSQueueShared.getCoordinates(b)
+    if not ax or not bx or az ~= bz then return nil end
+    local dx, dy = ax - bx, ay - by
+    return math.sqrt(dx * dx + dy * dy)
+end
+
+function VHSQueueShared.containsAny(text, values)
+    text = tostring(text):upper()
+    for _, value in ipairs(values) do
+        if string.find(text, value, 1, true) then return true end
+    end
+    return false
+end
+
+function VHSQueueShared.objectName(object)
+    return tostring(VHSQueueShared.safeCall(object, "getName")
+        or VHSQueueShared.safeCall(object, "getObjectName") or "")
+end
+
+function VHSQueueShared.objectSprite(object)
+    return tostring(VHSQueueShared.safeCall(object, "getSpriteName") or "")
+end
+
+function VHSQueueShared.objectText(object)
+    return VHSQueueShared.objectName(object) .. " " .. VHSQueueShared.objectSprite(object)
+end
+
+function VHSQueueShared.deviceData(object)
+    return VHSQueueShared.safeCall(object, "getDeviceData")
+end
+
+function VHSQueueShared.isTelevision(device)
+    local data = VHSQueueShared.deviceData(device)
+    return data and VHSQueueShared.safeCall(data, "getIsTelevision") == true
+end
+
+function VHSQueueShared.isPremiumTelevision(device)
+    local data = VHSQueueShared.deviceData(device)
+    if not data or VHSQueueShared.safeCall(data, "getIsTelevision") ~= true then return false end
+    local names = {
+        VHSQueueShared.safeCall(data, "getDeviceName"),
+        VHSQueueShared.objectName(device),
+        VHSQueueShared.objectSprite(device),
+    }
+    for _, name in ipairs(names) do
+        if VHSQueueShared.containsAny(name, {"TVWIDESCREEN", "WIDESCREEN", "PREMIUM"}) then return true end
+    end
+    return false
+end
+
+function VHSQueueShared.isDesktopComputer(object)
+    return VHSQueueShared.containsAny(
+        VHSQueueShared.objectText(object),
+        {"COMPUTER", "APPLIANCES_COM_01_72", "APPLIANCES_COM_01_73",
+         "APPLIANCES_COM_01_74", "APPLIANCES_COM_01_75"}
+    )
+end
+
+function VHSQueueShared.containerOf(object)
+    return VHSQueueShared.safeCall(object, "getContainer")
+end
+
+local function objectsAt(x, y, z)
+    local cell = getCell()
+    local square = cell and cell:getGridSquare(x, y, z)
+    return square and VHSQueueShared.safeCall(square, "getObjects") or nil
+end
+
+-- Coordinates are validated before they reach getGridSquare so malformed
+-- network arguments can never throw inside the Java binding.
+function VHSQueueShared.findObjectAt(x, y, z, predicate)
+    x, y, z = tonumber(x), tonumber(y), tonumber(z)
+    if not x or not y or not z then return nil end
+    local objects = objectsAt(x, y, z)
+    if not objects then return nil end
+    local size = VHSQueueShared.safeCall(objects, "size") or 0
+    for index = 0, size - 1 do
+        local object = VHSQueueShared.safeCall(objects, "get", index)
+        if object and predicate(object) then return object end
+    end
+    return nil
+end
+
+function VHSQueueShared.sameTileStorage(tv)
+    local square = VHSQueueShared.getSquare(tv)
+    local objects = square and VHSQueueShared.safeCall(square, "getObjects")
+    if not objects then return nil end
+    local size = VHSQueueShared.safeCall(objects, "size") or 0
+    for index = 0, size - 1 do
+        local object = VHSQueueShared.safeCall(objects, "get", index)
+        if object and object ~= tv and VHSQueueShared.containerOf(object) then return object end
+    end
+    return nil
+end
+
+function VHSQueueShared.nearbyComputer(tv, range)
+    range = range or VHSQueueShared.PC_RANGE
+    local x, y, z = VHSQueueShared.getCoordinates(tv)
+    if not x then return nil end
+    for dx = -range, range do
+        for dy = -range, range do
+            local computer = VHSQueueShared.findObjectAt(x + dx, y + dy, z, VHSQueueShared.isDesktopComputer)
+            local d = computer and VHSQueueShared.distance(tv, computer)
+            if computer and d and d <= range then return computer end
+        end
+    end
+    return nil
+end
+
+function VHSQueueShared.linkedObjectAt(tv, prefix, predicate)
+    local data = tv and VHSQueueShared.safeCall(tv, "getModData")
+    if not data or data[prefix .. "X"] == nil then return nil end
+    return VHSQueueShared.findObjectAt(data[prefix .. "X"], data[prefix .. "Y"], data[prefix .. "Z"], predicate)
+end
+
+function VHSQueueShared.linkedComputer(tv)
+    return VHSQueueShared.linkedObjectAt(tv, "vhsQueuePc", VHSQueueShared.isDesktopComputer)
+end
+
+function VHSQueueShared.linkedStorage(tv)
+    return VHSQueueShared.linkedObjectAt(tv, "vhsQueueStorage", function(object)
+        return VHSQueueShared.containerOf(object) ~= nil
+    end)
+end
+
+function VHSQueueShared.inventoryItems(container, result)
+    result = result or {}
+    local items = VHSQueueShared.safeCall(container, "getItems")
+    if not items then return result end
+    local size = VHSQueueShared.safeCall(items, "size") or 0
+    for index = 0, size - 1 do
+        local item = VHSQueueShared.safeCall(items, "get", index)
+        if item then
+            result[#result + 1] = item
+            local nested = VHSQueueShared.safeCall(item, "getInventoryContainer")
+                or VHSQueueShared.safeCall(item, "getItemContainer")
+            if nested and nested ~= container then
+                VHSQueueShared.inventoryItems(nested, result)
+            end
+        end
+    end
+    return result
+end
+
+function VHSQueueShared.itemToken(item)
+    local raw = tostring(VHSQueueShared.safeCall(item, "getFullType")
+        or VHSQueueShared.safeCall(item, "getType") or "")
+    return (raw:upper():gsub("[^A-Z0-9]", ""))
+end
+
+-- Match on explicit item tokens only, never bare substrings, so items such as
+-- Base.BarbedWire can never satisfy or be consumed as Electric Wire.
+local function tokenMatches(token, wanted)
+    return #token >= #wanted and string.sub(token, -#wanted) == wanted
+end
+
+function VHSQueueShared.itemMatchesAny(item, patterns)
+    local token = VHSQueueShared.itemToken(item)
+    for _, wanted in ipairs(patterns) do
+        if tokenMatches(token, wanted) then return true end
+    end
+    return false
+end
+
+function VHSQueueShared.isVHS(item)
+    return string.find(VHSQueueShared.itemToken(item), "VHS", 1, true) ~= nil
+end
+
+VHSQueueShared.INSTALL_ITEMS = {
+    { key = "powerBar",     label = "Power Bar",         match = {"BASEPOWERBAR"} },
+    { key = "receiver",     label = "Radio Receiver",    match = {"RADIORECEIVER"} },
+    { key = "transmitter",  label = "Radio Transmitter", match = {"RADIOTRANSMITTER"} },
+    { key = "wire",         label = "Electric Wire",     match = {"BASEELECTRICWIRE", "RADIOELECTRICWIRE"} },
+    { key = "scrap",        label = "Scrap Electronics", match = {"ELECTRONICSSCRAP", "SCRAPELECTRONICS"} },
+    { key = "screwdriver",  label = "Screwdriver",       match = {"SCREWDRIVER"}, reusable = true },
+}
+
+VHSQueueShared.CONSUMABLE_KEYS = {"powerBar", "receiver", "transmitter", "wire", "scrap"}
+
+VHSQueueShared.STATION_KEYS = {
+    "vhsQueueInstalled",
+    "vhsQueuePcX", "vhsQueuePcY", "vhsQueuePcZ",
+    "vhsQueueStorageX", "vhsQueueStorageY", "vhsQueueStorageZ",
+    "vhsQueueTvX", "vhsQueueTvY", "vhsQueueTvZ",
+}
+
+function VHSQueueShared.findMatchingItem(player, patterns)
+    local inventory = player and VHSQueueShared.safeCall(player, "getInventory")
+    if not inventory then return nil end
+    for _, item in ipairs(VHSQueueShared.inventoryItems(inventory)) do
+        if VHSQueueShared.itemMatchesAny(item, patterns) then return item end
+    end
+    return nil
+end
+
+function VHSQueueShared.installationParts(player)
+    local parts = {}
+    for _, spec in ipairs(VHSQueueShared.INSTALL_ITEMS) do
+        parts[spec.key] = VHSQueueShared.findMatchingItem(player, spec.match)
+    end
+    return parts
+end
+
+function VHSQueueShared.hasElectricalLevelOne(player)
+    return Perks ~= nil and Perks.Electricity ~= nil
+        and (VHSQueueShared.safeCall(player, "getPerkLevel", Perks.Electricity) or 0) >= 1
+end
+
+function VHSQueueShared.mediaItemId(item)
+    return VHSQueueShared.safeCall(item, "getID")
+        or VHSQueueShared.safeCall(item, "getIDUnique")
+        or VHSQueueShared.safeCall(item, "getItemID")
+end
+
+function VHSQueueShared.getRecordedMediaSystem()
+    if type(getZomboidRadio) ~= "function" then return nil end
+    local ok, radio = pcall(getZomboidRadio)
+    if not ok then
+        log("getZomboidRadio failed: " .. tostring(radio))
+        return nil
+    end
+    return radio and VHSQueueShared.safeCall(radio, "getRecordedMedia") or nil
+end
+
+function VHSQueueShared.mediaDataForItem(item)
+    local data = VHSQueueShared.safeCall(item, "getMediaData")
+    if data then return data end
+    local recorded = VHSQueueShared.getRecordedMediaSystem()
+    local index = VHSQueueShared.safeCall(item, "getRecordedMediaIndex")
+    if index == nil or not recorded then return nil end
+    return VHSQueueShared.safeCall(recorded, "getMediaDataFromIndex", index)
+end
+
+function VHSQueueShared.playerFinishedVHS(player, item)
+    local recorded = VHSQueueShared.getRecordedMediaSystem()
+    local media = VHSQueueShared.mediaDataForItem(item)
+    if not recorded or not media then
+        log("Could not resolve recorded-media data for " .. VHSQueueShared.itemToken(item))
+        return false
+    end
+    return VHSQueueShared.safeCall(recorded, "hasListenedToAll", player, media) == true
+end
