@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.37
+
+- 新增 `server/TimeScaleWaterPumpFix.lua`：按发电机油耗相对参考日调整前
+  基准值的比例，在服务器启动时缩放 WaterPipes 的水泵过滤器和效率消耗。
+  发电机基准 `0.01`，当前 `GeneratorFuelConsumption=0.0016667`，比例为 **1/6**：
+  - `PumpFilterUsage`：0.007 → **0.00116667** / 游戏分钟
+  - `PumpEfficiencyLoss`：0.0012 → **0.0002** / 游戏分钟
+- 只改服务器内存中的 `SandboxVars.Plumbing`，不重写沙盒文件；WaterPipes
+  不存在时自动跳过。
+- 版本号、README 和 YAII 启动日志统一到 0.1.37。
+
 ## 0.1.36
 
 - 修复库存批量移动的丢物品风险：源容器移除后，如果目标容器 `AddItem`

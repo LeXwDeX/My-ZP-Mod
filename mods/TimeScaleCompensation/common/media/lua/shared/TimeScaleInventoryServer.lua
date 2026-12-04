@@ -669,7 +669,7 @@ interceptRegistration = function(handler)
         addHandler(function(module, command, player, args)
             return handleBatch(handler, module, command, player, args)
         end)
-        print("[TimeScaleInventoryServer] YAII batch synchronization active (0.1.36)")
+        print("[TimeScaleInventoryServer] YAII batch synchronization active (0.1.37)")
     else
         return addHandler(handler)
     end
