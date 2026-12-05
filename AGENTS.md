@@ -516,6 +516,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 0.2.1：补齐 SimpleSuppressors 右键菜单 CN/CH 的 `Menu/Attach/Remove/Replace/Attaching/Removing`；新增 `client/SimpleSuppressorsFix.lua`，修复拆除消音器时枪在嵌套背包/背带/附近容器导致 `containsID()` 静默失败的问题。
 - 0.2.2：新增 `client/AnimalTrailerFix.lua`，修复原版 `ISVehicleMenu.onRemoveAnimalFromTrailer` 丢失 `animal` 参数、导致「从拖车中移除动物」点击无反应的问题（牛等所有动物）。
 - 0.2.3：新增 `server/CSNConditionFix.lua`，包装 `CSNInventory.describe()`；原版 `InventoryItem` 默认 `conditionMax=10`，CSN 对所有 `conditionMax>0` 的物品显示「耐久 10/10」，微波炉/食物/材料等普通物品也中招。仅保留 HandWeapon、Clothing、车辆部件和 `SHOW_CONDITION` 标签物品的耐久字段。
+- 0.2.3：新增 `shared/WaterPipesRefresh.lua`，扩展水槽 sprite 名单，扫描 `getChildSprites()` 子贴图，并提供右键「刷新水槽 (WaterPipes)」；解决台面水槽只被 `square:getObjects()` 扫描而无法登记的问题。
 - VHS Queue 已并入 MyZombieTweaks：`shared/VHSQueueShared.lua`、`server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`、`client/VHSQueue/VHSQueueContext.lua`、`client/VHSQueue/VHSQueueControlPanel.lua`。
 - 服务端不再加载工坊 `VHSQueue` / `3781912830`。
 - 电视 UI 右侧 `PLAYBACK LIST` 已于 0.1.38 移除；0.1.39 起使用独立「VHS 批量播放控制台」，0.1.40 修复页码/按钮遮挡和滚轮方向；服务端消息通过 `messageKey` 由客户端按当前语言显示。

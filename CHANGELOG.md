@@ -9,6 +9,11 @@
   `HandWeapon`、`Clothing`、车辆部件（`getMechanicType() > 0`）和
   `SHOW_CONDITION` 标签物品的耐久字段，其余置 0；同时修复 CSN 的耐久排序。
 - 不修改物品数据，只影响 CSN 行数据与 UI。
+- 新增 `shared/WaterPipesRefresh.lua`：扩展 WaterPipes 水槽 sprite 名单（覆盖
+  工业/家庭/悬挂式等 `Mov_*Sink`），扫描柜台等父对象的 `getChildSprites()`
+  子贴图，并在水槽右键菜单加入「刷新水槽 (WaterPipes)」；建造动作后也会自动
+  尝试登记。用于解决水槽放在台面上时 `GetBarrel()` 只扫 `square:getObjects()`
+  导致 `gmd.Barrels` 永远写不进去的问题。
 - 服务端 Lua 改动；服务端与客户端仍须同版本，部署需重启。
 
 ## 0.2.2
