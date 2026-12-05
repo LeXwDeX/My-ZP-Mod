@@ -12,7 +12,7 @@ Project Zomboid Build 42 自用 MOD 与服务器补丁主仓库。
 
 ```text
 mods/
-  TimeScaleCompensation/     # 客户端/服务端共用的主 MOD（当前 0.1.37）
+  TimeScaleCompensation/     # 客户端/服务端共用的主 MOD（当前 0.1.38）
 patches/
   nutrition-scale/           # 服务端 Java agent 补丁（客户端不需要安装）
 CHANGELOG.md
@@ -47,7 +47,7 @@ Lua MOD。它解决的是：
 
 ## 状态边界
 
-- 本仓库中的 `TimeScaleCompensation` 源码版本仍是 **0.1.37**，包含 VHS Queue 并入、物品名统一、库存同步修复和 WaterPipes 泵消耗平衡；客户端需要用同一版本整包替换。
+- 本仓库中的 `TimeScaleCompensation` 源码版本仍是 **0.1.38**，包含 VHS Queue 并入、VHS 全部聊天/诊断文案汉化、物品名统一、库存同步修复和 WaterPipes 泵消耗平衡；客户端需要用同一版本整包替换。
 - 补丁尚未写入正式服启动参数；正式服部署/重启必须另行确认。
 - 不在正式环境做首次测试；先在测试实例或维护窗口验证。
 - 不修改签名 jar。Java agent 在类加载时改内存中的 `Nutrition` 常量。

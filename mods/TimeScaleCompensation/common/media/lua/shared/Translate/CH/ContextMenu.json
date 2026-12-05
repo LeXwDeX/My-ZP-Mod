@@ -1,6 +1,6 @@
 {
   "ContextMenu_VHSQueue_Title": "VHS 批次播放程式",
-  "ContextMenu_VHSQueue_DiagTitle": "VHS-BATCH 診斷",
+  "ContextMenu_VHSQueue_DiagTitle": "VHS 批次播放診斷",
   "ContextMenu_VHSQueue_MenuCheck": "VHS 批次播放：檢查安裝條件",
   "ContextMenu_VHSQueue_MenuInstall": "安裝 VHS 批次播放程式",
   "ContextMenu_VHSQueue_MenuStart": "VHS 批次播放：開始播放",

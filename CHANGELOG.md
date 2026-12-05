@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.38
+
+- 移除电视右侧 `PLAYBACK LIST` 面板（删除 `client/VHSTvPlaylist.lua` 及其翻译键），
+  不再扩展原版电视窗口宽度，也不再需要翻页。
+- VHS Queue 全部玩家可见文案汉化：安装/重连/主重置/开始/停止/故障提示、
+  服务端回执、聊天前缀 `[VHS 批量播放]`，以及诊断窗口的标题、系统状态、
+  故障码、链路状态和操作员提示。
+- 新增 `IGUI_VHSQueue_*` 翻译键，写入 CN/CH/EN 的 `IG_UI.json`；菜单继续使用
+  `ContextMenu_VHSQueue_*`。
+- 版本号、README 和 YAII 启动日志统一到 0.1.38。
+- 本轮未重启服务器，等待后续 VHS 内核需求一起处理。
+
 ## 0.1.37
 
 - 新增 `server/TimeScaleWaterPumpFix.lua`：按发电机油耗相对参考日调整前

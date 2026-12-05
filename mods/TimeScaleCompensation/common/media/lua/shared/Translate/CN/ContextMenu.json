@@ -9,7 +9,7 @@
   "ContextMenu_SimpleSuppressors_FitFilterFirst": "补充机油前请先安装机油滤清器",
   "ContextMenu_SimpleSuppressors_StopEngine": "保养前请先关闭发动机",
   "ContextMenu_VHSQueue_Title": "VHS 批量播放程序",
-  "ContextMenu_VHSQueue_DiagTitle": "VHS-BATCH 诊断",
+  "ContextMenu_VHSQueue_DiagTitle": "VHS 批量播放诊断",
   "ContextMenu_VHSQueue_MenuCheck": "VHS 批量播放：检查安装条件",
   "ContextMenu_VHSQueue_MenuInstall": "安装 VHS 批量播放程序",
   "ContextMenu_VHSQueue_MenuStart": "VHS 批量播放：开始播放",

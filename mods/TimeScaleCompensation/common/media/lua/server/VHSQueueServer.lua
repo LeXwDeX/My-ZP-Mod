@@ -116,22 +116,22 @@ end
 local function installStation(player, args)
     local tx, ty, tz = tonumber(args.tvX), tonumber(args.tvY), tonumber(args.tvZ)
     if not tx or not ty or not tz then
-        reply(player, false, "The VHSQ server could not identify that television.")
+        reply(player, false, S.text("IGUI_VHSQueue_SrvTvUnknown", "The VHSQ server could not identify that television."))
         return
     end
 
     local tv = findObjectAt(tx, ty, tz, isPremiumTelevision)
     if not tv then
-        reply(player, false, "The Premium Technologies Television could not be found.", tv)
+        reply(player, false, S.text("IGUI_VHSQueue_SrvPremiumNotFound", "The Premium Technologies Television could not be found."), tv)
         return
     end
     local tvData = getModData(tv)
     if not tvData or tvData.vhsQueueInstalled == true then
-        reply(player, false, "This television already has VHSQueue installed.", tv)
+        reply(player, false, S.text("IGUI_VHSQueue_SrvAlreadyInstalled", "This television already has VHSQueue installed."), tv)
         return
     end
     if not isNearStation(player, tv) then
-        reply(player, false, "Move closer to the television before installing VHSQueue.", tv)
+        reply(player, false, S.text("IGUI_VHSQueue_SrvMoveCloserInstall", "Move closer to the television before installing VHSQueue."), tv)
         return
     end
 
@@ -160,9 +160,9 @@ local function installStation(player, args)
                 local entry = consumed[index]
                 if not restoreItem(entry.container, entry.item) then rollbackComplete = false end
             end
-            local message = "The VHSQ server could not consume the installation parts safely. No station was installed."
+            local message = S.text("IGUI_VHSQueue_SrvConsumeFailed", "The VHSQ server could not consume the installation parts safely. No station was installed.")
             if not rollbackComplete then
-                message = message .. " Some parts could not be restored; check the server log."
+                message = message .. " " .. S.text("IGUI_VHSQueue_SrvConsumeRollbackFailed", "Some parts could not be restored; check the server log.")
                 print("[VHSQueue] Installation rollback was incomplete at " .. tostring(tx) .. "," .. tostring(ty) .. "," .. tostring(tz))
             end
             reply(player, false, message, tv)
@@ -178,7 +178,7 @@ local function installStation(player, args)
             local entry = consumed[index]
             restoreItem(entry.container, entry.item)
         end
-        reply(player, false, "The VHSQ server could not read the station hardware coordinates. No station was installed.", tv)
+        reply(player, false, S.text("IGUI_VHSQueue_SrvCoordsFailed", "The VHSQ server could not read the station hardware coordinates. No station was installed."), tv)
         return
     end
 
@@ -193,7 +193,7 @@ local function installStation(player, args)
     end
     transmitModData(tv)
     if pcData then transmitModData(pc) end
-    reply(player, true, "VHS Batch Play Programme installed. The station is now available to all players.", tv, pc, storage)
+    reply(player, true, S.text("IGUI_VHSQueue_SrvInstallDone", "VHS Batch Play Programme installed. The station is now available to all players."), tv, pc, storage)
 end
 
 local function stationResult(player, success, message, tv, action)
@@ -257,19 +257,19 @@ local function batchHardware(tv)
     local data = safeCall(tv, "getDeviceData")
     local storage = linkedStorage(tv)
     local pc = linkedComputer(tv)
-    if not data or not storage or not pc then return nil, nil, "Linked TV hardware is missing or moved." end
+    if not data or not storage or not pc then return nil, nil, S.text("IGUI_VHSQueue_SrvLinkedMissing", "Linked TV hardware is missing or moved.") end
     local tx, ty, tz = getCoordinates(tv)
     local sx, sy, sz = getCoordinates(storage)
     if not tx or sx ~= tx or sy ~= ty or sz ~= tz then
-        return nil, nil, "Linked VHS storage is no longer on the TV tile."
+        return nil, nil, S.text("IGUI_VHSQueue_SrvStorageMoved", "Linked VHS storage is no longer on the TV tile.")
     end
     local d = distance(tv, pc)
     if not d or d > PC_RANGE then
-        return nil, nil, "Linked Desktop Computer is no longer within three tiles of the TV."
+        return nil, nil, S.text("IGUI_VHSQueue_SrvPcFar", "Linked Desktop Computer is no longer within three tiles of the TV.")
     end
-    if not safeCall(data, "getIsTurnedOn") then return nil, nil, "TV is turned off." end
+    if not safeCall(data, "getIsTurnedOn") then return nil, nil, S.text("IGUI_VHSQueue_SrvTvOff", "TV is turned off.") end
     local container = containerOf(storage)
-    if not container then return nil, nil, "Linked VHS storage is unavailable." end
+    if not container then return nil, nil, S.text("IGUI_VHSQueue_SrvStorageUnavailable", "Linked VHS storage is unavailable.") end
     return data, container
 end
 
@@ -297,15 +297,15 @@ local function stopBatch(player, args)
     local tx, ty, tz = tonumber(args.tvX), tonumber(args.tvY), tonumber(args.tvZ)
     local tv = findObjectAt(tx, ty, tz, isStationTv)
     if not tv or not isInstalledMarker(tv) then
-        return batchReply(player, false, "This television is not configured as a VHSQueue station.")
+        return batchReply(player, false, S.text("IGUI_VHSQueue_SrvNotStation", "This television is not configured as a VHSQueue station."))
     end
     if not isNearStation(player, tv) then
-        return batchReply(player, false, "Move closer to the VHSQueue station.")
+        return batchReply(player, false, S.text("IGUI_VHSQueue_SrvMoveCloser", "Move closer to the VHSQueue station."))
     end
     local key = batchKey(tv)
     local session = key and batchSessions[key]
     if session and not samePlayer(player, session.player) then
-        return batchReply(player, false, "Only the player who started this VHS Batch can stop it.")
+        return batchReply(player, false, S.text("IGUI_VHSQueue_SrvOnlyStarter", "Only the player who started this VHS Batch can stop it."))
     end
     local data, container, reason = batchHardware(tv)
     local hadMedia = data ~= nil and container ~= nil and safeCall(data, "hasMedia") == true
@@ -318,38 +318,38 @@ local function stopBatch(player, args)
     if key then batchSessions[key] = nil end
     disableBatchProcessingIfIdle()
     if hadMedia and not removed then
-        return batchReply(player, false, "VHS Batch stopped, but the tape is still in the VCR"
+        return batchReply(player, false, S.text("IGUI_VHSQueue_SrvStopTapeStuckPrefix", "VHS Batch stopped, but the tape is still in the VCR")
             .. (reason and (" (" .. tostring(reason) .. ")") or "")
-            .. "; use MASTER RESET to force-eject it.")
+            .. S.text("IGUI_VHSQueue_SrvStopTapeStuckSuffix", "; use MASTER RESET to force-eject it."))
     end
     if hadMedia then
-        return batchReply(player, true, "VHS Batch stopped. Current tape returned to storage.")
+        return batchReply(player, true, S.text("IGUI_VHSQueue_SrvStopTapeReturned", "VHS Batch stopped. Current tape returned to storage."))
     end
-    return batchReply(player, true, "VHS Batch stopped.")
+    return batchReply(player, true, S.text("IGUI_VHSQueue_SrvStopped", "VHS Batch stopped."))
 end
 
 local function startBatch(player, args)
     local tx, ty, tz = tonumber(args.tvX), tonumber(args.tvY), tonumber(args.tvZ)
     local tv = findObjectAt(tx, ty, tz, isStationTv)
     if not tv or not isInstalledMarker(tv) then
-        return batchReply(player, false, "This television is not configured as a VHSQueue station.")
+        return batchReply(player, false, S.text("IGUI_VHSQueue_SrvNotStation", "This television is not configured as a VHSQueue station."))
     end
     if not isNearStation(player, tv) then
-        return batchReply(player, false, "Move closer to the VHSQueue station.")
+        return batchReply(player, false, S.text("IGUI_VHSQueue_SrvMoveCloser", "Move closer to the VHSQueue station."))
     end
     local key = batchKey(tv)
-    if not key then return batchReply(player, false, "The TV location could not be read.") end
-    if batchSessions[key] then return batchReply(player, false, "A VHS Batch session is already running on this TV.") end
+    if not key then return batchReply(player, false, S.text("IGUI_VHSQueue_SrvTvCoords", "The TV location could not be read.")) end
+    if batchSessions[key] then return batchReply(player, false, S.text("IGUI_VHSQueue_SrvSessionRunning", "A VHS Batch session is already running on this TV.")) end
     local data, container, reason = batchHardware(tv)
     if not data then return batchReply(player, false, reason) end
-    if safeCall(data, "hasMedia") then return batchReply(player, false, "TV/VCR already contains another tape.") end
+    if safeCall(data, "hasMedia") then return batchReply(player, false, S.text("IGUI_VHSQueue_SrvVcrHasTape", "TV/VCR already contains another tape.")) end
     local ids = queuedVhsIds(player, container)
-    if #ids == 0 then return batchReply(player, false, "VHS Batch found no unwatched tapes in the linked storage.") end
+    if #ids == 0 then return batchReply(player, false, S.text("IGUI_VHSQueue_SrvNoUnwatchedLinked", "VHS Batch found no unwatched tapes in the linked storage.")) end
     local session = { player = player, tvX = tx, tvY = ty, tvZ = tz, ids = ids, index = 1 }
     schedulePhase(session, "insert", INITIAL_INSERT_DELAY_MS)
     batchSessions[key] = session
     enableBatchProcessing()
-    batchReply(player, true, "VHS Batch started with " .. tostring(#ids) .. " unwatched tape(s).", true)
+    batchReply(player, true, string.format(S.text("IGUI_VHSQueue_SrvStarted", "VHS Batch started with %d unwatched tape(s)."), #ids), true)
 end
 
 local function finishBatch(key, session, success, message)
@@ -381,17 +381,17 @@ processBatchSessions = function()
         else
             local tv = findObjectAt(session.tvX, session.tvY, session.tvZ, isPremiumTelevision)
             if not tv or not isInstalledMarker(tv) then
-                finishBatch(key, session, false, "VHS Batch stopped: TV station no longer exists.")
+                finishBatch(key, session, false, S.text("IGUI_VHSQueue_SrvStationGone", "VHS Batch stopped: TV station no longer exists."))
             else
                 local data, container, reason = batchHardware(tv)
                 if not data then
-                    finishBatch(key, session, false, "VHS Batch stopped: " .. reason)
+                    finishBatch(key, session, false, S.text("IGUI_VHSQueue_SrvReasonPrefix", "VHS Batch stopped: ") .. reason)
                 elseif session.readyAt and now < session.readyAt then
                 elseif session.phase == "insert" then
                     if safeCall(data, "hasMedia") then
-                        finishBatch(key, session, false, "VHS Batch stopped: TV/VCR contains another tape.")
+                        finishBatch(key, session, false, S.text("IGUI_VHSQueue_SrvVcrHasTapeStopped", "VHS Batch stopped: TV/VCR contains another tape."))
                     elseif session.index > #session.ids then
-                        finishBatch(key, session, true, "VHS Batch complete.")
+                        finishBatch(key, session, true, S.text("IGUI_VHSQueue_SrvComplete", "VHS Batch complete."))
                     else
                         local tape = findItemById(container, session.ids[session.index])
                         if not tape then
@@ -399,12 +399,12 @@ processBatchSessions = function()
                         else
                             local sourceContainer = safeCall(tape, "getContainer")
                             if not sourceContainer or not removeItem(tape) then
-                                finishBatch(key, session, false, "VHS Batch stopped: server could not remove the tape from storage.")
+                                finishBatch(key, session, false, S.text("IGUI_VHSQueue_SrvRemoveFailed", "VHS Batch stopped: server could not remove the tape from storage."))
                             else
                                 safeCall(data, "addMediaItem", tape)
                                 if not safeCall(data, "hasMedia") then
                                     restoreItem(sourceContainer, tape)
-                                    finishBatch(key, session, false, "VHS Batch stopped: server could not insert the tape.")
+                                    finishBatch(key, session, false, S.text("IGUI_VHSQueue_SrvInsertFailed", "VHS Batch stopped: server could not insert the tape."))
                                 else
                                     schedulePhase(session, "start", START_PLAYBACK_DELAY_MS)
                                     print("[VHSQueue] Server inserted tape " .. tostring(session.index) .. "/" .. tostring(#session.ids))
@@ -424,11 +424,11 @@ processBatchSessions = function()
                     if safeCall(data, "isPlayingMedia") then safeCall(data, "StopPlayMedia") end
                     if safeCall(data, "hasMedia") then safeCall(data, "removeMediaItem", container) end
                     if safeCall(data, "hasMedia") then
-                        finishBatch(key, session, false, "VHS Batch stopped: server could not return the tape to storage.")
+                        finishBatch(key, session, false, S.text("IGUI_VHSQueue_SrvReturnFailed", "VHS Batch stopped: server could not return the tape to storage."))
                     else
                         session.index = session.index + 1
                         schedulePhase(session, "insert", NEXT_TAPE_DELAY_MS)
-                        if session.index > #session.ids then finishBatch(key, session, true, "VHS Batch complete.") end
+                        if session.index > #session.ids then finishBatch(key, session, true, S.text("IGUI_VHSQueue_SrvComplete", "VHS Batch complete.")) end
                     end
                 end
             end
@@ -440,18 +440,18 @@ end
 local function reconnectStation(player, args)
     local tx, ty, tz = tonumber(args.tvX), tonumber(args.tvY), tonumber(args.tvZ)
     local tv = findObjectAt(tx, ty, tz, isStationTv)
-    if not tv then return stationResult(player, false, "The configured television could not be found.", tv) end
+    if not tv then return stationResult(player, false, S.text("IGUI_VHSQueue_SrvTvNotFound", "The configured television could not be found."), tv) end
     if not isNearStation(player, tv) then
-        return stationResult(player, false, "Move closer to the VHSQueue station before reconnecting hardware.", tv)
+        return stationResult(player, false, S.text("IGUI_VHSQueue_SrvMoveCloserReconnect", "Move closer to the VHSQueue station before reconnecting hardware."), tv)
     end
     local tvData = getModData(tv)
     if not tvData or tvData.vhsQueueInstalled ~= true then
-        return stationResult(player, false, "This television is not configured as a VHSQueue station.", tv)
+        return stationResult(player, false, S.text("IGUI_VHSQueue_SrvNotStation", "This television is not configured as a VHSQueue station."), tv)
     end
     local reqPcx, reqPcy, reqPcz = tonumber(args.pcX), tonumber(args.pcY), tonumber(args.pcZ)
     local reqSx, reqSy, reqSz = tonumber(args.storageX), tonumber(args.storageY), tonumber(args.storageZ)
     if not (reqPcx and reqPcy and reqPcz and reqSx and reqSy and reqSz) then
-        return stationResult(player, false, "Reconnect request did not identify replacement hardware.", tv)
+        return stationResult(player, false, S.text("IGUI_VHSQueue_SrvReconnectNoHardware", "Reconnect request did not identify replacement hardware."), tv)
     end
     local pc = findObjectAt(reqPcx, reqPcy, reqPcz, isDesktopComputer)
     local storage = findObjectAt(reqSx, reqSy, reqSz, function(object)
@@ -463,7 +463,7 @@ local function reconnectStation(player, args)
     if not pc or not storage or not tvx or not pcgx or not sgsx
         or sgsx ~= tvx or sgsy ~= tvy or sgsz ~= tvz
         or not distance(tv, pc) or distance(tv, pc) > PC_RANGE then
-        return stationResult(player, false, "Reconnect requires a Desktop Computer within three tiles and storage on the TV tile.", tv)
+        return stationResult(player, false, S.text("IGUI_VHSQueue_SrvReconnectRequires", "Reconnect requires a Desktop Computer within three tiles and storage on the TV tile."), tv)
     end
     local oldPc = linkedComputer(tv)
     if oldPc and oldPc ~= pc then
@@ -483,19 +483,19 @@ local function reconnectStation(player, args)
     end
     transmitModData(tv)
     if pcData then transmitModData(pc) end
-    stationResult(player, true, "Hardware reconnected. The replacement PC and storage are now linked.", tv)
+    stationResult(player, true, S.text("IGUI_VHSQueue_SrvReconnectDone", "Hardware reconnected. The replacement PC and storage are now linked."), tv)
 end
 
 local function masterReset(player, args)
     local tx, ty, tz = tonumber(args.tvX), tonumber(args.tvY), tonumber(args.tvZ)
     local tv = findObjectAt(tx, ty, tz, isStationTv)
-    if not tv then return stationResult(player, false, "The configured television could not be found.", tv, "masterReset") end
+    if not tv then return stationResult(player, false, S.text("IGUI_VHSQueue_SrvTvNotFound", "The configured television could not be found."), tv, "masterReset") end
     if not isNearStation(player, tv) then
-        return stationResult(player, false, "Move closer to the VHSQueue station before using MASTER RESET.", tv, "masterReset")
+        return stationResult(player, false, S.text("IGUI_VHSQueue_SrvMoveCloserReset", "Move closer to the VHSQueue station before using MASTER RESET."), tv, "masterReset")
     end
     local tvData = getModData(tv)
     if not tvData or tvData.vhsQueueInstalled ~= true then
-        return stationResult(player, true, "This television is already at factory state.", tv, "masterReset")
+        return stationResult(player, true, S.text("IGUI_VHSQueue_SrvFactoryAlready", "This television is already at factory state."), tv, "masterReset")
     end
     local storage = linkedStorage(tv) or sameTileStorage(tv)
     local data = safeCall(tv, "getDeviceData")
@@ -516,10 +516,10 @@ local function masterReset(player, args)
         if string.find(tostring(key), "^vhsQueue") then tvData[key] = nil end
     end
     if tvData.vhsQueueInstalled ~= nil then
-        return stationResult(player, false, "MASTER RESET failed: the server could not clear the television state.", tv, "masterReset")
+        return stationResult(player, false, S.text("IGUI_VHSQueue_SrvResetFailed", "MASTER RESET failed: the server could not clear the television state."), tv, "masterReset")
     end
     transmitModData(tv)
-    stationResult(player, true, "MASTER RESET complete. VHSQueue has returned to factory state; install it again to use this TV.", tv, "masterReset")
+    stationResult(player, true, S.text("IGUI_VHSQueue_SrvResetDone", "MASTER RESET complete. VHSQueue has returned to factory state; install it again to use this TV."), tv, "masterReset")
 end
 
 Events.OnClientCommand.Add(function(module, command, player, args)
