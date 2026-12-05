@@ -425,6 +425,8 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ## 7. 交付
 
+发布顺序固定为：**预检 → save/停服 → 回滚点 → 部署自有 MOD → 启动时更新公共 MOD → 启动 → 验收 → 记录**。详细命令和每一步的证据要求见 `ZombieProject/skills/project-zomboid-ops/SKILL.md` 的“标准发布 Runbook”。
+
 ### 7.1 版本
 
 - 行为变更升 `mod.info` 的 `modversion`；客户端包名带版本和修订号。
