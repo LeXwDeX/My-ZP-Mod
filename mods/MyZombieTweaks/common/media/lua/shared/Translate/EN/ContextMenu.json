@@ -23,5 +23,6 @@
   "ContextMenu_VHSQueue_ServerMissing": "Cannot install programme. Missing: ",
   "ContextMenu_VHSQueue_MenuControl": "VHS Batch: Control Panel",
   "ContextMenu_VHSQueue_MenuStartLearn": "VHS Batch: Play Learning/Bonus Programmes",
-  "ContextMenu_VHSQueue_MenuStartRelax": "VHS Batch: Play Relaxing/Entertainment Programmes"
+  "ContextMenu_VHSQueue_MenuStartRelax": "VHS Batch: Play Relaxing/Entertainment Programmes",
+  "ContextMenu_MyZombieTweaks_RefreshSink": "Refresh Sink (WaterPipes)"
 }

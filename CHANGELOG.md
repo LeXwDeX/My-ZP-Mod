@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.5
+
+- 修复水槽右键「刷新水槽」在部分客户端显示为 `74 (WaterPipes)`：不再把中文
+  直接写进 Lua 源码字符串，改用 `ContextMenu_MyZombieTweaks_RefreshSink`
+  翻译 key；CN/CH/EN 三语同时补齐。
+- 水槽提示文字（没有水槽、已在管网中、已刷新）同样改用
+  `IGUI_MyZombieTweaks_*` 翻译 key，避免 Lua 源文件非 ASCII 字符在客户端
+  被渲染成字形编号。
+- 仅文本/键名变更，不改水槽登记逻辑；服务端与客户端仍须同版本，部署需重启。
+
 ## 0.2.4
 
 - 修复背包/容器移入车辆后备箱后内容不刷新：YAII 批量转移的服务端路径现在会

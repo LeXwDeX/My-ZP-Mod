@@ -38,5 +38,6 @@
   "ContextMenu_VHSQueue_ServerMissing": "无法安装程序。缺少：",
   "ContextMenu_VHSQueue_MenuControl": "VHS 批量播放：控制台",
   "ContextMenu_VHSQueue_MenuStartLearn": "VHS 批量播放：播放学习/加成类节目",
-  "ContextMenu_VHSQueue_MenuStartRelax": "VHS 批量播放：播放解闷/娱乐类节目"
+  "ContextMenu_VHSQueue_MenuStartRelax": "VHS 批量播放：播放解闷/娱乐类节目",
+  "ContextMenu_MyZombieTweaks_RefreshSink": "刷新水槽 (WaterPipes)"
 }

@@ -23,6 +23,12 @@ end
 
 WPRefresh = WPRefresh or {}
 
+-- Keep UI text out of Lua string literals. Some clients display non-ASCII
+-- source literals as glyph indexes (observed as "74" instead of Chinese).
+local function t(key)
+    return getText and getText(key) or key
+end
+
 local function lower(value)
     return type(value) == "string" and string.lower(value) or ""
 end
@@ -100,7 +106,7 @@ end
 
 function WPRefresh.refresh(square, player)
     if not square or not WPRefresh.hasSink(square) then
-        if player then halo(player, "这里没有水槽", false) end
+        if player then halo(player, t("IGUI_MyZombieTweaks_NoSink"), false) end
         return false
     end
     if not WPVirtual or not WPVirtual.BarrelGet or not WPVirtual.BarrelAdd then
@@ -108,7 +114,7 @@ function WPRefresh.refresh(square, player)
     end
     local x, y, z = square:getX(), square:getY(), square:getZ()
     if WPVirtual.BarrelGet(x, y, z) then
-        if player then halo(player, "水槽已在管网中", false) end
+        if player then halo(player, t("IGUI_MyZombieTweaks_SinkRegistered"), false) end
         return false
     end
     local bid
@@ -117,7 +123,7 @@ function WPRefresh.refresh(square, player)
         bid = building:getDef():getIDString()
     end
     WPVirtual.BarrelAdd(x, y, z, 2000, bid)
-    if player then halo(player, "水槽已刷新", true) end
+    if player then halo(player, t("IGUI_MyZombieTweaks_SinkRefreshed"), true) end
     print("[MyZombieTweaks:WaterPipes] registered sink at " .. x .. "," .. y .. "," .. z)
     return true
 end
@@ -144,7 +150,7 @@ if isClient() then
         if not square or not WPRefresh.hasSink(square) then return end
         local player = getSpecificPlayer(playerNum)
         if not player then return end
-        local option = context:addOption("刷新水槽 (WaterPipes)", player, function(p)
+        local option = context:addOption(t("ContextMenu_MyZombieTweaks_RefreshSink"), player, function(p)
             WPRefresh.refresh(square, p)
         end)
         if option and test then

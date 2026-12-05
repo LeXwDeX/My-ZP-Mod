@@ -144,5 +144,8 @@
   "IGUI_VHSQueue_SrvNoKindTapes": "VHS 批量播放没有找到所选类别的未观看录像带。",
   "IGUI_VHSQueue_SrvStartedKind": "%s 开始播放，共 %d 盘未观看录像带。",
   "IGUI_VHSQueue_SrvNoSession": "这台电视上当前没有 VHS 批量播放会话。",
-  "IGUI_VHSQueue_SrvControlUnknown": "未知的 VHS 批量播放控制操作。"
+  "IGUI_VHSQueue_SrvControlUnknown": "未知的 VHS 批量播放控制操作。",
+  "IGUI_MyZombieTweaks_NoSink": "这里没有水槽",
+  "IGUI_MyZombieTweaks_SinkRegistered": "水槽已在管网中",
+  "IGUI_MyZombieTweaks_SinkRefreshed": "水槽已刷新"
 }

@@ -117,5 +117,8 @@
   "IGUI_VHSQueue_SrvNoKindTapes": "VHS Batch found no unwatched tapes in the selected programme category.",
   "IGUI_VHSQueue_SrvStartedKind": "%s batch started with %d unwatched tape(s).",
   "IGUI_VHSQueue_SrvNoSession": "No VHS Batch session is running on this TV.",
-  "IGUI_VHSQueue_SrvControlUnknown": "Unknown VHS Batch control action."
+  "IGUI_VHSQueue_SrvControlUnknown": "Unknown VHS Batch control action.",
+  "IGUI_MyZombieTweaks_NoSink": "There is no sink here.",
+  "IGUI_MyZombieTweaks_SinkRegistered": "This sink is already connected to the water network.",
+  "IGUI_MyZombieTweaks_SinkRefreshed": "Sink refreshed."
 }
