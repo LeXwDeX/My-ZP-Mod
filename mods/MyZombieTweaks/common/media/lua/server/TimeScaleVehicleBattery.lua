@@ -1,5 +1,5 @@
 --[[
-    TimeScaleCompensation 0.1.41 - vehicle alternator charging boost.
+    MyZombieTweaks 0.2.0 - vehicle alternator charging boost.
 
     Vanilla Build 42.22.2 charges a running vehicle battery by
     0.001 usedDelta per game minute in Vehicles.Update.Battery
@@ -27,7 +27,7 @@ local EXTRA_CHARGE_PER_GAME_MINUTE =
 
 local originalBatteryUpdate = Vehicles and Vehicles.Update and Vehicles.Update.Battery
 if type(originalBatteryUpdate) ~= "function" then
-    print("[TimeScaleCompensation] vehicle battery patch skipped: Vehicles.Update.Battery not found")
+    print("[MyZombieTweaks] vehicle battery patch skipped: Vehicles.Update.Battery not found")
     return
 end
 
@@ -58,6 +58,6 @@ function Vehicles.Update.Battery(vehicle, part, elapsedMinutes)
 end
 
 print(string.format(
-    "[TimeScaleCompensation] alternator charging multiplier %.1fx installed",
+    "[MyZombieTweaks] alternator charging multiplier %.1fx installed",
     ALTERNATOR_MULTIPLIER
 ))

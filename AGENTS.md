@@ -5,7 +5,7 @@
 **阅读时机（强制）**
 
 - 开始任何 MOD 代码、Lua、翻译 JSON、物品脚本、配方、UI、版本号或打包任务之前，先读本文件。
-- 运维在同步、部署、回滚 `TimeScaleCompensation` 之前，也要读第 8 节。
+- 运维在同步、部署、回滚 `MyZombieTweaks` 之前，也要读第 8 节。
 - 本文件与服务端运维规则 `~/projects/ZombieProject/AGENTS.md` 同时有效：重启、备份、在线玩家、安全边界以运维规则为准；MOD 开发、汉化、代码审查和交付以本文件为准。
 - 用户当前指令优先于本文件；用户说“不要重启”“先别改”“只做操作”时，立即按用户指令收缩范围。
 
@@ -250,8 +250,8 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ### 3.6 翻译加载顺序和覆盖
 
 - 按 `MyZombie.ini` 的 `Mods` 顺序加载；后加载覆盖先加载。
-- base CN 是最底层；之后按 `Mods` 顺序，TSC 和汉化包谁在后谁覆盖。不要假设 TSC 一定最后。
-- 不要假设“我改了 TSC 就一定生效”；如果后面的汉化包也定义了同一个 key，最终值可能不是 TSC 的。
+- base CN 是最底层；之后按 `Mods` 顺序，MyZombieTweaks 和汉化包谁在后谁覆盖。不要假设 MyZombieTweaks 一定最后。
+- 不要假设“我改了 MyZombieTweaks 就一定生效”；如果后面的汉化包也定义了同一个 key，最终值可能不是 MyZombieTweaks 的。
 - 用脚本按 Mods 顺序合并所有 `Translate/CN/*.json`，打印目标 key 的最终值和来源文件；不要靠肉眼猜。
 - 修改后至少验证：JSON 合法、key 存在、最终值正确、客户端实际显示正确（截图）。
 
@@ -260,7 +260,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - [ ] 目标 key 在正确的分类文件里（不是自定义文件名）。
 - [ ] 自定义 UI key 带 `ContextMenu_` / `IGUI_` 前缀。
 - [ ] `ItemName`、`Fluid_Container`、`Moveables`、`Recipes` 中同一 ID 的显示名一致（或已说明合理差异）。
-- [ ] 目标语言文件都有 key（至少 CN/CH；TSC 自定义 UI 要 CN/CH/EN 三份）；没有缺失或多余。
+- [ ] 目标语言文件都有 key（至少 CN/CH；MyZombieTweaks 自定义 UI 要 CN/CH/EN 三份）；没有缺失或多余。
 - [ ] JSON 合法；原有 key 没丢；key 数量对比有记录。
 - [ ] 按 Mods 顺序合并后，最终生效值正确。
 - [ ] 客户端截图确认；不是只看服务端文件。
@@ -443,12 +443,12 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ### 7.1 版本
 
 - 行为变更升 `mod.info` 的 `modversion`；客户端包名带版本和修订号。
-- 当前线：`TimeScaleCompensation 0.1.41`；翻译修订包可用 `0.1.41-rN`。
+- 当前线：`MyZombieTweaks 0.2.0`；翻译修订包可用 `0.2.0-rN`。
 - 交付前读回 `mod.info`，确认版本和包名一致。
 
 ### 7.2 构建客户端包
 
-- 从 `mods/TimeScaleCompensation` 整包打包，根目录必须是 `TimeScaleCompensation/`。
+- 从 `mods/MyZombieTweaks` 整包打包，根目录必须是 `MyZombieTweaks/`。
 - 不要只发改动文件；客户端需要完整目录。
 - 计算字节数和 SHA-256，写进交付消息。
 - 保留旧版 zip，便于回滚。
@@ -456,11 +456,11 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ### 7.3 服务端同步
 
 - 两个位置都要同步：
-  - `/DATA/AppData/ProjectZomboid/data/mods/TimeScaleCompensation`
-  - `/DATA/AppData/ProjectZomboid/steam/Zomboid/mods/TimeScaleCompensation`
+  - `/DATA/AppData/ProjectZomboid/data/mods/MyZombieTweaks`
+  - `/DATA/AppData/ProjectZomboid/steam/Zomboid/mods/MyZombieTweaks`
 - 文件属主保持 `999:982`。
 - 同步后读回关键文件，确认内容/版本正确；不能只看 `scp` 返回 0。
-- 旧版备份目录必须移到 `/DATA/Backup/ProjectZomboid/hermes/` 下，**不能留在 mods 扫描目录里**。PZ 会扫描到同 ID 的 `TimeScaleCompensation.old-*`，可能启动时加载旧版本（0.1.39 部署后曾复现 0.1.37 被加载）。
+- 旧版备份目录必须移到 `/DATA/Backup/ProjectZomboid/hermes/` 下，**不能留在 mods 扫描目录里**。PZ 会扫描到同 ID 的 `MyZombieTweaks.old-*`，可能启动时加载旧版本（0.1.39 部署后曾复现 0.1.37 被加载）。
 - 服务端 Lua 改动后，客户端必须整包替换；否则 `Lua/script checksums do not match`。
 
 ### 7.4 重启
@@ -468,7 +468,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 默认**只部署，不重启**。
 - 需要重启时，先按 `ZombieProject/AGENTS.md` 第 0 节：确认 0 人 → `save` → 备份 → 重启 → 验证 `SERVER STARTED`、`loadMods`、0 ERROR/Exception、RCON 正常。
 - 启动验收必须看**本次新启动**的日志：记录容器 `StartedAt` 或用日志行号偏移；不要用 `docker logs --since 10m` 的旧 `SERVER STARTED` 误判成功。
-- 启动后同时核对宿主机两处目录和容器内两处目录的 `common/mod.info`，并确认 `YAII batch synchronization active (0.1.41)`；只看宿主机文件不够。
+- 启动后同时核对宿主机两处目录和容器内两处目录的 `common/mod.info`，并确认 `YAII batch synchronization active (0.2.0)`；只看宿主机文件不够。
 - 用户说“不要重启”时，明确报告“服务端未重启，仍在运行”；不要偷偷重启。
 - 用户说“重启and更新”时，才执行重启流程。
 
@@ -492,26 +492,28 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ## 8. 本项目固定事实（执行前以现场为准）
 
+> **改名说明（2026-12-05）**：MOD 显示名改为 **My Zombie Tweaks**，ID 改为 `MyZombieTweaks`，版本 `0.2.0`。历史记录、旧 zip 和旧日志中的 `TimeScaleCompensation` 均指同一 MOD；线上尚未部署新 ID，部署与重启必须另行确认。
+
 ### 8.1 路径和主机
 
 | 项目 | 值 |
 |---|---|
 | MOD 主仓库 | `/home/suntao/projects/My-ZP-Mod` |
 | 服务端 SSH | `lex@10.0.1.200` |
-| 服务端目录 A | `/DATA/AppData/ProjectZomboid/data/mods/TimeScaleCompensation` |
-| 服务端目录 B | `/DATA/AppData/ProjectZomboid/steam/Zomboid/mods/TimeScaleCompensation` |
-| 客户端包目录 | `/home/suntao/projects/ZombieProject/server-patches/time-scale-compensation/` |
+| 服务端目录 A | `/DATA/AppData/ProjectZomboid/data/mods/MyZombieTweaks` |
+| 服务端目录 B | `/DATA/AppData/ProjectZomboid/steam/Zomboid/mods/MyZombieTweaks` |
+| 客户端包目录 | `/home/suntao/projects/ZombieProject/server-patches/my-zombie-tweaks/` |
 | RCON 脚本 | `/DATA/AppData/ProjectZomboid/deploy/rcon.py` |
 | 重启审批 | `python3 ~/.hermes/hooks/shell/pz-restart-approve.py "用户同意的原话"` |
 | 运维规则 | `/home/suntao/projects/ZombieProject/AGENTS.md` |
 
 ### 8.2 当前 MOD 事实
 
-- 当前工作区版本：`TimeScaleCompensation 0.1.41`（以 `mod.info` 为准）。
-- 正式服线上版本：`TimeScaleCompensation 0.1.40`（2026-12-05 12:39 CST 部署并启动；0.1.41 仅本地包，未部署/未重启）。
+- 当前工作区版本：`MyZombieTweaks 0.2.0`（以 `mod.info` 为准）。
+- 正式服线上版本：仍为旧 ID `TimeScaleCompensation 0.1.40`（2026-12-05 12:39 CST 部署并启动）；0.2.0 已改名但**未部署、未重启**，线上 `Mods=` 仍写旧 ID。
 - 0.1.40 已于 2026-12-05 由用户实机测试通过：控制台页码/按钮、滚轮方向、服务端消息汉化均正常。
 - 0.1.41 新增 `server/TimeScaleVehicleBattery.lua`：在 `Build42ConsoleFixes` 之后包装 `Vehicles.Update.Battery`，引擎运转时额外追加 2 个原版速率单位（原版无附件负载时名义总计 **3 倍**，即 `0.003/游戏分钟`）；车灯/收音机/暖风/GPS/自驾仍按各自逻辑耗电，原有的附件折减不会被关闭。客户端无 UI 改动，但服务端 Lua 版必须整包同版本。
-- VHS Queue 已并入 TSC：`shared/VHSQueueShared.lua`、`server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`、`client/VHSQueue/VHSQueueContext.lua`、`client/VHSQueue/VHSQueueControlPanel.lua`。
+- VHS Queue 已并入 MyZombieTweaks：`shared/VHSQueueShared.lua`、`server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`、`client/VHSQueue/VHSQueueContext.lua`、`client/VHSQueue/VHSQueueControlPanel.lua`。
 - 服务端不再加载工坊 `VHSQueue` / `3781912830`。
 - 电视 UI 右侧 `PLAYBACK LIST` 已于 0.1.38 移除；0.1.39 起使用独立「VHS 批量播放控制台」，0.1.40 修复页码/按钮遮挡和滚轮方向；服务端消息通过 `messageKey` 由客户端按当前语言显示。
 - 服务端和客户端必须同版本；服务端 Lua 改动会导致旧客户端校验失败。
@@ -535,7 +537,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 - 按 `MyZombie.ini` 的 `Mods` 顺序：本体汉化在前，模组汉化在后，专项补丁最后。
 - 当前启用顺序以现场为准，不要凭记忆。
-- 任何新汉化包都要检查是否覆盖 TSC 的 key；不要假设“放最后就一定对”。
+- 任何新汉化包都要检查是否覆盖 MyZombieTweaks 的 key；不要假设“放最后就一定对”。
 
 ---
 

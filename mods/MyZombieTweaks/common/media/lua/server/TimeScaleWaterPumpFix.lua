@@ -23,7 +23,7 @@ local function applyPumpBalance()
 
     local plumbing = SandboxVars and SandboxVars.Plumbing
     if type(plumbing) ~= "table" then
-        print("[TimeScaleWaterPumpFix] WaterPipes/Plumbing not loaded; skipped")
+        print("[MyZombieTweaks:WaterPump] WaterPipes/Plumbing not loaded; skipped")
         return
     end
 
@@ -41,7 +41,7 @@ local function applyPumpBalance()
         if old then
             plumbing[key] = old * ratio
             print(string.format(
-                "[TimeScaleWaterPumpFix] %s: %.8f -> %.8f (generator ratio %.6f)",
+                "[MyZombieTweaks:WaterPump] %s: %.8f -> %.8f (generator ratio %.6f)",
                 key, old, plumbing[key], ratio
             ))
         end

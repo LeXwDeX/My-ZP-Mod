@@ -118,7 +118,7 @@ local function onTick()
 end
 
 Events.OnServerCommand.Add(function(module, command, args)
-    if module ~= "TimeScaleCompensation" or command ~= "containerResync" or not args then
+    if module ~= "MyZombieTweaks" or command ~= "containerResync" or not args then
         return
     end
 

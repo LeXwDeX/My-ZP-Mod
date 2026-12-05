@@ -1,5 +1,5 @@
 --[[
-TimeScaleCompensation - server side
+MyZombieTweaks - server side
 
 The server owns the parameters (ReferenceDayMinutes, GlobalScalePercent,
 DebugLog) and sends them to each client that asks for them. The client is a thin
@@ -12,8 +12,9 @@ With a 30-minute day that is six times more real-time fuel use than with a
 3-hour reference day. This file replaces the method with a fractional drain
 computed from the same reference-day ratio.
 
-This file only touches the campfire system. Hunger/thirst/fatigue are handled by
-the client-side part of the mod, because those stats are simulated on the client.
+This file handles fire fuel, server-side nutrition deltas and parameter
+distribution. Hunger/thirst/fatigue base rates are scaled once in
+shared/TimeScaleGlobals.lua.
 ]]
 
 local DEFAULTS = {
@@ -34,8 +35,8 @@ local lastNutrition = {}
 local lastNutritionLog = 0
 
 local function getSection()
-    if SandboxVars and SandboxVars.TimeScaleCompensation then
-        return SandboxVars.TimeScaleCompensation
+    if SandboxVars and SandboxVars.MyZombieTweaks then
+        return SandboxVars.MyZombieTweaks
     end
     return nil
 end
@@ -78,7 +79,7 @@ local function sendParams(player)
     readParams()
     -- Server -> client must use sendServerCommand; sendClientCommand is the
     -- client -> server direction and never reaches the client.
-    sendServerCommand(player, "TimeScaleCompensation", "setParams", {
+    sendServerCommand(player, "MyZombieTweaks", "setParams", {
         referenceMinutes = params.referenceMinutes,
         globalScale = params.globalScale,
         debugLog = params.debugLog,
@@ -134,7 +135,7 @@ local function logStatus(factor)
         end
     end
     print(string.format(
-        "[TimeScaleCompensation] fire factor=%.4f day=%.1f mult=%.2f lit=%d totalFuel=%.2f",
+        "[MyZombieTweaks] fire factor=%.4f day=%.1f mult=%.2f lit=%d totalFuel=%.2f",
         factor,
         gameTime and gameTime:getMinutesPerDay() or -1,
         gameTime and gameTime:getMultiplier() or -1,
@@ -206,7 +207,7 @@ local function logNutrition()
             local stats = player:getStats()
             if nutrition then
                 print(string.format(
-                    "[TimeScaleCompensation] needs user=%s hunger=%.4f thirst=%.4f fatigue=%.4f | nutrition user=%s protein=%.4f calories=%.2f carbs=%.2f lipids=%.2f",
+                    "[MyZombieTweaks] needs user=%s hunger=%.4f thirst=%.4f fatigue=%.4f | nutrition user=%s protein=%.4f calories=%.2f carbs=%.2f lipids=%.2f",
                     tostring(player:getUsername()),
                     stats and stats:get(CharacterStat.HUNGER) or -1,
                     stats and stats:get(CharacterStat.THIRST) or -1,
@@ -227,7 +228,7 @@ local function install()
         return
     end
     if not SCampfireSystem or not SCampfireSystem.lowerFuelAmount then
-        print("[TimeScaleCompensation] SCampfireSystem not found; fire compensation not installed")
+        print("[MyZombieTweaks] SCampfireSystem not found; fire compensation not installed")
         return
     end
 
@@ -254,7 +255,7 @@ local function install()
     end
 
     print(string.format(
-        "[TimeScaleCompensation] fire compensation installed: reference=%dmin scale=%.2f debug=%s",
+        "[MyZombieTweaks] fire compensation installed: reference=%dmin scale=%.2f debug=%s",
         params.referenceMinutes, params.globalScale, tostring(params.debugLog)
     ))
 
@@ -287,13 +288,13 @@ end
 Events.OnServerStarted.Add(install)
 
 Events.OnClientCommand.Add(function(module, command, player, args)
-    if module ~= "TimeScaleCompensation" then
+    if module ~= "MyZombieTweaks" then
         return
     end
     if command == "requestParams" and player then
         sendParams(player)
         print(string.format(
-            "[TimeScaleCompensation] sent params to %s: reference=%dmin scale=%.2f debug=%s",
+            "[MyZombieTweaks] sent params to %s: reference=%dmin scale=%.2f debug=%s",
             tostring(player:getUsername()),
             params.referenceMinutes, params.globalScale, tostring(params.debugLog)
         ))

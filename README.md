@@ -1,67 +1,258 @@
-# My-ZP-Mod
+# My Zombie Tweaks
 
-Project Zomboid Build 42 自用 MOD 与服务器补丁主仓库。
+`MyZombieTweaks` 是 MyZombie 僵尸毁灭工程（Project Zomboid Build 42）服务端的自用综合调整 MOD。
 
-这个仓库以后作为唯一主仓库维护；`My-ZP-Chs` 是汉化包仓库，不是本仓库的一部分。
+它把原来分散在 `TimeScaleCompensation` 里的数值调整、汉化补丁、运行时名称修复、库存同步修复、VHS 批量播放和调试日志收在同一个包里。**0.2.0 起正式更名为 My Zombie Tweaks，MOD ID 从 `TimeScaleCompensation` 改为 `MyZombieTweaks`。**
 
-## 开发规范
+> 这是本地 MOD，不上 Steam Workshop。服务端和所有客户端必须使用**同一版本整包**；服务端 Lua 改动后旧客户端会因 `Lua/script checksums do not match` 被踢。
 
-改 MOD、Lua、翻译 JSON、物品脚本、客户端包或做交付前，先读 [AGENTS.md](AGENTS.md)。它包含分析、原则、汉化、CODE_REVIEW、FIX 和交付流程。
+## 功能总览
 
-## 目录
+| 分类 | 功能 | 主要位置 |
+| --- | --- | --- |
+| 数值缩放 | 参考日比例：营养消耗、火源燃料、食物治疗计时器 | `server/TimeScaleFire.lua`、`client/TimeScaleStats.lua` |
+| 数值微调 | 饥饿/口渴基础增量 ÷5；车辆电瓶 3 倍充电；WaterPipes 水泵消耗按发电机比例缩放 | `shared/TimeScaleGlobals.lua`、`server/TimeScaleVehicleBattery.lua`、`server/TimeScaleWaterPumpFix.lua` |
+| 汉化补丁 | 物品/配方/流体/UI/右键菜单、What It Does、Project Cook 熟食、杂志书籍、鱼/采集物/报纸、可移动物件 | `shared/Translate/*`、`client/WhatItDoesCN.lua`、`shared/TimeScale*Fix.lua` |
+| UI 修复 | 服装面板破洞红色、补丁黄色；库存拖拽后刷新 | `client/GarmentHoleRed.lua`、`client/TimeScaleInventoryFix.lua` |
+| 库存修复 | YAII 批量移动丢包/幽灵物品的服务端补偿与客户端重同步 | `shared/TimeScaleInventoryServer.lua`、`client/TimeScaleInventoryFix.lua` |
+| VHS | VHS 批量播放站点安装、分类队列、控制台、诊断、重置 | `client/VHSQueue/*`、`server/VHSQueueServer.lua`、`shared/VHSQueueShared.lua` |
+| 调试 | 沙盒 `DebugLog`，每 60 秒输出状态；分组件日志前缀 | 全 MOD |
 
-```text
-mods/
-  TimeScaleCompensation/     # 客户端/服务端共用的主 MOD（当前 0.1.41）
-patches/
-  nutrition-scale/           # 服务端 Java agent 补丁（客户端不需要安装）
-CHANGELOG.md
-```
+## 1. 参考日数值缩放
 
-## 当前补丁：nutrition-scale
+服务器把「参考日长」当作人类的一天。默认参考日是 **180 分钟**（现实 3 小时）；如果实际游戏日更短，按比例放慢相关消耗。
 
-`patches/nutrition-scale` 是独立的服务端 Java agent 补丁，不是通过 PZ `Mods` 列表加载的
-Lua MOD。它解决的是：
-
-- `Nutrition.update()` 由专用服执行；
-- `TimeScaleCompensation` 里原来的 `adjustNutrition` 挂在 Client-only 的
-  `OnPlayerUpdate` 上，服务端远程玩家不会触发；
-- 结果是卡路里、碳水、脂肪、蛋白质一直按未缩放原版速度下降。
-
-补丁在服务端类加载时把 `Nutrition` 的六个自然消耗常量统一缩放到原版的 **5%**，
-也就是在未缩放原版速度上再慢 **20 倍**：
-
-- 卡路里：正常/运动/睡眠三个基数
-- 碳水、脂肪、蛋白质各一个基数
-
-只改自然消耗；吃东西增加营养不受影响。客户端不安装、不更新文件。
-
-默认缩放系数是 `0.05`，可通过服务端 JVM 参数覆盖：
+当前正式服配套值是 30 分钟一天、参考日 180 分钟，因此自动比例为 **1/6**：
 
 ```text
--Dtsc.nutritionScale=0.05
+factor = min(1, (MinutesPerDay / (ReferenceDayMinutes × Multiplier)) × GlobalScalePercent / 100)
 ```
 
-部署方式、验证方法和回滚点见
-[patches/nutrition-scale/README.md](patches/nutrition-scale/README.md)。
+受影响的内容：
 
-## 状态边界
+- **营养四项**：卡路里、碳水、脂肪、蛋白质的**负增量**按 factor 缩放；吃东西、喝饮料、管理员修改等正增量不受影响。
+- **火源燃料**：营火、BBQ、壁炉每游戏分钟消耗的燃料按 factor 缩放；factor 为 0 时不消耗。
+- **食物治疗计时器**（`Food Healing`）：客户端本地计时器的负增量按 factor 缩放；吃新食物重新填满计时器时不会被削减。
 
-- 本仓库中的 `TimeScaleCompensation` 源码版本仍是 **0.1.41**，包含 VHS Queue 并入、VHS 分类播放/控制台、VHS 全部聊天/诊断文案汉化、物品名统一、库存同步修复、WaterPipes 泵消耗平衡和车辆电瓶充电倍率；客户端需要用同一版本整包替换。
-- 补丁尚未写入正式服启动参数；正式服部署/重启必须另行确认。
-- 不在正式环境做首次测试；先在测试实例或维护窗口验证。
-- 不修改签名 jar。Java agent 在类加载时改内存中的 `Nutrition` 常量。
+不受影响的内容：
 
-## 构建与离线验证
+- 饥饿/口渴/疲劳的当前值同步、进食/饮水恢复、战斗与伤害。
+- 火源点燃条件、燃料上限、火焰等级变化。
+- 营养的正向增加和食物提供的卡路里/营养值。
+
+实现上只在服务端启动时替换 `SCampfireSystem:lowerFuelAmount()`，营养按 250 ms 采样负增量，不做每帧全量扫描。
+
+## 2. 生存常量微调
+
+`shared/TimeScaleGlobals.lua` 在 Lua 共享加载阶段、`ZomboidGlobals.Load()` 之前，把以下五个基础增量常量除以 **5**：
+
+- `HungerIncrease`
+- `HungerIncreaseWhenExercise`
+- `HungerIncreaseWhileAsleep`
+- `ThirstIncrease`
+- `ThirstSleepingIncrease`
+
+这是一次性的表修改，不是每帧修正，也没有逐玩家扫描。它和参考日 factor 是两套独立参数：饥饿/口渴固定按 1/5 基础速率，营养/火源按参考日比例。
+
+**疲劳目前保持原版服务端速率，本 MOD 不做额外缩放**；调试日志会记录疲劳值，方便后续调参。
+
+## 3. 车辆电瓶充电
+
+`server/TimeScaleVehicleBattery.lua` 在 `Build42ConsoleFixes` 之后包装 `Vehicles.Update.Battery`：
+
+- 引擎运转时，在原版充电速率之外额外追加 **2 个原版速率单位**；
+- 无附件负载时名义总充电为原版的 **3 倍**（`0.003 / 游戏分钟`）；
+- 车灯、收音机、暖风、GPS、自驾等原有耗电逻辑不变；
+- 附件负载对原版部分的折减仍然生效，额外单位不会被折减；
+- 不修改打火阈值、电池容量、`VehicleUtils.chargeBattery`，避免和已有 delta 修正叠加。
+
+## 4. WaterPipes 水泵消耗
+
+`server/TimeScaleWaterPumpFix.lua` 在服务器启动时读取 `SandboxVars.Plumbing`，按发电机油耗相对基准 `0.01` 的比例缩放两项：
+
+| 项 | 原值 | 当前 1/6 比例 |
+| --- | ---: | ---: |
+| `PumpFilterUsage` | 0.007 | **0.00116667** / 游戏分钟 |
+| `PumpEfficiencyLoss` | 0.0012 | **0.0002** / 游戏分钟 |
+
+WaterPipes / `SandboxVars.Plumbing` 不存在时自动跳过。只改服务器内存中的值，不重写沙盒文件。
+
+## 5. 汉化与运行时显示修复
+
+服务端生成、存档里已经写死的英文名，客户端翻译包改不到；以下文件在**创建或显示时**重建中文名，只改显示，不改物品 ID、属性、配方或存档数据。
+
+| 文件 | 作用 |
+| --- | --- |
+| `shared/Translate/CN/ItemName.json` | 1283 个物品名（含本体与已启用模组） |
+| `shared/Translate/CN/IG_UI.json` | 146 个通用 UI 文案 |
+| `shared/Translate/CN/Recipes.json` | 65 个配方名 |
+| `shared/Translate/CN/ContextMenu.json` | 34 个右键菜单项（含 SimpleSuppressors） |
+| `shared/Translate/CN/Tooltip.json` | 21 个提示 |
+| `shared/Translate/CN/Fluids.json` | 液体容器名 |
+| `shared/Translate/CN/UI.json` | 采集「野生」标签 |
+| `shared/Translate/CN/Sandbox.json` | 沙盒选项页与三个选项 |
+| `client/WhatItDoesCN.lua` | What It Does（Workshop 3823732502）面板简体中文 |
+| `shared/TimeScaleMealNameFix.lua` | Project Cook / 原版 Evolved Recipe 熟食名（117 个配方词条） |
+| `client/TimeScaleLiteratureFix.lua` | 杂志/书籍/漫画名（用 `literatureTitle` modData 重建） |
+| `client/TimeScaleMoveableNameFix.lua` | 可移动物件名；修复 `ValuTech CustomName` 占位符 |
+| `shared/TimeScaleNameFix.lua` | 鱼名、采集物（如橡果）、旧报纸名 |
+| `client/VHSQueue/*` + `Translate/*` | VHS 菜单、控制台、诊断、服务端消息（CN/CH/EN） |
+
+CH 覆盖自定义 UI 与沙盒页；EN 作为兜底，不含中文值。CN 是主语言。
+
+## 6. 库存同步修复（YAII）
+
+B42 服务端在源容器是「没有父物体的背包」（车辆后备箱冷藏箱、嵌套包）时会丢弃 `RemoveInventoryItemFromContainer` 包，客户端留下幽灵物品，后续拖拽使用过期 ID，表现为 YAII 返回 `not_found` 或 `src == dest`。
+
+本 MOD 的处理：
+
+- 服务端在 YAII 处理器外层做批量拦截，按 16 个一组发送；分组失败时退回逐件发送。
+- 服务端找不到目标背包时，在有限半径/深度/访问预算内做一次性回退解析，并短期缓存未解析背包，避免重复全图扫描。
+- 客户端收到 `containerResync` 后，从对应背包删除已移动的物品 ID，刷新背包页和容器页；需要时请求服务器完整重同步。
+- 日志限流，避免玩家反复拖拽刷屏。
+
+## 7. VHS 批量播放
+
+VHS 部分基于 VHS Queue 0.9.2 的 Lua 代码并入本 MOD，服务端不再单独加载工坊 `VHSQueue` / `3781912830`。
+
+### 安装站点
+
+对 **Premium Technologies 电视**右键安装，需要：
+
+- 玩家电气等级 ≥ 1；
+- 电视同一格有储物容器；
+- 三格内有台式电脑；
+- 消耗品各 1 件：电源条、无线电接收器、无线电发射器、电线、电子废料；
+- 螺丝刀 1 把（可重复使用，不消耗）。
+
+### 播放
+
+- 右键菜单分「学习/加成类」和「解闷/娱乐类」两个队列；分类依据录像带媒体行的 `codes`：技能经验或 `RCP=` 配方归学习，只有 `BOR-1` 等状态效果归解闷，无法识别的归「其他」，不进入队列。
+- 「VHS 批量播放控制台」显示队列与分类标签，支持上一曲、下一曲、暂停/继续。
+- 暂停语义：当前节目播完后暂停，再点继续从下一盘开始。
+- 联机由服务端控制队列边界和会话，只有发起者能停止/控制；单人模式本地执行。
+- 支持重新连接硬件、诊断窗口和 MASTER RESET（恢复电视出厂状态）。
+
+## 8. 调试日志
+
+沙盒选项 `DebugLog` 打开后，每 60 秒输出一行状态：
+
+- 客户端：`factor`、日长、时间倍率、饥饿/口渴/疲劳、食物治疗计时器；
+- 服务端：每名在线玩家的饥饿/口渴/疲劳与四项营养；
+- 火源：点燃数量与总燃料；
+- 库存：限流的批量同步诊断。
+
+日志前缀：
+
+```text
+[MyZombieTweaks]              # 参数、火源、营养、客户端状态
+[MyZombieTweaks:Globals]      # 饥饿/口渴常量
+[MyZombieTweaks:Inventory]    # YAII 库存同步
+[MyZombieTweaks:WaterPump]    # WaterPipes 水泵
+[VHSQueue]                    # VHS 诊断
+```
+
+## 配置
+
+沙盒选项页：`My Zombie 综合调整`（EN: `My Zombie Tweaks`）。
+
+| 选项 | 范围 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `ReferenceDayMinutes` | 15–1440 | 180 | 代表人类 24 小时的日长；180 = 游戏内一天相当于现实 3 小时 |
+| `GlobalScalePercent` | 0–200 | 100 | 在自动比例上再乘的百分比；100 = 使用自动比例，50 = 再慢一半，0 = 不消耗 |
+| `DebugLog` | 布尔 | false | 每 60 秒输出状态；正常游玩关闭 |
+
+当前正式服使用 `ReferenceDayMinutes=180`、`GlobalScalePercent=100`、`DebugLog=true`，实际一天 30 分钟，自动比例为 1/6。最终 factor 上限为 1.0（原版速度），不会加速到比原版更快。
+
+## 安装与部署
+
+### 客户端
+
+1. 解压后确认路径为 `Zomboid\mods\MyZombieTweaks\common\mod.info`。
+2. 在游戏 Mods 列表启用 **My Zombie Tweaks**。
+3. 版本必须与服务端一致；服务端 Lua 改动后客户端必须整包替换。
+4. **升级或改名迁移时，先删除旧的 `Zomboid\mods\TimeScaleCompensation` 文件夹**，避免两个 ID 同时加载、重复注册钩子。
+
+### 服务端
+
+两个位置都要放：
+
+```text
+/DATA/AppData/ProjectZomboid/data/mods/MyZombieTweaks
+/DATA/AppData/ProjectZomboid/steam/Zomboid/mods/MyZombieTweaks
+```
+
+在 `MyZombie.ini` 的 `Mods=` 中加入 `MyZombieTweaks`；这是本地 MOD，不写入 `WorkshopItems`。文件属主保持 `999:982`。部署后需要重启服务端才会加载新 ID。
+
+### 从 TimeScaleCompensation 迁移
+
+1. 客户端删除 `Zomboid\mods\TimeScaleCompensation`，安装 `MyZombieTweaks`。
+2. 服务端把两处 `TimeScaleCompensation` 目录改名为 `MyZombieTweaks`，或移走旧目录后放入新目录。
+3. `MyZombie.ini` 的 `Mods=` 把 `TimeScaleCompensation` 改为 `MyZombieTweaks`，位置保持在原处。
+4. 沙盒命名空间从 `SandboxVars.TimeScaleCompensation` 变为 `SandboxVars.MyZombieTweaks`；启动前把旧值（`ReferenceDayMinutes`、`GlobalScalePercent`、`DebugLog`）写入新块，或在游戏内重新设置。
+5. 旧目录不能留在 mods 扫描路径里，否则同功能会重复加载。
+6. 存档和 `players.db` 不引用该 MOD ID；VHS 的 modData 键是 `vhsQueue*`，不随 MOD ID 变化。
+
+## 版本与兼容
+
+- 当前源码版本：**0.2.0**（MOD ID `MyZombieTweaks`，显示名 `My Zombie Tweaks`）。
+- 目标游戏版本：Build 42（`versionMin=42.0`），当前正式服 42.22.2。
+- 服务端与客户端必须同版本；服务端 Lua 改动会导致旧客户端校验失败。
+- `0.1.x` 为原名 `TimeScaleCompensation` 的历史版本；历史 CHANGELOG 保留旧名。
+- 本仓库的 `patches/nutrition-scale` 是独立 Java agent，**不是**本 MOD 的一部分。它与本 MOD 都会改营养消耗，**不要同时启用**，否则会双重缩放。
+
+## 代码结构
+
+```text
+mods/MyZombieTweaks/
+  common/mod.info
+  common/media/sandbox-options.txt
+  common/media/lua/
+    client/
+      TimeScaleStats.lua              # 客户端参数接收 + 食物治疗计时器
+      TimeScaleInventoryFix.lua       # 库存重同步
+      TimeScaleLiteratureFix.lua      # 杂志/书籍/漫画名
+      TimeScaleMoveableNameFix.lua    # 可移动物件名
+      GarmentHoleRed.lua              # 服装面板破洞/补丁颜色
+      WhatItDoesCN.lua                # What It Does 面板中文
+      VHSQueue/                       # VHS 客户端：菜单、控制台、播放
+    server/
+      TimeScaleFire.lua               # 参数、火源燃料、服务端营养
+      TimeScaleVehicleBattery.lua     # 车辆电瓶充电
+      TimeScaleWaterPumpFix.lua       # WaterPipes 水泵
+      VHSQueueServer.lua              # VHS 服务端会话与安装
+    shared/
+      TimeScaleGlobals.lua            # 饥饿/口渴基础常量 ÷5
+      TimeScaleInventoryServer.lua    # YAII 批量拦截与回退解析
+      TimeScaleMealNameFix.lua        # Project Cook 熟食名
+      TimeScaleNameFix.lua            # 鱼/采集物/报纸名
+      VHSQueueShared.lua              # VHS 共享常量与分类
+      Translate/{CN,CH,EN}/*.json     # 翻译表
+```
+
+内部 Lua 文件名保留历史 `TimeScale*` 前缀，避免无谓改名改变加载顺序；MOD ID、显示名、网络模块和沙盒命名空间已统一为 `MyZombieTweaks`。
+
+## 开发与验收
+
+改 MOD 前先读 [AGENTS.md](AGENTS.md)。交付前至少执行：
 
 ```bash
-cd patches/nutrition-scale
-javac --release 21 -d build NutritionScaleAgent.java TestNutritionScale.java
-jar cfm NutritionScaleAgent.jar MANIFEST.MF \
-  -C build NutritionScaleAgent.class \
-  -C build 'NutritionScaleAgent$Transformer.class'
-java -javaagent:NutritionScaleAgent.jar -version
-java -cp build TestNutritionScale /path/to/Nutrition.class /tmp/Nutrition.patched.class
+find mods/MyZombieTweaks -name '*.lua' -exec luac5.1 -p {} \;
+find mods/MyZombieTweaks -name '*.json' -exec python3 -m json.tool {} /dev/null \;
+git diff --check
 ```
 
-`TestNutritionScale` 必须输出 `TEST_OK`，并确认六个旧常量各出现 0 次、六个新常量各出现 1 次。
+交付物必须包含版本号、CHANGELOG、客户端整包 zip（根目录为 `MyZombieTweaks/`）、SHA-256、部署位置和是否重启。详细流程见 `AGENTS.md` 第 5、7 节。
+
+## 相关文档
+
+- [AGENTS.md](AGENTS.md)：MOD 开发、汉化、CODE_REVIEW、FIX 和交付规范
+- [CHANGELOG.md](CHANGELOG.md)：逐版本变更
+- `~/projects/ZombieProject/AGENTS.md` 与 `skills/project-zomboid-ops/SKILL.md`：服务端运维与发布 Runbook
+- `patches/nutrition-scale/README.md`：独立营养缩放 Java agent（未部署，注意不要与本 MOD 叠加）
+
+## 说明
+
+- 本 MOD 为 MyZombie 服务器自用，不发布到 Steam Workshop。
+- VHS 部分基于 VHS Queue 0.9.2 改造；What It Does 汉化通过包装其返回文本实现，不修改工坊 MOD 文件。
+- 所有汉化只改显示文本；物品 ID、配方 ID、容器类型和存档数据保持不变。

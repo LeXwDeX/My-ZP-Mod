@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0
+
+- **更名**：MOD 显示名从 `Time Scale Compensation` 改为 **My Zombie Tweaks**，
+  MOD ID 从 `TimeScaleCompensation` 改为 `MyZombieTweaks`；文件夹、`mod.info id`、
+  Lua 网络模块名、沙盒命名空间、日志前缀统一更换。旧 ID 不再使用。
+- **README 重写**：按「数值缩放、生存常量、车辆电瓶、WaterPipes、汉化与显示修复、
+  库存同步、VHS 批量播放、调试日志」分类说明功能、配置、安装和旧 ID 迁移步骤。
+- 新增 CH `Sandbox.json`，沙盒选项页补齐繁体中文；CN/EN 沙盒翻译键同步改名。
+- `mod.info` 描述改为覆盖全部功能；版本升为 **0.2.0**。
+- 启动日志改为 `[MyZombieTweaks:Inventory] YAII batch synchronization active (0.2.0)`；
+  其余分组件前缀为 `[MyZombieTweaks:Globals]`、`[MyZombieTweaks:WaterPump]`。
+- 修正注释中过时的「饥饿/口渴/疲劳由客户端缩放」说法：当前饥饿/口渴由
+  `shared/TimeScaleGlobals.lua` 的五个常量 ÷5 处理，疲劳保持原版速率。
+- 行为逻辑不变；改名本身要求服务端与客户端整包替换，旧目录必须删除。
+  本轮**未部署、未重启**。
+
 ## 0.1.41
 
 - 新增 `server/TimeScaleVehicleBattery.lua`：包装 `Vehicles.Update.Battery`，引擎运转时额外追加 2 个原版速率单位；无附件负载时名义总充电为原版 **3 倍**（`0.003/游戏分钟`），附件负载仍会折减原版部分。

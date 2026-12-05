@@ -3,7 +3,7 @@ if not isServer() then
     return
 end
 
-local MODULE = "TimeScaleCompensation"
+local MODULE = "MyZombieTweaks"
 local BATCH_SIZE = 16
 -- Search limits for the fallback resolver. A bag destination that YAII cannot
 -- decode triggers a bounded scan only; the budget keeps a pathological or
@@ -38,7 +38,7 @@ local function logLimited(key, message)
     local now = nowMs()
     if now - (lastLog[key] or -LOG_INTERVAL_MS) >= LOG_INTERVAL_MS then
         lastLog[key] = now
-        print("[TimeScaleInventoryServer] " .. message)
+        print("[MyZombieTweaks:Inventory] " .. message)
     end
 end
 
@@ -92,14 +92,14 @@ local function sendPackets(groups, sendOne, sendMany)
                 local ok, err = pcall(sendMany, group.container, list)
                 sent = ok
                 if not ok then
-                    print("[TimeScaleInventoryServer] grouped packet failed; retrying individual packets: " .. tostring(err))
+                    print("[MyZombieTweaks:Inventory] grouped packet failed; retrying individual packets: " .. tostring(err))
                 end
             end
             if not sent then
                 for i = first, last do
                     local ok, err = pcall(sendOne, group.container, items[i])
                     if not ok then
-                        print("[TimeScaleInventoryServer] item packet failed: " .. tostring(err))
+                        print("[MyZombieTweaks:Inventory] item packet failed: " .. tostring(err))
                     end
                 end
             end
@@ -669,7 +669,7 @@ interceptRegistration = function(handler)
         addHandler(function(module, command, player, args)
             return handleBatch(handler, module, command, player, args)
         end)
-        print("[TimeScaleInventoryServer] YAII batch synchronization active (0.1.41)")
+        print("[MyZombieTweaks:Inventory] YAII batch synchronization active (0.2.0)")
     else
         return addHandler(handler)
     end

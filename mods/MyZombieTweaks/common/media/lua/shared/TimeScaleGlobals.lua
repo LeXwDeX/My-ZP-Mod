@@ -1,5 +1,5 @@
 --[[
-TimeScaleGlobals - merged into TimeScaleCompensation.
+TimeScaleGlobals - merged into MyZombieTweaks.
 
 Core.java calls LuaManager.LoadDirBase() (vanilla shared files and all mod
 shared files) and only then calls ZomboidGlobals.Load(). Changing the
@@ -22,7 +22,7 @@ local NAMES = {
 }
 
 if not ZomboidGlobals then
-    print("[TimeScaleGlobals] ZomboidGlobals table missing; skipped")
+    print("[MyZombieTweaks:Globals] ZomboidGlobals table missing; skipped")
     return
 end
 
@@ -31,12 +31,12 @@ for _, name in ipairs(NAMES) do
     if type(value) == "number" then
         ZomboidGlobals[name] = value / SLOW
         print(string.format(
-            "[TimeScaleGlobals] %s: %.10f -> %.10f (1/%.1f)",
+            "[MyZombieTweaks:Globals] %s: %.10f -> %.10f (1/%.1f)",
             name, value, ZomboidGlobals[name], SLOW
         ))
     else
-        print("[TimeScaleGlobals] " .. name .. " missing or not numeric; skipped")
+        print("[MyZombieTweaks:Globals] " .. name .. " missing or not numeric; skipped")
     end
 end
 
-print("[TimeScaleGlobals] constants applied; no per-tick code")
+print("[MyZombieTweaks:Globals] constants applied; no per-tick code")

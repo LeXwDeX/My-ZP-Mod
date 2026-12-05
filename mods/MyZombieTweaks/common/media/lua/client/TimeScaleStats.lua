@@ -1,5 +1,5 @@
 --[[
-TimeScaleCompensation - client side
+MyZombieTweaks - client side
 
 This file is a thin executor. The server owns the parameters
 (ReferenceDayMinutes, GlobalScalePercent, DebugLog). The client requests them
@@ -7,9 +7,9 @@ once after the game starts and receives them through a client command. Changing
 server parameters therefore does not require recopying the client mod.
 
 The reference day is the day length that represents one human 24-hour day. The
-default is 180 minutes (3 real hours). If the actual day is shorter, the client
-keeps only the ratio `actualDay / referenceDay` of each *positive* stat change.
-Negative changes caused by eating, drinking or sleeping are left alone.
+default is 180 minutes (3 real hours). This client file applies that ratio to
+the client-local food-healing timer only; nutrition, fire fuel and the
+hunger/thirst base constants are handled on the server side.
 ]]
 
 local DEFAULTS = {
@@ -59,7 +59,7 @@ local function clampParams(args)
     end
     params.received = true
     print(string.format(
-        "[TimeScaleCompensation] params from server: reference=%dmin scale=%.2f debug=%s factor=%s",
+        "[MyZombieTweaks] params from server: reference=%dmin scale=%.2f debug=%s factor=%s",
         params.referenceMinutes, params.globalScale, tostring(params.debugLog),
         params.factor and string.format("%.4f", params.factor) or "local"
     ))
@@ -68,7 +68,7 @@ end
 -- Server -> client commands arrive on OnServerCommand. (OnClientCommand is the
 -- server-side event for client -> server commands.)
 Events.OnServerCommand.Add(function(module, command, args)
-    if module ~= "TimeScaleCompensation" then
+    if module ~= "MyZombieTweaks" then
         return
     end
     if command == "setParams" then
@@ -85,7 +85,7 @@ local function requestParams()
         return
     end
     lastRequest = now
-    sendClientCommand("TimeScaleCompensation", "requestParams", {})
+    sendClientCommand("MyZombieTweaks", "requestParams", {})
 end
 
 Events.OnGameStart.Add(requestParams)
@@ -123,9 +123,9 @@ local function computeFactor()
     return factor
 end
 
--- Hunger, thirst and fatigue are advanced by the server, not by the client.
--- Scaling them here would be overwritten by the next SyncPlayerStats packet;
--- the server-side TimeScaleFire.lua now owns those three stats.
+-- Hunger, thirst and fatigue base rates are scaled once in the shared
+-- TimeScaleGlobals.lua table; this file only handles the client-local
+-- food-healing timer below.
 --
 -- Vanilla BodyDamage.update() drains healthFromFoodTimer by
 -- 1.0 * GameTime.getMultiplier() per update; the Modern Status "Food Healing"
@@ -202,7 +202,7 @@ local function onPlayerUpdate(player)
             local bodyDamage = player:getBodyDamage()
             if stats and gameTime then
                 print(string.format(
-                    "[TimeScaleCompensation] factor=%.4f day=%.1f mult=%.2f hunger=%.2f thirst=%.2f fatigue=%.2f foodHealing=%.0f",
+                    "[MyZombieTweaks] factor=%.4f day=%.1f mult=%.2f hunger=%.2f thirst=%.2f fatigue=%.2f foodHealing=%.0f",
                     factor,
                     gameTime:getMinutesPerDay(),
                     gameTime:getMultiplier(),
@@ -224,4 +224,4 @@ end
 Events.OnPlayerUpdate.Add(onPlayerUpdate)
 Events.OnPlayerDeath.Add(onPlayerDeath)
 
-print("[TimeScaleCompensation] client loaded; requesting parameters from server")
+print("[MyZombieTweaks] client loaded; requesting parameters from server")

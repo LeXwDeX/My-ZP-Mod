@@ -9,7 +9,7 @@
 ## 根因
 
 - `Nutrition.update()` 只在专用服执行（`GameClient.client == false`）。
-- 旧版 `TimeScaleCompensation` 的 `adjustNutrition` 注册在 `Events.OnPlayerUpdate`。
+- 旧版 `TimeScaleCompensation`（现 `MyZombieTweaks`）的 `adjustNutrition` 注册在 `Events.OnPlayerUpdate`。
 - B42 多人中 `OnPlayerUpdate` 只对本地玩家触发；专用服上的远程玩家不会触发它。
 - 所以四项营养实际一直按未缩放原版速度下降；调试日志里的 `factor=0.035` 没有参与。
 
@@ -60,7 +60,7 @@
 - 某个常量不唯一
 - `tsc.nutritionScale` 不在 `0.001..1.0`
 
-运行后对比 `[TimeScaleCompensation] needs ...` 日志：
+运行后对比 `[MyZombieTweaks] needs ...` 日志：
 
 - 卡路里静息应从约 45–50/分钟降到约 **2.2–2.5/分钟**
 - 碳水从约 10/分钟降到约 **0.5/分钟**
@@ -78,7 +78,7 @@
 
 ## 注意
 
-- 现有 `TimeScaleCompensation` 里的 `adjustNutrition` 在专用服上是死代码；保留它是为了
+- 现有 `MyZombieTweaks`（原 `TimeScaleCompensation`）里的 `adjustNutrition` 在专用服上是死代码；保留它是为了
   不改变 MOD 文件校验和。不要同时启用客户端营养缩放，否则会出现双重缩放。
 - 本补丁按当前 30 分钟一天、未缩放原版速度为基准的 5% 设计；如果以后改 `DayLength`，
   它仍然保持“当前原版速度的 5%”，但相对 3 小时基准的倍率会随天数变化。

@@ -1,0 +1,10 @@
+{
+    "Sandbox_MyZombieTweaks": "My Zombie 綜合調整",
+    "Sandbox_MyZombieTweaks_tooltip": "把設定的參考日長當作人類 24 小時。實際日長更短時，飢餓、口渴、疲勞、卡路里/蛋白質等營養和火源燃料按同一比例放慢。",
+    "Sandbox_MyZombieTweaksReferenceDayMinutes": "參考日長（分鐘）",
+    "Sandbox_MyZombieTweaksReferenceDayMinutes_tooltip": "代表人類 24 小時的日長。180 = 遊戲內一天相當於現實 3 小時。例如實際一天 30 分鐘、這裡填 180，生存需求和火源燃料就是原版速度的 1/6。",
+    "Sandbox_MyZombieTweaksGlobalScalePercent": "全域倍率 (%%)",
+    "Sandbox_MyZombieTweaksGlobalScalePercent_tooltip": "在自動參考日長比例之上的微調。100 = 使用自動比例；50 = 再慢一半；0 = 飢餓/口渴/疲勞不增加、火源燃料不消耗。最終倍率上限為 100%%（原版）。",
+    "Sandbox_MyZombieTweaksDebugLog": "偵錯日誌",
+    "Sandbox_MyZombieTweaksDebugLog_tooltip": "每 60 秒向 console.txt 寫一行狀態。正常遊玩時關閉。"
+}
