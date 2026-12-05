@@ -443,7 +443,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ### 7.1 版本
 
 - 行为变更升 `mod.info` 的 `modversion`；客户端包名带版本和修订号。
-- 当前线：`TimeScaleCompensation 0.1.40`；翻译修订包可用 `0.1.40-rN`。
+- 当前线：`TimeScaleCompensation 0.1.41`；翻译修订包可用 `0.1.41-rN`。
 - 交付前读回 `mod.info`，确认版本和包名一致。
 
 ### 7.2 构建客户端包
@@ -468,7 +468,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 默认**只部署，不重启**。
 - 需要重启时，先按 `ZombieProject/AGENTS.md` 第 0 节：确认 0 人 → `save` → 备份 → 重启 → 验证 `SERVER STARTED`、`loadMods`、0 ERROR/Exception、RCON 正常。
 - 启动验收必须看**本次新启动**的日志：记录容器 `StartedAt` 或用日志行号偏移；不要用 `docker logs --since 10m` 的旧 `SERVER STARTED` 误判成功。
-- 启动后同时核对宿主机两处目录和容器内两处目录的 `common/mod.info`，并确认 `YAII batch synchronization active (0.1.40)`；只看宿主机文件不够。
+- 启动后同时核对宿主机两处目录和容器内两处目录的 `common/mod.info`，并确认 `YAII batch synchronization active (0.1.41)`；只看宿主机文件不够。
 - 用户说“不要重启”时，明确报告“服务端未重启，仍在运行”；不要偷偷重启。
 - 用户说“重启and更新”时，才执行重启流程。
 
@@ -507,9 +507,10 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ### 8.2 当前 MOD 事实
 
-- 当前工作区版本：`TimeScaleCompensation 0.1.40`（以 `mod.info` 为准）。
-- 正式服线上版本：`TimeScaleCompensation 0.1.40`（2026-12-05 12:39 CST 部署并启动；两处目录与客户端包均为 0.1.40）。
+- 当前工作区版本：`TimeScaleCompensation 0.1.41`（以 `mod.info` 为准）。
+- 正式服线上版本：`TimeScaleCompensation 0.1.40`（2026-12-05 12:39 CST 部署并启动；0.1.41 仅本地包，未部署/未重启）。
 - 0.1.40 已于 2026-12-05 由用户实机测试通过：控制台页码/按钮、滚轮方向、服务端消息汉化均正常。
+- 0.1.41 新增 `server/TimeScaleVehicleBattery.lua`：在 `Build42ConsoleFixes` 之后包装 `Vehicles.Update.Battery`，引擎运转时额外追加 2 个原版速率单位（原版无附件负载时名义总计 **3 倍**，即 `0.003/游戏分钟`）；车灯/收音机/暖风/GPS/自驾仍按各自逻辑耗电，原有的附件折减不会被关闭。客户端无 UI 改动，但服务端 Lua 版必须整包同版本。
 - VHS Queue 已并入 TSC：`shared/VHSQueueShared.lua`、`server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`、`client/VHSQueue/VHSQueueContext.lua`、`client/VHSQueue/VHSQueueControlPanel.lua`。
 - 服务端不再加载工坊 `VHSQueue` / `3781912830`。
 - 电视 UI 右侧 `PLAYBACK LIST` 已于 0.1.38 移除；0.1.39 起使用独立「VHS 批量播放控制台」，0.1.40 修复页码/按钮遮挡和滚轮方向；服务端消息通过 `messageKey` 由客户端按当前语言显示。

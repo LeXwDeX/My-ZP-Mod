@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.41
+
+- 新增 `server/TimeScaleVehicleBattery.lua`：包装 `Vehicles.Update.Battery`，引擎运转时额外追加 2 个原版速率单位；无附件负载时名义总充电为原版 **3 倍**（`0.003/游戏分钟`），附件负载仍会折减原版部分。
+- 保留车灯、收音机、暖风、GPS、自驾等原有耗电；不修改打火阈值、电池容量或
+  `VehicleUtils.chargeBattery`，避免和 `Build42ConsoleFixes` 的 delta 修正叠加。
+- 服务端 Lua 行为变更，客户端必须使用同一版整包；未部署、未重启。
+
 ## 0.1.40
 
 - 修复 VHS 批量播放控制台 UI：页码 `< 1/6 >` 独立槽位，不再与箭头重叠；
