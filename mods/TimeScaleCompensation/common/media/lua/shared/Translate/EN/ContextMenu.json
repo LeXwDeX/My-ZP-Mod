@@ -3,7 +3,6 @@
   "ContextMenu_VHSQueue_DiagTitle": "VHS-BATCH Diagnostics",
   "ContextMenu_VHSQueue_MenuCheck": "VHS 批量播放：检查安装条件",
   "ContextMenu_VHSQueue_MenuInstall": "安装 VHS 批量播放程序",
-  "ContextMenu_VHSQueue_MenuStart": "VHS 批量播放：开始播放",
   "ContextMenu_VHSQueue_MenuStop": "VHS 批量播放：停止播放",
   "ContextMenu_VHSQueue_MenuRetrieve": "VHS 批量播放：取回录像带",
   "ContextMenu_VHSQueue_MenuReconnect": "VHS 批量播放：重新连接硬件",
@@ -21,5 +20,8 @@
   "ContextMenu_VHSQueue_ReqElectrical": "电气等级 1",
   "ContextMenu_VHSQueue_ReqStorage": "电视所在格的储物容器",
   "ContextMenu_VHSQueue_ReqComputer": "附近的台式电脑",
-  "ContextMenu_VHSQueue_ServerMissing": "无法安装程序。缺少："
+  "ContextMenu_VHSQueue_ServerMissing": "无法安装程序。缺少：",
+  "ContextMenu_VHSQueue_MenuControl": "VHS Batch: Control Panel",
+  "ContextMenu_VHSQueue_MenuStartLearn": "VHS Batch: Play Learning/Bonus Programmes",
+  "ContextMenu_VHSQueue_MenuStartRelax": "VHS Batch: Play Relaxing/Entertainment Programmes"
 }

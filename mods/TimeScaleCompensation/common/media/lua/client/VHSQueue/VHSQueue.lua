@@ -1,5 +1,7 @@
 VHSQueue = VHSQueue or {}
 
+require "VHSQueue/VHSQueueControlPanel"
+
 local S = VHSQueueShared
 
 VHSQueue.VERSION = "0.9.2"
@@ -14,6 +16,12 @@ VHSQueue.queue = {}
 VHSQueue.currentTape = nil
 VHSQueue.tickCounter = 0
 VHSQueue.ejectAttempts = 0
+VHSQueue.history = {}
+VHSQueue.paused = false
+VHSQueue.pauseAfterCurrent = false
+VHSQueue.skipAction = nil
+VHSQueue.queueCategory = nil
+VHSQueue.remoteState = nil
 
 local function log(message)
     print("[VHSQueue] " .. tostring(message))
@@ -34,6 +42,8 @@ local inventoryItems = S.inventoryItems
 local containsAny = S.containsAny
 local isVHS = S.isVHS
 local playerFinishedVHS = S.playerFinishedVHS
+local mediaKind = S.mediaKind
+local mediaKindLabel = S.mediaKindLabel
 local installationParts = S.installationParts
 local hasElectricalLevelOne = S.hasElectricalLevelOne
 local PC_RANGE = VHSQueue.PC_RANGE
@@ -202,6 +212,16 @@ end
 
 local function handleServerCommand(module, command, args)
     if module ~= "VHSQueue" or not args then return end
+    if command == "batchState" then
+        VHSQueue.remoteState = args
+        VHSQueue.queueCategory = args.category
+        if args.paused then
+            VHSQueue.state = "paused"
+        else
+            VHSQueue.state = "remote"
+        end
+        return
+    end
     if command == "batchResult" then
         if args.success and args.running then
             VHSQueue.state = "remote"
@@ -209,8 +229,13 @@ local function handleServerCommand(module, command, args)
         else
             VHSQueue.state = "idle"
             VHSQueue.queue = {}
+            VHSQueue.history = {}
             VHSQueue.currentTape = nil
             VHSQueue.ejectAttempts = 0
+            VHSQueue.paused = false
+            VHSQueue.pauseAfterCurrent = false
+            VHSQueue.queueCategory = nil
+            VHSQueue.remoteState = nil
             VHSQueue.blockedReason = args.success and nil or args.message
         end
         say(args.message or T("IGUI_VHSQueue_MsgServerUpdate", "VHSQueue server update complete."))
@@ -230,8 +255,14 @@ local function handleServerCommand(module, command, args)
             VHSQueue.selectedStorage = nil
             VHSQueue.state = "idle"
             VHSQueue.queue = {}
+            VHSQueue.history = {}
             VHSQueue.currentTape = nil
             VHSQueue.blockedReason = nil
+            VHSQueue.remoteState = nil
+            VHSQueue.paused = false
+            VHSQueue.pauseAfterCurrent = false
+            VHSQueue.skipAction = nil
+            VHSQueue.queueCategory = nil
             say(args.message or T("IGUI_VHSQueue_MsgMasterResetClientDone", "MASTER RESET complete. Install VHSQueue again."))
             return
         end
@@ -246,7 +277,13 @@ local function handleServerCommand(module, command, args)
             end
             VHSQueue.state = "idle"
             VHSQueue.queue = {}
+            VHSQueue.history = {}
             VHSQueue.currentTape = nil
+            VHSQueue.remoteState = nil
+            VHSQueue.paused = false
+            VHSQueue.pauseAfterCurrent = false
+            VHSQueue.skipAction = nil
+            VHSQueue.queueCategory = nil
         end
         say(args.message or T("IGUI_VHSQueue_MsgStationUpdate", "VHSQueue station update complete."))
         return
@@ -460,23 +497,27 @@ fail = function(message)
     say(T("IGUI_VHSQueue_MsgPaused", "VHS Batch paused: ") .. message)
 end
 
-local function storageTapes(storage, player)
+local function storageTapes(storage, player, kind)
     local result = {}
     local total = 0
+    local matched = 0
     local alreadyFinished = 0
     local container = getContainer(storage)
-    if not container then return result, total, alreadyFinished end
+    if not container then return result, total, alreadyFinished, matched end
     for _, item in ipairs(inventoryItems(container)) do
         if isVHS(item) then
             total = total + 1
-            if playerFinishedVHS(player, item) then
-                alreadyFinished = alreadyFinished + 1
-            else
-                result[#result + 1] = item
+            if not kind or mediaKind(item) == kind then
+                matched = matched + 1
+                if playerFinishedVHS(player, item) then
+                    alreadyFinished = alreadyFinished + 1
+                else
+                    result[#result + 1] = item
+                end
             end
         end
     end
-    return result, total, alreadyFinished
+    return result, total, alreadyFinished, matched
 end
 
 local function stationReady()
@@ -549,7 +590,24 @@ local function onObjectAdded(object)
     log("VHS station marker restored on the placed television.")
 end
 
-function VHSQueue.start()
+function VHSQueue.showControlPanel(tv)
+    if tv then
+        VHSQueue.selectedDevice = tv
+        VHSQueue.selectedStorage = linkedStorage(tv)
+    end
+    if VHSQueueControlPanel.instance then
+        VHSQueueControlPanel.instance:setVisible(true)
+        VHSQueueControlPanel.instance.tv = tv or VHSQueue.selectedDevice
+        return
+    end
+    VHSQueueControlPanel.instance = VHSQueueControlPanel:new(tv or VHSQueue.selectedDevice, getPlayer())
+end
+
+function VHSQueue.start(kind)
+    kind = kind or S.MEDIA_KIND_LEARN
+    if kind ~= S.MEDIA_KIND_LEARN and kind ~= S.MEDIA_KIND_RELAX then
+        return say(T("IGUI_VHSQueue_MsgInvalidKind", "Unknown VHS programme category."))
+    end
     local tv = VHSQueue.selectedDevice
     local player = getPlayer()
     local ready, reason = stationReady()
@@ -557,28 +615,51 @@ function VHSQueue.start()
     if isClient and isClient() then
         local x, y, z = getCoordinates(tv)
         if not x then return fail(T("IGUI_VHSQueue_MsgStationCoords", "TV station location could not be read.")) end
-        sendClientCommand(player, "VHSQueue", "startBatch", { tvX = x, tvY = y, tvZ = z })
+        sendClientCommand(player, "VHSQueue", "startBatch", { tvX = x, tvY = y, tvZ = z, category = kind })
+        VHSQueue.selectedStorage = linkedStorage(tv)
+        VHSQueue.selectedPC = linkedComputer(tv)
         VHSQueue.state = "remote"
+        VHSQueue.remoteState = nil
+        VHSQueue.queueCategory = kind
+        VHSQueue.history = {}
+        VHSQueue.skipAction = nil
+        VHSQueue.paused = false
+        VHSQueue.pauseAfterCurrent = false
         return say(T("IGUI_VHSQueue_MsgStartRequest", "VHS Batch start request sent to the VHSQ server..."))
     end
     local storage = linkedStorage(tv)
     VHSQueue.selectedStorage = storage
     VHSQueue.selectedPC = linkedComputer(tv)
-    local tapes, total, alreadyFinished = storageTapes(storage, player)
+    local tapes, total, alreadyFinished, matched = storageTapes(storage, player, kind)
     if #tapes == 0 then
         VHSQueue.queue = {}
+        VHSQueue.history = {}
         VHSQueue.currentTape = nil
         VHSQueue.blockedReason = nil
+        VHSQueue.paused = false
+        VHSQueue.pauseAfterCurrent = false
+        VHSQueue.skipAction = nil
+        VHSQueue.queueCategory = nil
+        VHSQueue.remoteState = nil
         VHSQueue.state = "idle"
         disableQueuePolling()
-        if total > 0 and alreadyFinished == total then
+        if matched > 0 and alreadyFinished >= matched then
             return say(T("IGUI_VHSQueue_MsgNoUnwatched", "VHS Batch found no unwatched tapes for this character."))
+        end
+        if total > 0 and matched == 0 then
+            return say(T("IGUI_VHSQueue_MsgNoKindTapes", "VHS Batch found no tapes of that programme category."))
         end
         return say(T("IGUI_VHSQueue_MsgNoTapes", "VHS Batch found no VHS tapes in the storage container."))
     end
     VHSQueue.queue = tapes
+    VHSQueue.history = {}
     VHSQueue.currentTape = nil
     VHSQueue.blockedReason = nil
+    VHSQueue.paused = false
+    VHSQueue.pauseAfterCurrent = false
+    VHSQueue.skipAction = nil
+    VHSQueue.queueCategory = kind
+    VHSQueue.remoteState = nil
     VHSQueue.state = "queued"
     VHSQueue.tickCounter = VHSQueue.POLL_INTERVAL
     enableQueuePolling()
@@ -586,7 +667,7 @@ function VHSQueue.start()
     if alreadyFinished > 0 then
         skipped = " " .. string.format(T("IGUI_VHSQueue_MsgSkipped", "(skipped %d already watched)"), alreadyFinished)
     end
-    say(string.format(T("IGUI_VHSQueue_MsgStarted", "VHS Batch started with %d unwatched tape(s)."), #VHSQueue.queue) .. skipped)
+    say(string.format(T("IGUI_VHSQueue_MsgStartedKind", "%s started with %d unwatched tape(s)."), mediaKindLabel(kind), #VHSQueue.queue) .. skipped)
 end
 
 function VHSQueue.stop()
@@ -597,8 +678,14 @@ function VHSQueue.stop()
         sendClientCommand(getPlayer(), "VHSQueue", "stopBatch", { tvX = x, tvY = y, tvZ = z })
         VHSQueue.state = "idle"
         VHSQueue.queue = {}
+        VHSQueue.history = {}
         VHSQueue.currentTape = nil
         VHSQueue.blockedReason = nil
+        VHSQueue.paused = false
+        VHSQueue.pauseAfterCurrent = false
+        VHSQueue.skipAction = nil
+        VHSQueue.queueCategory = nil
+        VHSQueue.remoteState = nil
         return say(T("IGUI_VHSQueue_MsgStopRequest", "VHS Batch stop request sent to the VHSQ server..."))
     end
     local message = T("IGUI_VHSQueue_MsgStopped", "VHS Batch stopped.")
@@ -618,11 +705,161 @@ function VHSQueue.stop()
     end
     VHSQueue.state = "idle"
     VHSQueue.queue = {}
+    VHSQueue.history = {}
     VHSQueue.currentTape = nil
     VHSQueue.blockedReason = nil
     VHSQueue.ejectAttempts = 0
+    VHSQueue.paused = false
+    VHSQueue.pauseAfterCurrent = false
+    VHSQueue.skipAction = nil
+    VHSQueue.queueCategory = nil
+    VHSQueue.remoteState = nil
     disableQueuePolling()
     say(message)
+end
+
+local function sendBatchControl(action)
+    local tv = VHSQueue.selectedDevice
+    local x, y, z = getCoordinates(tv)
+    if not x then
+        return say(T("IGUI_VHSQueue_MsgStationCoords", "TV station location could not be read."))
+    end
+    sendClientCommand(getPlayer(), "VHSQueue", "batchControl", {
+        tvX = x,
+        tvY = y,
+        tvZ = z,
+        action = action,
+    })
+end
+
+function VHSQueue.isActive()
+    if isClient and isClient() then
+        return VHSQueue.state == "remote" or VHSQueue.state == "paused"
+    end
+    return VHSQueue.state == "queued" or VHSQueue.state == "starting"
+        or VHSQueue.state == "playing" or VHSQueue.state == "ejecting"
+        or VHSQueue.state == "paused"
+end
+
+function VHSQueue.isPaused()
+    if isClient and isClient() then
+        return VHSQueue.remoteState ~= nil
+            and (VHSQueue.remoteState.paused == true or VHSQueue.remoteState.pauseAfterCurrent == true)
+    end
+    return VHSQueue.paused == true or VHSQueue.pauseAfterCurrent == true
+end
+
+function VHSQueue.canPrevious()
+    if not VHSQueue.isActive() then return false end
+    if isClient and isClient() then
+        local remote = VHSQueue.remoteState
+        return remote ~= nil and (tonumber(remote.index) or 1) > 1
+    end
+    return #VHSQueue.history > 0
+end
+
+function VHSQueue.canNext()
+    if not VHSQueue.isActive() then return false end
+    if isClient and isClient() then
+        local remote = VHSQueue.remoteState
+        return remote ~= nil and (tonumber(remote.index) or 1) <= (tonumber(remote.total) or 0)
+    end
+    return VHSQueue.currentTape ~= nil or #VHSQueue.queue > 0
+end
+
+function VHSQueue.pause()
+    if isClient and isClient() then
+        if VHSQueue.isPaused() then return VHSQueue.resume() end
+        return sendBatchControl("pause")
+    end
+    if VHSQueue.paused or VHSQueue.pauseAfterCurrent then return VHSQueue.resume() end
+    if VHSQueue.state == "playing" or VHSQueue.state == "starting" or VHSQueue.state == "ejecting" then
+        VHSQueue.pauseAfterCurrent = true
+        return say(T("IGUI_VHSQueue_MsgPauseAfterCurrent", "VHS Batch will pause after the current tape finishes."))
+    end
+    if VHSQueue.state == "queued" then
+        VHSQueue.paused = true
+        VHSQueue.state = "paused"
+        disableQueuePolling()
+        return say(T("IGUI_VHSQueue_MsgPausedQueue", "VHS Batch paused."))
+    end
+    return say(T("IGUI_VHSQueue_MsgNotPlaying", "VHS Batch is not playing."))
+end
+
+function VHSQueue.resume()
+    if isClient and isClient() then
+        return sendBatchControl("resume")
+    end
+    if VHSQueue.paused or VHSQueue.pauseAfterCurrent then
+        VHSQueue.paused = false
+        VHSQueue.pauseAfterCurrent = false
+        if VHSQueue.state == "paused" then
+            VHSQueue.state = (#VHSQueue.queue > 0 or VHSQueue.currentTape ~= nil) and "queued" or "idle"
+        end
+        if VHSQueue.state == "queued" then
+            VHSQueue.tickCounter = VHSQueue.POLL_INTERVAL
+            enableQueuePolling()
+        end
+        say(T("IGUI_VHSQueue_MsgResumed", "VHS Batch resumed."))
+        return
+    end
+    return say(T("IGUI_VHSQueue_MsgNotPaused", "VHS Batch is not paused."))
+end
+
+function VHSQueue.next()
+    if isClient and isClient() then return sendBatchControl("next") end
+    if not VHSQueue.isActive() then return end
+    if VHSQueue.state == "playing" or VHSQueue.state == "starting" or VHSQueue.state == "ejecting" then
+        VHSQueue.skipAction = "next"
+        VHSQueue.paused = false
+        VHSQueue.pauseAfterCurrent = false
+        if VHSQueue.state ~= "ejecting" then
+            VHSQueue.state = "ejecting"
+            VHSQueue.ejectAttempts = 0
+        end
+        return
+    end
+    if VHSQueue.state == "paused" or VHSQueue.state == "queued" then
+        if #VHSQueue.queue > 0 then table.remove(VHSQueue.queue, 1) end
+        VHSQueue.paused = false
+        VHSQueue.pauseAfterCurrent = false
+        if #VHSQueue.queue == 0 then
+            VHSQueue.state = "idle"
+            VHSQueue.queueCategory = nil
+            disableQueuePolling()
+            return say(T("IGUI_VHSQueue_MsgComplete", "VHS Batch complete."))
+        end
+        VHSQueue.state = "queued"
+        VHSQueue.tickCounter = VHSQueue.POLL_INTERVAL
+        enableQueuePolling()
+    end
+end
+
+function VHSQueue.previous()
+    if isClient and isClient() then return sendBatchControl("previous") end
+    if not VHSQueue.isActive() then return end
+    if #VHSQueue.history == 0 then
+        return say(T("IGUI_VHSQueue_MsgNoPrevious", "No previous programme in this batch."))
+    end
+    if VHSQueue.state == "playing" or VHSQueue.state == "starting" or VHSQueue.state == "ejecting" then
+        VHSQueue.skipAction = "prev"
+        VHSQueue.paused = false
+        VHSQueue.pauseAfterCurrent = false
+        if VHSQueue.state ~= "ejecting" then
+            VHSQueue.state = "ejecting"
+            VHSQueue.ejectAttempts = 0
+        end
+        return
+    end
+    if VHSQueue.state == "paused" or VHSQueue.state == "queued" then
+        local previous = table.remove(VHSQueue.history)
+        if previous then table.insert(VHSQueue.queue, 1, previous) end
+        VHSQueue.paused = false
+        VHSQueue.pauseAfterCurrent = false
+        VHSQueue.state = "queued"
+        VHSQueue.tickCounter = VHSQueue.POLL_INTERVAL
+        enableQueuePolling()
+    end
 end
 
 function VHSQueue.reconnect()
@@ -665,6 +902,7 @@ local function processQueue()
     if not data then return fail(T("IGUI_VHSQueue_MsgVcrGone", "TV/VCR no longer exists.")) end
 
     if VHSQueue.state == "queued" then
+        if VHSQueue.paused then return end
         local ready, reason = stationReady()
         if not ready then return fail(reason) end
         if safeCall(data, "hasMedia") then return fail(T("IGUI_VHSQueue_MsgVcrHasTape", "TV/VCR already contains another tape.")) end
@@ -672,6 +910,7 @@ local function processQueue()
         if not tape then
             VHSQueue.state = "idle"
             VHSQueue.blockedReason = nil
+            VHSQueue.queueCategory = nil
             disableQueuePolling()
             return say(T("IGUI_VHSQueue_MsgComplete", "VHS Batch complete."))
         end
@@ -708,10 +947,49 @@ local function processQueue()
 
     if VHSQueue.state == "ejecting" then
         if not safeCall(data, "hasMedia") then
+            local finished = VHSQueue.currentTape
+            local action = VHSQueue.skipAction
+            VHSQueue.skipAction = nil
             VHSQueue.currentTape = nil
             VHSQueue.blockedReason = nil
             VHSQueue.ejectAttempts = 0
-            VHSQueue.state = "queued"
+
+            if action == "prev" then
+                local previous = table.remove(VHSQueue.history)
+                if previous then
+                    table.insert(VHSQueue.queue, 1, previous)
+                    if finished then table.insert(VHSQueue.queue, 2, finished) end
+                    VHSQueue.currentTape = nil
+                    VHSQueue.paused = false
+                    VHSQueue.pauseAfterCurrent = false
+                    VHSQueue.state = "queued"
+                else
+                    if finished then table.insert(VHSQueue.history, finished) end
+                    VHSQueue.state = #VHSQueue.queue > 0 and "queued" or "idle"
+                end
+            elseif action == "next" then
+                if finished then table.insert(VHSQueue.history, finished) end
+                VHSQueue.paused = false
+                VHSQueue.pauseAfterCurrent = false
+                VHSQueue.state = #VHSQueue.queue > 0 and "queued" or "idle"
+            else
+                if finished then table.insert(VHSQueue.history, finished) end
+                if VHSQueue.pauseAfterCurrent then
+                    VHSQueue.pauseAfterCurrent = false
+                    VHSQueue.paused = true
+                    VHSQueue.state = "paused"
+                else
+                    VHSQueue.state = #VHSQueue.queue > 0 and "queued" or "idle"
+                end
+            end
+            if VHSQueue.state == "queued" then
+                enableQueuePolling()
+            else
+                disableQueuePolling()
+                if VHSQueue.state == "idle" then
+                    say(T("IGUI_VHSQueue_MsgComplete", "VHS Batch complete."))
+                end
+            end
             return
         end
         VHSQueue.ejectAttempts = VHSQueue.ejectAttempts + 1
@@ -751,19 +1029,24 @@ local function addWorldMenuEntry(playerNum, context, worldobjects)
             context:addOption(T("ContextMenu_VHSQueue_MenuInstall", "Install VHS Batch Play Programme"), tv, installStation)
         else
             VHSQueue.selectedDevice = tv
-            context:addOption(T("ContextMenu_VHSQueue_MenuStart", "VHS Batch: Start Playback"), nil, VHSQueue.start)
-
             local deviceData = getDeviceData(tv)
             local hasTape = deviceData ~= nil and safeCall(deviceData, "hasMedia") == true
             local sessionRunning = VHSQueue.state ~= "idle"
                 and VHSQueue.state ~= "blocked"
                 and VHSQueue.selectedDevice == tv
+
+            if not sessionRunning then
+                context:addOption(T("ContextMenu_VHSQueue_MenuStartLearn", "VHS Batch: Play Learning/Bonus Programmes"), nil, function() VHSQueue.start(S.MEDIA_KIND_LEARN) end)
+                context:addOption(T("ContextMenu_VHSQueue_MenuStartRelax", "VHS Batch: Play Relaxing/Entertainment Programmes"), nil, function() VHSQueue.start(S.MEDIA_KIND_RELAX) end)
+            end
+
             if sessionRunning then
                 context:addOption(T("ContextMenu_VHSQueue_MenuStop", "VHS Batch: Stop Playback"), nil, VHSQueue.stop)
             elseif hasTape then
                 context:addOption(T("ContextMenu_VHSQueue_MenuRetrieve", "VHS Batch: Retrieve Tape"), tv, VHSQueue.stop)
             end
 
+            context:addOption(T("ContextMenu_VHSQueue_MenuControl", "VHS Batch: Control Panel"), tv, VHSQueue.showControlPanel)
             context:addOption(T("ContextMenu_VHSQueue_MenuReconnect", "VHS Batch: Reconnect Hardware"), tv, reconnectHardware)
             context:addOption(T("ContextMenu_VHSQueue_MenuDiagnostics", "VHS Batch: Diagnostics"), tv, function(target) showScreen(T("ContextMenu_VHSQueue_DiagTitle", "VHS-BATCH Diagnostics"), stationStatus(target)) end)
             context:addOption(T("ContextMenu_VHSQueue_MenuReset", "VHS Batch: MASTER RESET (Reinstall)"), tv, masterReset)

@@ -1,5 +1,5 @@
 name=Time Scale Compensation
 id=TimeScaleCompensation
 description=Reference-day compensation for hunger, thirst, fatigue, calories, carbohydrates, lipids, protein and campfire/BBQ/fireplace fuel. Server-controlled parameters; 180 minutes represents one human 24-hour day.
-modversion=0.1.38
+modversion=0.1.39
 versionMin=42.0

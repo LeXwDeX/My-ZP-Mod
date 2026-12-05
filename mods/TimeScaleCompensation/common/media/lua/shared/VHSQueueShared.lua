@@ -216,6 +216,99 @@ function VHSQueueShared.isVHS(item)
     return string.find(VHSQueueShared.itemToken(item), "VHS", 1, true) ~= nil
 end
 
+-- Recorded-media VHS programs store their gameplay effects in the per-line
+-- `codes` field. Skill tapes grant a perk point or unlock a recipe; ordinary
+-- entertainment tapes only carry mood/status effects. MediaCategory is not
+-- sufficient here: both Retail-VHS and Home-VHS contain both kinds.
+VHSQueueShared.MEDIA_KIND_LEARN = "learn"
+VHSQueueShared.MEDIA_KIND_RELAX = "relax"
+VHSQueueShared.MEDIA_KIND_OTHER = "other"
+
+local MEDIA_SKILL_CODES = {
+    AIM = true, BLA = true, BUA = true, COO = true, CRP = true,
+    DOC = true, ELC = true, FIS = true, FKN = true, FOR = true,
+    FRM = true, HUS = true, LFT = true, MEC = true, MTL = true,
+    POT = true, REL = true, SBA = true, TAI = true, TRA = true,
+}
+
+local MEDIA_EFFECT_CODES = {
+    BOR = true, STS = true, FAT = true, PAN = true,
+}
+
+local mediaKindCache = {}
+
+local function mediaKindCacheKey(item)
+    local id = VHSQueueShared.safeCall(item, "getID")
+    if id == nil then id = VHSQueueShared.safeCall(item, "getIDUnique") end
+    if id == nil then id = VHSQueueShared.safeCall(item, "getItemID") end
+    if id == nil then return nil end
+    return tostring(id) .. ":" .. tostring(VHSQueueShared.safeCall(item, "getRecordedMediaIndex"))
+end
+
+local function readMediaKind(item)
+    local media = VHSQueueShared.mediaDataForItem(item)
+    if not media then return VHSQueueShared.MEDIA_KIND_OTHER end
+
+    local count = tonumber(VHSQueueShared.safeCall(media, "getLineCount")) or 0
+    if count <= 0 then return VHSQueueShared.MEDIA_KIND_OTHER end
+
+    -- Java exposes getLine(int) as a zero-based index. Probe once so a future
+    -- binding change cannot silently turn every tape into "other".
+    local start = 0
+    if not VHSQueueShared.safeCall(media, "getLine", 0) then start = 1 end
+
+    local hasBoredom = false
+    local hasSkill = false
+    local hasUnknown = false
+    for index = start, start + count - 1 do
+        local line = VHSQueueShared.safeCall(media, "getLine", index)
+        local codes = line and VHSQueueShared.safeCall(line, "getCodes") or ""
+        if type(codes) == "string" then
+            for code in string.gmatch(codes, "[^,]+") do
+                code = string.gsub(code, "^%s+", ""):gsub("%s+$", "")
+                local prefix = string.match(code, "^([A-Za-z]+)")
+                if prefix then
+                    prefix = string.upper(prefix)
+                    if prefix == "RCP" and string.find(code, "=", 1, true) then
+                        hasSkill = true
+                    elseif MEDIA_SKILL_CODES[prefix] then
+                        hasSkill = true
+                    elseif prefix == "BOR" then
+                        hasBoredom = true
+                    elseif MEDIA_EFFECT_CODES[prefix] then
+                        -- Mood/status effect; still entertainment.
+                    else
+                        hasUnknown = true
+                    end
+                end
+            end
+        end
+    end
+
+    if hasSkill then return VHSQueueShared.MEDIA_KIND_LEARN end
+    if hasBoredom and not hasUnknown then return VHSQueueShared.MEDIA_KIND_RELAX end
+    return VHSQueueShared.MEDIA_KIND_OTHER
+end
+
+function VHSQueueShared.mediaKind(item)
+    if not item then return VHSQueueShared.MEDIA_KIND_OTHER end
+    local key = mediaKindCacheKey(item)
+    if key and mediaKindCache[key] then return mediaKindCache[key] end
+    local kind = readMediaKind(item)
+    if key then mediaKindCache[key] = kind end
+    return kind
+end
+
+function VHSQueueShared.mediaKindLabelKey(kind)
+    if kind == VHSQueueShared.MEDIA_KIND_LEARN then return "IGUI_VHSQueue_KindLearn" end
+    if kind == VHSQueueShared.MEDIA_KIND_RELAX then return "IGUI_VHSQueue_KindRelax" end
+    return "IGUI_VHSQueue_KindOther"
+end
+
+function VHSQueueShared.mediaKindLabel(kind)
+    return VHSQueueShared.text(VHSQueueShared.mediaKindLabelKey(kind), kind or "other")
+end
+
 VHSQueueShared.INSTALL_ITEMS = {
     { key = "powerBar",     label = "Power Bar",         labelKey = "ContextMenu_VHSQueue_ItemPowerBar",     match = {"BASEPOWERBAR"} },
     { key = "receiver",     label = "Radio Receiver",    labelKey = "ContextMenu_VHSQueue_ItemReceiver",     match = {"RADIORECEIVER"} },

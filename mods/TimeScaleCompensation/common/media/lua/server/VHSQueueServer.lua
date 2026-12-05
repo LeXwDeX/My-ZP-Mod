@@ -16,6 +16,8 @@ local linkedStorage = S.linkedStorage
 local inventoryItems = S.inventoryItems
 local isVHS = S.isVHS
 local mediaItemId = S.mediaItemId
+local mediaKind = S.mediaKind
+local mediaKindLabel = S.mediaKindLabel
 local installationParts = S.installationParts
 local hasElectricalLevelOne = S.hasElectricalLevelOne
 local playerFinishedVHS = S.playerFinishedVHS
@@ -253,6 +255,20 @@ local function batchReply(player, success, message, running)
     })
 end
 
+local function sendBatchState(session)
+    if not session or not playerOnline(session.player) then return end
+    sendServerCommand(session.player, "VHSQueue", "batchState", {
+        category = session.category,
+        phase = session.phase,
+        paused = session.paused == true,
+        pauseAfterCurrent = session.pauseAfterCurrent == true,
+        index = session.index,
+        total = #session.ids,
+        currentId = session.currentId,
+        currentName = session.currentName,
+    })
+end
+
 local function batchHardware(tv)
     local data = safeCall(tv, "getDeviceData")
     local storage = linkedStorage(tv)
@@ -273,10 +289,10 @@ local function batchHardware(tv)
     return data, container
 end
 
-local function queuedVhsIds(player, container)
+local function queuedVhsIds(player, container, category)
     local ids = {}
     for _, item in ipairs(inventoryItems(container)) do
-        if isVHS(item) and not playerFinishedVHS(player, item) then
+        if isVHS(item) and mediaKind(item) == category and not playerFinishedVHS(player, item) then
             local id = mediaItemId(item)
             if id then ids[#ids + 1] = tostring(id) end
         end
@@ -329,6 +345,10 @@ local function stopBatch(player, args)
 end
 
 local function startBatch(player, args)
+    local category = tostring(args.category or "")
+    if category ~= S.MEDIA_KIND_LEARN and category ~= S.MEDIA_KIND_RELAX then
+        return batchReply(player, false, S.text("IGUI_VHSQueue_SrvCategoryInvalid", "Unknown VHS programme category."))
+    end
     local tx, ty, tz = tonumber(args.tvX), tonumber(args.tvY), tonumber(args.tvZ)
     local tv = findObjectAt(tx, ty, tz, isStationTv)
     if not tv or not isInstalledMarker(tv) then
@@ -343,13 +363,27 @@ local function startBatch(player, args)
     local data, container, reason = batchHardware(tv)
     if not data then return batchReply(player, false, reason) end
     if safeCall(data, "hasMedia") then return batchReply(player, false, S.text("IGUI_VHSQueue_SrvVcrHasTape", "TV/VCR already contains another tape.")) end
-    local ids = queuedVhsIds(player, container)
-    if #ids == 0 then return batchReply(player, false, S.text("IGUI_VHSQueue_SrvNoUnwatchedLinked", "VHS Batch found no unwatched tapes in the linked storage.")) end
-    local session = { player = player, tvX = tx, tvY = ty, tvZ = tz, ids = ids, index = 1 }
+    local ids = queuedVhsIds(player, container, category)
+    if #ids == 0 then
+        return batchReply(player, false, S.text("IGUI_VHSQueue_SrvNoKindTapes", "VHS Batch found no unwatched tapes in the selected programme category."))
+    end
+    local session = {
+        player = player,
+        tvX = tx, tvY = ty, tvZ = tz,
+        ids = ids,
+        index = 1,
+        category = category,
+        paused = false,
+        pauseAfterCurrent = false,
+        pendingJump = nil,
+    }
     schedulePhase(session, "insert", INITIAL_INSERT_DELAY_MS)
     batchSessions[key] = session
     enableBatchProcessing()
-    batchReply(player, true, string.format(S.text("IGUI_VHSQueue_SrvStarted", "VHS Batch started with %d unwatched tape(s)."), #ids), true)
+    sendBatchState(session)
+    batchReply(player, true, string.format(
+        S.text("IGUI_VHSQueue_SrvStartedKind", "%s batch started with %d unwatched tape(s)."),
+        mediaKindLabel(category), #ids), true)
 end
 
 local function finishBatch(key, session, success, message)
@@ -387,6 +421,7 @@ processBatchSessions = function()
                 if not data then
                     finishBatch(key, session, false, S.text("IGUI_VHSQueue_SrvReasonPrefix", "VHS Batch stopped: ") .. reason)
                 elseif session.readyAt and now < session.readyAt then
+                elseif session.phase == "paused" then
                 elseif session.phase == "insert" then
                     if safeCall(data, "hasMedia") then
                         finishBatch(key, session, false, S.text("IGUI_VHSQueue_SrvVcrHasTapeStopped", "VHS Batch stopped: TV/VCR contains another tape."))
@@ -406,7 +441,10 @@ processBatchSessions = function()
                                     restoreItem(sourceContainer, tape)
                                     finishBatch(key, session, false, S.text("IGUI_VHSQueue_SrvInsertFailed", "VHS Batch stopped: server could not insert the tape."))
                                 else
+                                    session.currentId = session.ids[session.index]
+                                    session.currentName = safeCall(tape, "getName") or ""
                                     schedulePhase(session, "start", START_PLAYBACK_DELAY_MS)
+                                    sendBatchState(session)
                                     print("[VHSQueue] Server inserted tape " .. tostring(session.index) .. "/" .. tostring(#session.ids))
                                 end
                             end
@@ -415,10 +453,12 @@ processBatchSessions = function()
                 elseif session.phase == "start" then
                     safeCall(data, "StartPlayMedia")
                     schedulePhase(session, "playing", PLAYBACK_SETTLE_DELAY_MS)
+                    sendBatchState(session)
                     print("[VHSQueue] Server started tape " .. tostring(session.index) .. "/" .. tostring(#session.ids))
                 elseif session.phase == "playing" then
                     if not safeCall(data, "isPlayingMedia") then
                         schedulePhase(session, "eject", EJECT_DELAY_MS)
+                        sendBatchState(session)
                     end
                 elseif session.phase == "eject" then
                     if safeCall(data, "isPlayingMedia") then safeCall(data, "StopPlayMedia") end
@@ -426,9 +466,46 @@ processBatchSessions = function()
                     if safeCall(data, "hasMedia") then
                         finishBatch(key, session, false, S.text("IGUI_VHSQueue_SrvReturnFailed", "VHS Batch stopped: server could not return the tape to storage."))
                     else
-                        session.index = session.index + 1
-                        schedulePhase(session, "insert", NEXT_TAPE_DELAY_MS)
-                        if session.index > #session.ids then finishBatch(key, session, true, S.text("IGUI_VHSQueue_SrvComplete", "VHS Batch complete.")) end
+                        local action = session.pendingJump
+                        session.pendingJump = nil
+                        session.currentId = nil
+                        session.currentName = nil
+
+                        if action == "prev" then
+                            session.index = math.max(1, session.index - 1)
+                            session.paused = false
+                            session.pauseAfterCurrent = false
+                            schedulePhase(session, "insert", NEXT_TAPE_DELAY_MS)
+                            sendBatchState(session)
+                        elseif action == "next" then
+                            session.index = session.index + 1
+                            session.paused = false
+                            session.pauseAfterCurrent = false
+                            if session.index > #session.ids then
+                                finishBatch(key, session, true, S.text("IGUI_VHSQueue_SrvComplete", "VHS Batch complete."))
+                            else
+                                schedulePhase(session, "insert", NEXT_TAPE_DELAY_MS)
+                                sendBatchState(session)
+                            end
+                        elseif session.pauseAfterCurrent then
+                            session.pauseAfterCurrent = false
+                            session.index = session.index + 1
+                            if session.index > #session.ids then
+                                finishBatch(key, session, true, S.text("IGUI_VHSQueue_SrvComplete", "VHS Batch complete."))
+                            else
+                                session.paused = true
+                                session.phase = "paused"
+                                sendBatchState(session)
+                            end
+                        else
+                            session.index = session.index + 1
+                            if session.index > #session.ids then
+                                finishBatch(key, session, true, S.text("IGUI_VHSQueue_SrvComplete", "VHS Batch complete."))
+                            else
+                                schedulePhase(session, "insert", NEXT_TAPE_DELAY_MS)
+                                sendBatchState(session)
+                            end
+                        end
                     end
                 end
             end
@@ -503,6 +580,11 @@ local function masterReset(player, args)
         if safeCall(data, "isPlayingMedia") then safeCall(data, "StopPlayMedia") end
         safeCall(data, "removeMediaItem", containerOf(storage))
     end
+    local key = batchKey(tv)
+    if key and batchSessions[key] then
+        batchSessions[key] = nil
+        disableBatchProcessingIfIdle()
+    end
     local pc = linkedComputer(tv)
     if pc then
         local pcData = getModData(pc)
@@ -522,6 +604,83 @@ local function masterReset(player, args)
     stationResult(player, true, S.text("IGUI_VHSQueue_SrvResetDone", "MASTER RESET complete. VHSQueue has returned to factory state; install it again to use this TV."), tv, "masterReset")
 end
 
+local function controlBatch(player, args)
+    local tx, ty, tz = tonumber(args.tvX), tonumber(args.tvY), tonumber(args.tvZ)
+    local tv = findObjectAt(tx, ty, tz, isStationTv)
+    if not tv or not isInstalledMarker(tv) then
+        return batchReply(player, false, S.text("IGUI_VHSQueue_SrvNotStation", "This television is not configured as a VHSQueue station."))
+    end
+    if not isNearStation(player, tv) then
+        return batchReply(player, false, S.text("IGUI_VHSQueue_SrvMoveCloser", "Move closer to the VHSQueue station."))
+    end
+    local key = batchKey(tv)
+    local session = key and batchSessions[key]
+    if not session then
+        return batchReply(player, false, S.text("IGUI_VHSQueue_SrvNoSession", "No VHS Batch session is running on this TV."))
+    end
+    if not samePlayer(player, session.player) then
+        return batchReply(player, false, S.text("IGUI_VHSQueue_SrvOnlyStarter", "Only the player who started this VHS Batch can control it."))
+    end
+
+    local action = tostring(args.action or "")
+    if action == "pause" then
+        if session.phase == "paused" then return end
+        if session.phase == "playing" or session.phase == "start" or session.phase == "eject" then
+            session.pauseAfterCurrent = true
+            sendBatchState(session)
+            return
+        end
+        session.paused = true
+        session.phase = "paused"
+        sendBatchState(session)
+        return
+    end
+
+    if action == "resume" then
+        if session.phase == "paused" then
+            session.paused = false
+            session.pauseAfterCurrent = false
+            schedulePhase(session, "insert", NEXT_TAPE_DELAY_MS)
+            sendBatchState(session)
+        elseif session.pauseAfterCurrent then
+            session.pauseAfterCurrent = false
+            sendBatchState(session)
+        end
+        return
+    end
+
+    if action ~= "next" and action ~= "previous" then
+        return batchReply(player, false, S.text("IGUI_VHSQueue_SrvControlUnknown", "Unknown VHS Batch control action."))
+    end
+
+    local hasCurrent = session.phase == "playing" or session.phase == "start" or session.phase == "eject"
+    if not hasCurrent then
+        if action == "previous" then
+            if session.index <= 1 then return end
+            session.index = session.index - 1
+        else
+            session.index = session.index + 1
+        end
+        session.paused = false
+        session.pauseAfterCurrent = false
+        if session.index > #session.ids then
+            return finishBatch(key, session, true, S.text("IGUI_VHSQueue_SrvComplete", "VHS Batch complete."))
+        end
+        schedulePhase(session, "insert", NEXT_TAPE_DELAY_MS)
+        sendBatchState(session)
+        return
+    end
+
+    if action == "previous" and session.index <= 1 then return end
+    session.pendingJump = action
+    session.paused = false
+    session.pauseAfterCurrent = false
+    if session.phase ~= "eject" then
+        schedulePhase(session, "eject", 1)
+    end
+    sendBatchState(session)
+end
+
 Events.OnClientCommand.Add(function(module, command, player, args)
     args = args or {}
     if module == "VHSQueue" then
@@ -535,6 +694,8 @@ Events.OnClientCommand.Add(function(module, command, player, args)
             startBatch(player, args)
         elseif command == "stopBatch" then
             stopBatch(player, args)
+        elseif command == "batchControl" then
+            controlBatch(player, args)
         end
     end
 end)

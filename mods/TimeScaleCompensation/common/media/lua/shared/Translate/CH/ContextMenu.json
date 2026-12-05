@@ -3,7 +3,6 @@
   "ContextMenu_VHSQueue_DiagTitle": "VHS 批次播放診斷",
   "ContextMenu_VHSQueue_MenuCheck": "VHS 批次播放：檢查安裝條件",
   "ContextMenu_VHSQueue_MenuInstall": "安裝 VHS 批次播放程式",
-  "ContextMenu_VHSQueue_MenuStart": "VHS 批次播放：開始播放",
   "ContextMenu_VHSQueue_MenuStop": "VHS 批次播放：停止播放",
   "ContextMenu_VHSQueue_MenuRetrieve": "VHS 批次播放：取回錄影帶",
   "ContextMenu_VHSQueue_MenuReconnect": "VHS 批次播放：重新連接硬體",
@@ -21,5 +20,8 @@
   "ContextMenu_VHSQueue_ReqElectrical": "電氣等級 1",
   "ContextMenu_VHSQueue_ReqStorage": "電視所在格的儲物容器",
   "ContextMenu_VHSQueue_ReqComputer": "附近的桌上型電腦",
-  "ContextMenu_VHSQueue_ServerMissing": "無法安裝程式。缺少："
+  "ContextMenu_VHSQueue_ServerMissing": "無法安裝程式。缺少：",
+  "ContextMenu_VHSQueue_MenuControl": "VHS 批次播放：控制台",
+  "ContextMenu_VHSQueue_MenuStartLearn": "VHS 批次播放：播放學習/加成類節目",
+  "ContextMenu_VHSQueue_MenuStartRelax": "VHS 批次播放：播放解悶/娛樂類節目"
 }
