@@ -45,6 +45,55 @@ local function findItemById(container, id, depth)
     return nil
 end
 
+local function playerRoots(playerNum)
+    local player = getSpecificPlayer(playerNum)
+    if not player then
+        return nil
+    end
+    local roots = { player:getInventory() }
+    local loot = getPlayerLoot(playerNum)
+    if loot and loot.inventoryPane and loot.inventoryPane.inventory then
+        roots[#roots + 1] = loot.inventoryPane.inventory
+    end
+    return roots
+end
+
+-- A bag moved into a vehicle trunk keeps its old client-side container tree.
+-- The vehicle AddItem packet only announces the bag itself, not the items
+-- inside it. Request a fresh snapshot of the moved bag and redraw the pane.
+local function requestBagSync(playerNum, bagIds)
+    if type(bagIds) ~= "table" or #bagIds == 0 then
+        return
+    end
+    local roots = playerRoots(playerNum)
+    if not roots then
+        return
+    end
+    for _, rawId in ipairs(bagIds) do
+        local bagId = tonumber(rawId) or rawId
+        local bag
+        for _, root in ipairs(roots) do
+            if root then
+                bag = findItemById(root, bagId, 0)
+                if bag then
+                    break
+                end
+            end
+        end
+        if bag and bag.getInventory then
+            local okInv, inv = pcall(function() return bag:getInventory() end)
+            if okInv and inv then
+                if inv.requestSync then
+                    pcall(function() inv:requestSync() end)
+                end
+                if inv.setDrawDirty then
+                    pcall(function() inv:setDrawDirty(true) end)
+                end
+            end
+        end
+    end
+end
+
 -- Server-side GameServer drops RemoveInventoryItemFromContainer packets when the
 -- source is a bag with no parent/world object (vehicle trunk cooler, nested
 -- bag). The bag keeps a ghost item locally, so every later drag uses a stale
@@ -54,14 +103,9 @@ local function applyRemovedBags(playerNum, removedBags)
     if type(removedBags) ~= "table" then
         return
     end
-    local player = getSpecificPlayer(playerNum)
-    if not player then
+    local roots = playerRoots(playerNum)
+    if not roots then
         return
-    end
-    local roots = { player:getInventory() }
-    local loot = getPlayerLoot(playerNum)
-    if loot and loot.inventoryPane and loot.inventoryPane.inventory then
-        roots[#roots + 1] = loot.inventoryPane.inventory
     end
 
     for _, entry in ipairs(removedBags) do
@@ -76,20 +120,23 @@ local function applyRemovedBags(playerNum, removedBags)
             end
         end
         if bag and bag.getInventory then
-            local inv = bag:getInventory()
-            for _, id in ipairs(entry.ids or {}) do
-                local item = inv:getItemById(tonumber(id) or id)
-                if item then
-                    inv:DoRemoveItem(item)
+            local okInv, inv = pcall(function() return bag:getInventory() end)
+            if okInv and inv then
+                for _, id in ipairs(entry.ids or {}) do
+                    local item = inv:getItemById(tonumber(id) or id)
+                    if item then
+                        inv:DoRemoveItem(item)
+                    end
                 end
             end
         end
     end
 end
 
-local function refreshPlayer(playerNum, playerId, force)
+local function refreshPlayer(playerNum, playerId, force, bagIds)
     local player = getSpecificPlayer(playerNum)
     if player and player:getOnlineID() == playerId then
+        requestBagSync(playerNum, bagIds)
         refreshPage(getPlayerInventory(playerNum), force)
         refreshPage(getPlayerLoot(playerNum), force)
     end
@@ -101,12 +148,12 @@ local function onTick()
     for playerNum, refresh in pairs(pending) do
         if tick >= refresh.settleAt or tick >= refresh.deadline then
             pending[playerNum] = nil
-            refreshPlayer(playerNum, refresh.playerId, refresh.force)
+            refreshPlayer(playerNum, refresh.playerId, refresh.force, refresh.bagIds)
         else
             hasPending = true
             if refresh.first then
                 refresh.first = false
-                refreshPlayer(playerNum, refresh.playerId, refresh.force)
+                refreshPlayer(playerNum, refresh.playerId, refresh.force, refresh.bagIds)
             end
         end
     end
@@ -117,13 +164,33 @@ local function onTick()
     end
 end
 
+local function mergeBagIds(refresh, bagIds)
+    if type(bagIds) ~= "table" or #bagIds == 0 then
+        return
+    end
+    refresh.bagIds = refresh.bagIds or {}
+    for _, id in ipairs(bagIds) do
+        local seen = false
+        for _, existing in ipairs(refresh.bagIds) do
+            if existing == id then
+                seen = true
+                break
+            end
+        end
+        if not seen then
+            refresh.bagIds[#refresh.bagIds + 1] = id
+        end
+    end
+end
+
 Events.OnServerCommand.Add(function(module, command, args)
     if module ~= "MyZombieTweaks" or command ~= "containerResync" or not args then
         return
     end
 
     local hasBags = args.removedBags and #args.removedBags > 0
-    if not args.force and not hasBags then
+    local hasContainers = type(args.containers) == "table" and #args.containers > 0
+    if not args.force and not hasBags and not hasContainers then
         -- Explicit add/remove packets already updated the panes; rebuilding the
         -- whole inventory after every drag was showing up as frame stutter.
         return
@@ -137,6 +204,11 @@ Events.OnServerCommand.Add(function(module, command, args)
             if not refresh or refresh.playerId ~= args.playerId then
                 refresh = { playerId = args.playerId, force = args.force and true or false, first = true, deadline = tick + MAX_WAIT_TICKS }
                 pending[playerNum] = refresh
+            elseif args.force then
+                refresh.force = true
+            end
+            if hasContainers then
+                mergeBagIds(refresh, args.containers)
             end
             -- Packets may still be in flight when the Lua command arrives.
             -- Do a next-tick redraw and another once the batch has settled.
@@ -149,3 +221,58 @@ Events.OnServerCommand.Add(function(module, command, args)
         end
     end
 end)
+
+-- Normal ISInventoryTransferAction is still used for single-item drags and
+-- fallbacks. YAII batches use the server command above, but a bag moved by the
+-- vanilla action also needs its nested inventory snapshot refreshed.
+local function scheduleContainerRefresh(playerNum, bagId)
+    local player = getSpecificPlayer(playerNum)
+    if not player or not bagId then
+        return
+    end
+    local playerId = player:getOnlineID()
+    local refresh = pending[playerNum]
+    if not refresh or refresh.playerId ~= playerId then
+        refresh = { playerId = playerId, force = false, first = true, deadline = tick + MAX_WAIT_TICKS }
+        pending[playerNum] = refresh
+    end
+    mergeBagIds(refresh, { bagId })
+    refresh.first = true
+    refresh.settleAt = tick + SETTLE_TICKS
+    if not listening then
+        listening = true
+        Events.OnTick.Add(onTick)
+    end
+end
+
+local function installTransferHook()
+    if MZTContainerTransferHookInstalled then
+        return
+    end
+    if type(ISInventoryTransferAction) ~= "table" or type(ISInventoryTransferAction.perform) ~= "function" then
+        return
+    end
+    MZTContainerTransferHookInstalled = true
+    local originalPerform = ISInventoryTransferAction.perform
+    ISInventoryTransferAction.perform = function(self, ...)
+        local item = self and self.item
+        local a, b, c = originalPerform(self, ...)
+        if item and item.getCategory then
+            local okCat, category = pcall(function() return item:getCategory() end)
+            if okCat and category == "Container" then
+                local character = self and self.character
+                local playerNum = character and character.getPlayerNum and character:getPlayerNum()
+                if playerNum then
+                    local okId, bagId = pcall(function() return item:getID() end)
+                    if okId and bagId then
+                        scheduleContainerRefresh(playerNum, bagId)
+                    end
+                end
+            end
+        end
+        return a, b, c
+    end
+    print("[MyZombieTweaks] container transfer refresh installed")
+end
+
+Events.OnGameStart.Add(installTransferHook)

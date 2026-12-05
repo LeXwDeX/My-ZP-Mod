@@ -1,5 +1,5 @@
 --[[
-    MyZombieTweaks 0.2.3 - vehicle alternator charging boost.
+    MyZombieTweaks 0.2.4 - vehicle alternator charging boost.
 
     Vanilla Build 42.22.2 charges a running vehicle battery by
     0.001 usedDelta per game minute in Vehicles.Update.Battery

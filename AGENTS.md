@@ -443,7 +443,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ### 7.1 版本
 
 - 行为变更升 `mod.info` 的 `modversion`；客户端包名带版本和修订号。
-- 当前线：`MyZombieTweaks 0.2.3`；翻译修订包可用 `0.2.3-rN`。
+- 当前线：`MyZombieTweaks 0.2.4`；翻译修订包可用 `0.2.4-rN`。
 - 交付前读回 `mod.info`，确认版本和包名一致。
 
 ### 7.2 构建客户端包
@@ -468,7 +468,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 默认**只部署，不重启**。
 - 需要重启时，先按 `ZombieProject/AGENTS.md` 第 0 节：确认 0 人 → `save` → 备份 → 重启 → 验证 `SERVER STARTED`、`loadMods`、0 ERROR/Exception、RCON 正常。
 - 启动验收必须看**本次新启动**的日志：记录容器 `StartedAt` 或用日志行号偏移；不要用 `docker logs --since 10m` 的旧 `SERVER STARTED` 误判成功。
-- 启动后同时核对宿主机两处目录和容器内两处目录的 `common/mod.info`，并确认 `YAII batch synchronization active (0.2.2)`；只看宿主机文件不够。
+- 启动后同时核对宿主机两处目录和容器内两处目录的 `common/mod.info`，并确认 `YAII batch synchronization active (0.2.4)`；只看宿主机文件不够。
 - 用户说“不要重启”时，明确报告“服务端未重启，仍在运行”；不要偷偷重启。
 - 用户说“重启and更新”时，才执行重启流程。
 
@@ -492,7 +492,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ## 8. 本项目固定事实（执行前以现场为准）
 
-> **改名说明（2026-12-05）**：MOD 显示名改为 **My Zombie Tweaks**，ID 改为 `MyZombieTweaks`，版本从 `0.2.0` 起；当前 `0.2.2`。历史记录、旧 zip 和旧日志中的 `TimeScaleCompensation` 均指同一 MOD。2026-12-05 21:32 CST 完成改名部署，22:55/22:59 CST 又部署了 0.2.1/0.2.2。
+> **改名说明（2026-12-05）**：MOD 显示名改为 **My Zombie Tweaks**，ID 改为 `MyZombieTweaks`，版本从 `0.2.0` 起；当前源码 `0.2.4`。历史记录、旧 zip 和旧日志中的 `TimeScaleCompensation` 均指同一 MOD。2026-12-05 21:32 CST 完成改名部署，22:55/22:59 CST 又部署了 0.2.1/0.2.2；0.2.3/0.2.4 尚未部署。
 
 ### 8.1 路径和主机
 
@@ -509,14 +509,15 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ### 8.2 当前 MOD 事实
 
-- 当前工作区版本：`MyZombieTweaks 0.2.3`（以 `mod.info` 为准）。
-- 正式服线上版本：`MyZombieTweaks 0.2.2`（2026-12-05 22:59 CST 部署并启动；容器 `StartedAt=2026-12-05T14:59:08Z`）。`0.2.3` 已准备好，待 0 人时部署。
+- 当前工作区版本：`MyZombieTweaks 0.2.4`（以 `mod.info` 为准）。
+- 正式服线上版本：`MyZombieTweaks 0.2.2`（2026-12-05 22:59 CST 部署并启动；容器 `StartedAt=2026-12-05T14:59:08Z`）。`0.2.4` 已准备好，包含 0.2.3 的 CSN/WaterPipes 修复，待 0 人时部署。
 - 0.1.40 已于 2026-12-05 由用户实机测试通过：控制台页码/按钮、滚轮方向、服务端消息汉化均正常。
 - 0.1.41 新增 `server/TimeScaleVehicleBattery.lua`：在 `Build42ConsoleFixes` 之后包装 `Vehicles.Update.Battery`，引擎运转时额外追加 2 个原版速率单位（原版无附件负载时名义总计 **3 倍**，即 `0.003/游戏分钟`）；车灯/收音机/暖风/GPS/自驾仍按各自逻辑耗电，原有的附件折减不会被关闭。客户端无 UI 改动，但服务端 Lua 版必须整包同版本。
 - 0.2.1：补齐 SimpleSuppressors 右键菜单 CN/CH 的 `Menu/Attach/Remove/Replace/Attaching/Removing`；新增 `client/SimpleSuppressorsFix.lua`，修复拆除消音器时枪在嵌套背包/背带/附近容器导致 `containsID()` 静默失败的问题。
 - 0.2.2：新增 `client/AnimalTrailerFix.lua`，修复原版 `ISVehicleMenu.onRemoveAnimalFromTrailer` 丢失 `animal` 参数、导致「从拖车中移除动物」点击无反应的问题（牛等所有动物）。
 - 0.2.3：新增 `server/CSNConditionFix.lua`，包装 `CSNInventory.describe()`；原版 `InventoryItem` 默认 `conditionMax=10`，CSN 对所有 `conditionMax>0` 的物品显示「耐久 10/10」，微波炉/食物/材料等普通物品也中招。仅保留 HandWeapon、Clothing、车辆部件和 `SHOW_CONDITION` 标签物品的耐久字段。
 - 0.2.3：新增 `shared/WaterPipesRefresh.lua`，扩展水槽 sprite 名单，扫描 `getChildSprites()` 子贴图，并提供右键「刷新水槽 (WaterPipes)」；解决台面水槽只被 `square:getObjects()` 扫描而无法登记的问题。
+- 0.2.4：库存嵌套容器同步修复。服务端在 YAII 批次中记录实际移动的 `Container` 物品 ID，随 `containerResync` 下发 `containers`；客户端按 ID 找到背包并调用 `InventoryContainer:requestSync()`，再重建玩家/战利品面板。另包装 `ISInventoryTransferAction.perform()` 覆盖原版拖拽路径，只对容器物品触发，下一 tick 和稳定后刷新。用于修复「背包放进车辆后备箱后内容不刷新，丢地上再捡起才恢复」。
 - VHS Queue 已并入 MyZombieTweaks：`shared/VHSQueueShared.lua`、`server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`、`client/VHSQueue/VHSQueueContext.lua`、`client/VHSQueue/VHSQueueControlPanel.lua`。
 - 服务端不再加载工坊 `VHSQueue` / `3781912830`。
 - 电视 UI 右侧 `PLAYBACK LIST` 已于 0.1.38 移除；0.1.39 起使用独立「VHS 批量播放控制台」，0.1.40 修复页码/按钮遮挡和滚轮方向；服务端消息通过 `messageKey` 由客户端按当前语言显示。

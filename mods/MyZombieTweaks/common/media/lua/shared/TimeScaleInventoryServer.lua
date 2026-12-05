@@ -463,6 +463,7 @@ end
 -- leave the batch half applied.
 local function moveItems(player, src, dest, ids)
     local items = {}
+    local movedItems = {}
     for itemId in pairs(ids) do
         local okItem, item = pcall(function() return src:getItemById(itemId) end)
         if okItem and item then
@@ -528,14 +529,15 @@ local function moveItems(player, src, dest, ids)
             break
         end
         moved = moved + 1
+        movedItems[#movedItems + 1] = item
     end
-    return moved
+    return moved, movedItems
 end
 
-local function resyncPlayers(player, removedBags, force)
+local function resyncPlayers(player, removedBags, force, movedContainers)
     local players = getOnlinePlayers and getOnlinePlayers() or nil
     if not players then
-        sendServerCommand(player, MODULE, "containerResync", { playerId = player:getOnlineID(), removedBags = removedBags, force = force and true or false })
+        sendServerCommand(player, MODULE, "containerResync", { playerId = player:getOnlineID(), removedBags = removedBags, containers = movedContainers, force = force and true or false })
         return
     end
 
@@ -550,7 +552,7 @@ local function resyncPlayers(player, removedBags, force)
                 send = dx <= 15 and dy <= 15
             end
             if send then
-                sendServerCommand(p, MODULE, "containerResync", { playerId = p:getOnlineID(), removedBags = removedBags, force = force and true or false })
+                sendServerCommand(p, MODULE, "containerResync", { playerId = p:getOnlineID(), removedBags = removedBags, containers = movedContainers, force = force and true or false })
             end
         end
     end
@@ -585,6 +587,7 @@ local function handleBatch(handler, module, command, player, args)
     end
 
     local uncertain = false
+    local movedContainers = {}
     local ok, err = pcall(function()
         local dest, destOurs = resolveContainer(player, args.dest)
         if not destOurs then
@@ -611,9 +614,18 @@ local function handleBatch(handler, module, command, player, args)
         for _ in pairs(ids) do
             requested = requested + 1
         end
-        local moved = moveItems(player, src, dest, ids)
+        local moved, movedItems = moveItems(player, src, dest, ids)
         if moved < requested then
             uncertain = true
+        end
+        for _, item in ipairs(movedItems or {}) do
+            local okCat, category = pcall(function() return item:getCategory() end)
+            if okCat and category == "Container" then
+                movedContainers[#movedContainers + 1] = item:getID()
+            end
+        end
+        if #movedContainers > 0 then
+            logLimited("moved-containers", "bag resync requested for " .. tostring(#movedContainers) .. " moved container(s)")
         end
         return true
     end)
@@ -649,11 +661,12 @@ local function handleBatch(handler, module, command, player, args)
             removedBags[#removedBags + 1] = { bagId = bagItem:getID(), ids = bagIds }
         end
     end
-    resyncPlayers(player, removedBags, uncertain)
+    resyncPlayers(player, removedBags, uncertain, movedContainers)
 
     if not ok then
         error(err, 0)
     end
+    return true
 end
 
 interceptRegistration = function(handler)
@@ -669,7 +682,7 @@ interceptRegistration = function(handler)
         addHandler(function(module, command, player, args)
             return handleBatch(handler, module, command, player, args)
         end)
-        print("[MyZombieTweaks:Inventory] YAII batch synchronization active (0.2.3)")
+        print("[MyZombieTweaks:Inventory] YAII batch synchronization active (0.2.4)")
     else
         return addHandler(handler)
     end

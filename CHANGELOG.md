@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.4
+
+- 修复背包/容器移入车辆后备箱后内容不刷新：YAII 批量转移的服务端路径现在会
+  记录本批次实际移动的 `Container` 物品，并在 `containerResync` 中带上
+  `containers` 列表；客户端按物品 ID 找到背包后调用其 `InventoryContainer:requestSync()`，
+  再重建玩家/战利品面板。
+- 兼容原版 `ISInventoryTransferAction`：包装 `perform()`，移动的是容器物品时
+  在下一 tick 和批次稳定后各刷新一次；覆盖 YAII 批量路径之外的普通拖拽/回退路径。
+- 只请求容器快照和重绘 UI，不修改物品数据、堆叠或容器内容；服务端与客户端
+  仍须同版本，部署需重启。
+- 验证：`TimeScaleInventoryFix.lua` 与 `TimeScaleInventoryServer.lua` 均通过
+  `luac5.1 -p`；容器客户端 mock 输出 `CONTAINER_SYNC_MOCK_OK`；服务端 YAII
+  批次 mock 输出 `INVENTORY_SERVER_MOCK_OK containers=100`。
+
 ## 0.2.3
 
 - 修复 CSN Storage Network 对普通物品显示假耐久：Build 42 的

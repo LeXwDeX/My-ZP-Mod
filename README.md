@@ -13,7 +13,7 @@
 | 数值缩放 | 参考日比例：营养消耗、火源燃料、食物治疗计时器 | `server/TimeScaleFire.lua`、`client/TimeScaleStats.lua` |
 | 数值微调 | 饥饿/口渴基础增量 ÷5；车辆电瓶 3 倍充电；WaterPipes 水泵消耗按发电机比例缩放 | `shared/TimeScaleGlobals.lua`、`server/TimeScaleVehicleBattery.lua`、`server/TimeScaleWaterPumpFix.lua` |
 | 汉化补丁 | 物品/配方/流体/UI/右键菜单、What It Does、Project Cook 熟食、杂志书籍、鱼/采集物/报纸、可移动物件 | `shared/Translate/*`、`client/WhatItDoesCN.lua`、`shared/TimeScale*Fix.lua` |
-| UI 修复 | 服装面板破洞红色、补丁黄色；库存拖拽后刷新；动物拖车右键移除；消音器拆除位置兼容；CSN 普通物品假耐久隐藏；WaterPipes 水槽右键刷新 | `client/GarmentHoleRed.lua`、`client/TimeScaleInventoryFix.lua`、`client/AnimalTrailerFix.lua`、`client/SimpleSuppressorsFix.lua`、`server/CSNConditionFix.lua`、`shared/WaterPipesRefresh.lua` |
+| UI 修复 | 服装面板破洞红色、补丁黄色；库存拖拽后刷新；容器移入后备箱后背包内容刷新；动物拖车右键移除；消音器拆除位置兼容；CSN 普通物品假耐久隐藏；WaterPipes 水槽右键刷新 | `client/GarmentHoleRed.lua`、`client/TimeScaleInventoryFix.lua`、`client/AnimalTrailerFix.lua`、`client/SimpleSuppressorsFix.lua`、`server/CSNConditionFix.lua`、`shared/WaterPipesRefresh.lua` |
 | 库存修复 | YAII 批量移动丢包/幽灵物品的服务端补偿与客户端重同步 | `shared/TimeScaleInventoryServer.lua`、`client/TimeScaleInventoryFix.lua` |
 | VHS | VHS 批量播放站点安装、分类队列、控制台、诊断、重置 | `client/VHSQueue/*`、`server/VHSQueueServer.lua`、`shared/VHSQueueShared.lua` |
 | 调试 | 沙盒 `DebugLog`，每 60 秒输出状态；分组件日志前缀 | 全 MOD |
@@ -109,6 +109,8 @@ B42 服务端在源容器是「没有父物体的背包」（车辆后备箱冷�
 - 服务端在 YAII 处理器外层做批量拦截，按 16 个一组发送；分组失败时退回逐件发送。
 - 服务端找不到目标背包时，在有限半径/深度/访问预算内做一次性回退解析，并短期缓存未解析背包，避免重复全图扫描。
 - 客户端收到 `containerResync` 后，从对应背包删除已移动的物品 ID，刷新背包页和容器页；需要时请求服务器完整重同步。
+- 0.2.4 起，服务端把本批次实际移动的 `Container` 物品 ID 一并下发；客户端调用该背包 `InventoryContainer:requestSync()`，解决「背包放进后备箱后，打开背包内容不刷新，必须丢到地上再捡起」的嵌套容器缓存问题。
+- 0.2.4 同时包装原版 `ISInventoryTransferAction.perform()`，覆盖 YAII 批量路径之外的普通拖拽；只对容器物品触发，下一 tick 和批次稳定后各刷新一次。
 - 日志限流，避免玩家反复拖拽刷屏。
 
 ## 7. VHS 批量播放
@@ -195,8 +197,8 @@ VHS 部分基于 VHS Queue 0.9.2 的 Lua 代码并入本 MOD，服务端不再�
 
 ## 版本与兼容
 
-- 当前源码版本：**0.2.3**（MOD ID `MyZombieTweaks`，显示名 `My Zombie Tweaks`）。
-- 正式服：2026-12-05 22:59 CST 已部署并启动 `0.2.2`；`0.2.3` 待部署。
+- 当前源码版本：**0.2.4**（MOD ID `MyZombieTweaks`，显示名 `My Zombie Tweaks`）。
+- 正式服：2026-12-05 22:59 CST 已部署并启动 `0.2.2`；`0.2.4` 待部署（包含 `0.2.3` 的 CSN/WaterPipes 修复）。
 - 目标游戏版本：Build 42（`versionMin=42.0`），当前正式服 42.22.2。
 - 服务端与客户端必须同版本；服务端 Lua 改动会导致旧客户端校验失败。
 - `0.1.x` 为原名 `TimeScaleCompensation` 的历史版本；历史 CHANGELOG 保留旧名。
@@ -211,7 +213,7 @@ mods/MyZombieTweaks/
   common/media/lua/
     client/
       TimeScaleStats.lua              # 客户端参数接收 + 食物治疗计时器
-      TimeScaleInventoryFix.lua       # 库存重同步
+      TimeScaleInventoryFix.lua       # 背包/容器重同步
       TimeScaleLiteratureFix.lua      # 杂志/书籍/漫画名
       TimeScaleMoveableNameFix.lua    # 可移动物件名
       GarmentHoleRed.lua              # 服装面板破洞/补丁颜色
