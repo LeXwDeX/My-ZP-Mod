@@ -36,11 +36,11 @@ factor = min(1, (MinutesPerDay / (ReferenceDayMinutes × Multiplier)) × GlobalS
 
 不受影响的内容：
 
-- 饥饿/口渴/疲劳的当前值同步、进食/饮水恢复、战斗与伤害。
+- 饥饿/口渴/疲劳的数值同步机制、进食/饮水恢复、战斗与伤害。
 - 火源点燃条件、燃料上限、火焰等级变化。
 - 营养的正向增加和食物提供的卡路里/营养值。
 
-实现上只在服务端启动时替换 `SCampfireSystem:lowerFuelAmount()`，营养按 250 ms 采样负增量，不做每帧全量扫描。
+实现上只在服务端启动时替换 `SCampfireSystem:lowerFuelAmount()`；营养在服务端 `OnPlayerUpdate` 中按前后差值缩放负增量，食物治疗计时器在客户端按 250 ms 采样，不做每帧全量扫描。
 
 ## 2. 生存常量微调
 

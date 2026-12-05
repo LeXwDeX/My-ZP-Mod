@@ -182,10 +182,10 @@ local function adjustNutrition(player, factor)
     scale("proteins", nutrition:getProteins(), function(value) nutrition:setProteins(value) end)
 end
 
--- Hunger, thirst and fatigue are scaled by the server-only ZomboidGlobals
--- constants in media/lua/shared/TimeScaleGlobals.lua. Do not add a second
--- per-update adjustment here: the server-side OnPlayerUpdate event is
--- client-only and never fires for remote players.
+-- Hunger and thirst are scaled once by the shared ZomboidGlobals constants in
+-- media/lua/shared/TimeScaleGlobals.lua. Do not add a second per-update
+-- adjustment for them here. Nutrition is adjusted in the OnPlayerUpdate hook
+-- installed below, after Nutrition.update() has run for the frame.
 
 local function logNutrition()
     if not params.debugLog then
