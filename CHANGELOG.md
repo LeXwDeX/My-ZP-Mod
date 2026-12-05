@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.6
+
+- 将原先独立分发的客户端补丁 **ProjectCookMicrowaveFix** 合并进 `MyZombieTweaks`；
+  不再单独维护第二个自研 MOD。
+- 修复 Project Cook 1.4.15 的微波炉/炉具开关：它改用
+  `ISToggleStoveAction`，但原版 `isValid()` 只检查 `getObjectIndex() ~= -1`；
+  世界物品或柜台子对象的微波炉可能返回 `-1`，动作随即取消（进度条一闪而过）。
+  新包装器仅在对象仍有有效 `getSquare()` 时放行，否则回退原版检查。
+- **不覆盖**原版 `ISMicrowaveUI:onClick`：它仍通过服务端
+  `setOvenParamsAndToggle` 提交计时器与温度，避免丢失设置。
+- 仅客户端 Lua；不改物品数据、配方或服务端存档。
+- 验证：`luac5.1 -p` 通过；mock 输出
+  `PROJECT_COOK_MICROWAVE_MOCK_OK original_calls=1`。
+
 ## 0.2.5
 
 - 修复水槽右键「刷新水槽」在部分客户端显示为 `74 (WaterPipes)`：不再把中文
