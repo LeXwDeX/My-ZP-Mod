@@ -509,6 +509,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 - 当前工作区版本：`TimeScaleCompensation 0.1.40`（以 `mod.info` 为准）。
 - 正式服线上版本：`TimeScaleCompensation 0.1.40`（2026-12-05 12:39 CST 部署并启动；两处目录与客户端包均为 0.1.40）。
+- 0.1.40 已于 2026-12-05 由用户实机测试通过：控制台页码/按钮、滚轮方向、服务端消息汉化均正常。
 - VHS Queue 已并入 TSC：`shared/VHSQueueShared.lua`、`server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`、`client/VHSQueue/VHSQueueContext.lua`、`client/VHSQueue/VHSQueueControlPanel.lua`。
 - 服务端不再加载工坊 `VHSQueue` / `3781912830`。
 - 电视 UI 右侧 `PLAYBACK LIST` 已于 0.1.38 移除；0.1.39 起使用独立「VHS 批量播放控制台」，0.1.40 修复页码/按钮遮挡和滚轮方向；服务端消息通过 `messageKey` 由客户端按当前语言显示。
