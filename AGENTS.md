@@ -428,7 +428,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ### 7.1 版本
 
 - 行为变更升 `mod.info` 的 `modversion`；客户端包名带版本和修订号。
-- 当前线：`TimeScaleCompensation 0.1.35`；翻译修订包可用 `0.1.35-rN`。
+- 当前线：`TimeScaleCompensation 0.1.39`；翻译修订包可用 `0.1.39-rN`。
 - 交付前读回 `mod.info`，确认版本和包名一致。
 
 ### 7.2 构建客户端包
@@ -445,12 +445,15 @@ local text = getText("ContextMenu_VHSQueue_Start")
   - `/DATA/AppData/ProjectZomboid/steam/Zomboid/mods/TimeScaleCompensation`
 - 文件属主保持 `999:982`。
 - 同步后读回关键文件，确认内容/版本正确；不能只看 `scp` 返回 0。
+- 旧版备份目录必须移到 `/DATA/Backup/ProjectZomboid/hermes/` 下，**不能留在 mods 扫描目录里**。PZ 会扫描到同 ID 的 `TimeScaleCompensation.old-*`，可能启动时加载旧版本（0.1.39 部署后曾复现 0.1.37 被加载）。
 - 服务端 Lua 改动后，客户端必须整包替换；否则 `Lua/script checksums do not match`。
 
 ### 7.4 重启
 
 - 默认**只部署，不重启**。
 - 需要重启时，先按 `ZombieProject/AGENTS.md` 第 0 节：确认 0 人 → `save` → 备份 → 重启 → 验证 `SERVER STARTED`、`loadMods`、0 ERROR/Exception、RCON 正常。
+- 启动验收必须看**本次新启动**的日志：记录容器 `StartedAt` 或用日志行号偏移；不要用 `docker logs --since 10m` 的旧 `SERVER STARTED` 误判成功。
+- 启动后同时核对宿主机两处目录和容器内两处目录的 `common/mod.info`，并确认 `YAII batch synchronization active (0.1.39)`；只看宿主机文件不够。
 - 用户说“不要重启”时，明确报告“服务端未重启，仍在运行”；不要偷偷重启。
 - 用户说“重启and更新”时，才执行重启流程。
 
@@ -489,10 +492,10 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ### 8.2 当前 MOD 事实
 
-- 当前版本：`TimeScaleCompensation 0.1.35`（以 `mod.info` 为准）。
-- VHS Queue 已并入 TSC：`shared/VHSQueueShared.lua`、`server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`、`client/VHSQueue/VHSQueueContext.lua`。
+- 当前版本：`TimeScaleCompensation 0.1.39`（以 `mod.info` 为准）。
+- VHS Queue 已并入 TSC：`shared/VHSQueueShared.lua`、`server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`、`client/VHSQueue/VHSQueueContext.lua`、`client/VHSQueue/VHSQueueControlPanel.lua`。
 - 服务端不再加载工坊 `VHSQueue` / `3781912830`。
-- 电视 UI 右侧 `PLAYBACK LIST` 在 `client/VHSTvPlaylist.lua`，仅安装 VHS 站点后显示。
+- 电视 UI 右侧 `PLAYBACK LIST` 已于 0.1.38 移除；0.1.39 使用独立「VHS 批量播放控制台」，支持分类列表、上一曲/下一曲、暂停队列。
 - 服务端和客户端必须同版本；服务端 Lua 改动会导致旧客户端校验失败。
 
 ### 8.3 翻译事实
