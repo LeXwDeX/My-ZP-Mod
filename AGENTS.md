@@ -443,7 +443,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ### 7.1 版本
 
 - 行为变更升 `mod.info` 的 `modversion`；客户端包名带版本和修订号。
-- 当前线：`MyZombieTweaks 0.2.6`；翻译修订包可用 `0.2.6-rN`。
+- 当前线：`MyZombieTweaks 0.2.7`；翻译修订包可用 `0.2.7-rN`。
 - 交付前读回 `mod.info`，确认版本和包名一致。
 
 ### 7.2 构建客户端包
@@ -492,7 +492,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ## 8. 本项目固定事实（执行前以现场为准）
 
-> **改名说明（2026-12-05）**：MOD 显示名改为 **My Zombie Tweaks**，ID 改为 `MyZombieTweaks`，版本从 `0.2.0` 起；当前源码 `0.2.6`、线上 `0.2.6`。历史记录、旧 zip 和旧日志中的 `TimeScaleCompensation` 均指同一 MOD。2026-12-05 21:32 CST 完成改名部署，22:55/22:59 CST 又部署了 0.2.1/0.2.2；2026-12-06 02:10 CST 部署 0.2.4，03:42 CST 部署 0.2.6。
+> **改名说明（2026-12-05）**：MOD 显示名改为 **My Zombie Tweaks**，ID 改为 `MyZombieTweaks`，版本从 `0.2.0` 起；当前源码 `0.2.7`、线上 `0.2.6`。历史记录、旧 zip 和旧日志中的 `TimeScaleCompensation` 均指同一 MOD。2026-12-05 21:32 CST 完成改名部署，22:55/22:59 CST 又部署了 0.2.1/0.2.2；2026-12-06 02:10 CST 部署 0.2.4，03:42 CST 部署 0.2.6。
 
 ### 8.1 路径和主机
 
@@ -509,7 +509,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ### 8.2 当前 MOD 事实
 
-- 当前工作区版本：`MyZombieTweaks 0.2.6`（以 `mod.info` 为准）。
+- 当前工作区版本：`MyZombieTweaks 0.2.7`（以 `mod.info` 为准）；线上仍为 0.2.6，0.2.7 尚未部署。
 - 正式服线上版本：`MyZombieTweaks 0.2.6`（2026-12-06 03:42 CST 部署并启动；容器 `StartedAt=2026-12-05T19:42:32Z`）。0.2.5 修水槽右键翻译、0.2.6 合并 Project Cook 微波炉开关修复，均已上线。
 - 0.1.40 已于 2026-12-05 由用户实机测试通过：控制台页码/按钮、滚轮方向、服务端消息汉化均正常。
 - 0.1.41 新增 `server/TimeScaleVehicleBattery.lua`：在 `Build42ConsoleFixes` 之后包装 `Vehicles.Update.Battery`，引擎运转时额外追加 2 个原版速率单位（原版无附件负载时名义总计 **3 倍**，即 `0.003/游戏分钟`）；车灯/收音机/暖风/GPS/自驾仍按各自逻辑耗电，原有的附件折减不会被关闭。客户端无 UI 改动，但服务端 Lua 版必须整包同版本。
@@ -520,6 +520,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 0.2.4：库存嵌套容器同步修复。服务端在 YAII 批次中记录实际移动的 `Container` 物品 ID，随 `containerResync` 下发 `containers`；客户端按 ID 找到背包并调用 `InventoryContainer:requestSync()`，再重建玩家/战利品面板。另包装 `ISInventoryTransferAction.perform()` 覆盖原版拖拽路径，只对容器物品触发，下一 tick 和稳定后刷新。用于修复「背包放进车辆后备箱后内容不刷新，丢地上再捡起才恢复」。
 - 0.2.5：水槽右键「刷新水槽」与提示文字改用翻译 key；修复中文直接写在 Lua 源码字符串时，部分客户端把它显示成 `74 (WaterPipes)` 的问题。翻译 key：`ContextMenu_MyZombieTweaks_RefreshSink`、`IGUI_MyZombieTweaks_NoSink/SinkRegistered/SinkRefreshed`，CN/CH/EN 三语齐全。
 - 0.2.6：合并原独立客户端补丁 `ProjectCookMicrowaveFix`。Project Cook 1.4.15 的 `ISToggleStoveAction:isValid()` 只检查 `getObjectIndex() ~= -1`，世界物品/柜台子微波炉可能返回 `-1`；新包装器在对象仍有 `getSquare()` 时放行，否则回退原检查。**不覆盖**原版 `ISMicrowaveUI:onClick`，保留计时器/温度的服务端提交。仅客户端 Lua，不改物品数据。
+- 0.2.7：修复 `shared/WaterPipesRefresh.lua` 的注册时机。WaterPipes 只在 `client/WPObjectHandlers.lua` 里创建 `OnBuildActionPerform` / `OnMoveablesActionComplete` 事件；本 MOD 原先在共享 Lua 阶段就 `Add`，此时 `OnBuildActionPerform` 为 `nil`，自动登记从未安装。客户端改在 `OnGameStart` 延迟注册；服务端在 `OnServerStarted` 补建 `OnMoveablesActionComplete` 并处理 `mode == "place"`，直接调用 `WPServer.Commands.BarrelAdd` + `TransmitWPModData()`。尚未打包/部署/重启。
 - VHS Queue 已并入 MyZombieTweaks：`shared/VHSQueueShared.lua`、`server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`、`client/VHSQueue/VHSQueueContext.lua`、`client/VHSQueue/VHSQueueControlPanel.lua`。
 - 服务端不再加载工坊 `VHSQueue` / `3781912830`。
 - 电视 UI 右侧 `PLAYBACK LIST` 已于 0.1.38 移除；0.1.39 起使用独立「VHS 批量播放控制台」，0.1.40 修复页码/按钮遮挡和滚轮方向；服务端消息通过 `messageKey` 由客户端按当前语言显示。

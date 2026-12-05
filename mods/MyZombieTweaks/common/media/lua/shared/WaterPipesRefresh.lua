@@ -109,7 +109,8 @@ function WPRefresh.refresh(square, player)
         if player then halo(player, t("IGUI_MyZombieTweaks_NoSink"), false) end
         return false
     end
-    if not WPVirtual or not WPVirtual.BarrelGet or not WPVirtual.BarrelAdd then
+    local modData = GetWPModData and GetWPModData()
+    if not modData or not modData.Barrels or not WPVirtual or not WPVirtual.BarrelGet then
         return false
     end
     local x, y, z = square:getX(), square:getY(), square:getZ()
@@ -122,10 +123,25 @@ function WPRefresh.refresh(square, player)
     if building and building:getDef() then
         bid = building:getDef():getIDString()
     end
-    WPVirtual.BarrelAdd(x, y, z, 2000, bid)
+    if isServer() then
+        local commands = WPServer and WPServer.Commands
+        if not commands or not commands.BarrelAdd then return false end
+        commands.BarrelAdd(nil, { x = x, y = y, z = z, w = 0, wmax = 2000, bid = bid })
+        TransmitWPModData()
+    else
+        if not WPVirtual.BarrelAdd then return false end
+        WPVirtual.BarrelAdd(x, y, z, 2000, bid)
+    end
     if player then halo(player, t("IGUI_MyZombieTweaks_SinkRefreshed"), true) end
     print("[MyZombieTweaks:WaterPipes] registered sink at " .. x .. "," .. y .. "," .. z)
     return true
+end
+
+local function refreshMissedSink(action)
+    local square = action and action.square
+    if square and not WPIso.GetBarrel(square) then
+        WPRefresh.refresh(square)
+    end
 end
 
 if isClient() then
@@ -159,13 +175,31 @@ if isClient() then
     end
     Events.OnFillWorldObjectContextMenu.Add(onFillWorldObjectContextMenu)
 
-    local function onBuildActionPerform(data)
-        local square = data and data.square
-        if square and WPRefresh.hasSink(square) then
-            WPRefresh.refresh(square, getSpecificPlayer(0))
+    -- WaterPipes creates this event in its client Lua, after shared Lua loads.
+    Events.OnGameStart.Add(function()
+        local event = Events.OnBuildActionPerform
+        if event then
+            event.Remove(refreshMissedSink)
+            event.Add(refreshMissedSink)
+        end
+        print("[MyZombieTweaks] WaterPipes sink refresh installed")
+    end)
+elseif isServer() then
+    local function onMoveablesActionComplete(action)
+        if action and action.mode == "place" then
+            refreshMissedSink(action)
         end
     end
-    Events.OnBuildActionPerform.Add(onBuildActionPerform)
 
-    print("[MyZombieTweaks] WaterPipes sink refresh installed")
+    -- WaterPipes fires this event from the shared moveables action. Its
+    -- client-only handler creates the event only in the client's Lua state.
+    Events.OnServerStarted.Add(function()
+        if not Events.OnMoveablesActionComplete then
+            LuaEventManager.AddEvent("OnMoveablesActionComplete")
+        end
+        local event = Events.OnMoveablesActionComplete
+        event.Remove(onMoveablesActionComplete)
+        event.Add(onMoveablesActionComplete)
+        print("[MyZombieTweaks] WaterPipes server placement refresh installed")
+    end)
 end

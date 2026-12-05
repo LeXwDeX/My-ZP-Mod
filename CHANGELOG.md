@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.7
+
+- 修复 WaterPipes 水槽自动登记在多人服不生效：`shared/WaterPipesRefresh.lua`
+  在共享 Lua 阶段就执行 `Events.OnBuildActionPerform.Add(...)`，但 WaterPipes
+  只在客户端 Lua 的 `client/WPObjectHandlers.lua` 里
+  `LuaEventManager.AddEvent("OnBuildActionPerform")`；共享阶段该事件仍为
+  `nil`，注册直接报错（`attempt to index field 'OnBuildActionPerform'`），
+  建造后的自动登记从未安装。
+- 客户端改为在 `OnGameStart` 延迟注册（此时 WaterPipes 客户端 Lua 已加载），
+  并用 `Remove` + `Add` 保证重复进入游戏不重复挂接。
+- 服务端补上多人服家具放置实际经过的 `OnMoveablesActionComplete`：
+  WaterPipes 的 `shared/Moveables/ISMoveablesActionPatch.lua` 在服务端也会
+  `triggerEvent`，但事件同样只在客户端 Lua 创建；`OnServerStarted` 时补建
+  事件并注册 `mode == "place"` 处理器。
+- `WPRefresh.refresh` 增加 `GetWPModData()` / `Barrels` / `WPVirtual` 存在性
+  检查；服务端直接调用 `WPServer.Commands.BarrelAdd` 后
+  `TransmitWPModData()`，客户端继续走 `WPVirtual.BarrelAdd` 客户端命令。
+- 验证：`luac5.1 -p` 通过；mock 复现旧版
+  `LOAD_ERROR ... OnBuildActionPerform (a nil value)`，新版客户端
+  `CLIENT_HANDLERS=1`、服务端 `SERVER_BARRELADD_CALLS=1` /
+  `SERVER_TRANSMIT_CALLS=1`，`pickup` 不触发登记。
+- 该文件是 shared Lua；部署后旧 0.2.6 客户端会
+  `Lua/script checksums do not match`，必须整包替换。尚未打包、部署或重启。
+
 ## 0.2.6
 
 - 将原先独立分发的客户端补丁 **ProjectCookMicrowaveFix** 合并进 `MyZombieTweaks`；

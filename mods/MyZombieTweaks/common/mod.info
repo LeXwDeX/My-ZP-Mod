@@ -1,5 +1,5 @@
 name=My Zombie Tweaks
 id=MyZombieTweaks
 description=MyZombie server tweak suite: reference-day scaling for nutrition and fire fuel, hunger/thirst base-rate tuning, vehicle battery charging boost, WaterPipes pump balance, Chinese localization and runtime display-name fixes, inventory resync repair, Project Cook microwave toggle compatibility, and the VHS batch playback console. Server-owned parameters; client and server must use the same version.
-modversion=0.2.6
+modversion=0.2.7
 versionMin=42.0
