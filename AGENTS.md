@@ -24,6 +24,8 @@
 9. **客户端和服务端同版本。** 服务端 Lua 改动后旧客户端会 `Lua/script checksums do not match`；客户端必须整包替换。
 10. **没有证据不报完成。** 文件存在、命令返回、日志行、截图、SHA 都是证据；不能拿“应该可以”代替验证。
 
+> UI 任务额外受 **4.2.1 UI 尺寸预演** 约束：先算父窗口/字体/行高/页脚/最长文本，再做界面；不能先摆上去再靠截图补。
+
 ---
 
 ## 1. 分析
@@ -283,6 +285,27 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - UI 面板要处理长文本、窄宽度、分页/滚轮、鼠标事件；`setWantMouseEvents(true)` 不能漏。
 - 不在 Lua 里硬编码中文；所有显示文本走翻译 key。
 
+### 4.2.1 UI 尺寸预演（强制）
+
+做任何新增/改宽高/分页/列表/弹窗 UI 前，**先算尺寸，再写代码**；不能先摆上去再靠截图补。至少写出一张布局预算：
+
+1. **父窗口真实尺寸**：读父窗口的 `prerender` / 模块高度，不要只用 `new(..., width, height)` 的初始值。PZ 的 `ISRadioWindow:prerender()` 会按已启用模块重算高度。
+2. **可用面板区域**：`panelHeight = parentHeight - titleBarHeight`；`panelWidth` 要包含边框和内边距。
+3. **字体与行高**：用实际 `UIFont.Small` 的 `getTextManager():getFontHeight()`，并考虑 `getCore():getOptionFontSizeReal()` 的不同档位；行距按 `fontHeight + 1` 或实际值算。
+4. **正文容量**：`rowsTop = topPadding + titleHeight + gap`；`bodyHeight = panelHeight - rowsTop - footerHeight`；`rowsPerPage = floor(bodyHeight / rowHeight)`。
+5. **页脚必须按按钮真实高度预留**：不能写死 `FOOTER_HEIGHT = 20` 而按钮高度随字体增长。用 `footerHeight = max(20, fontHeight + buttonPadding + 8)`，并验算 `buttonY + buttonHeight <= panelHeight`。
+6. **宽度按最长文本算**：对 CN/CH/EN 各取最长录像带/提示文本，用 `MeasureStringX` 计算；`panelWidth >= maxTextWidth + 2 * padding`，再留 10%–20% 余量。
+7. **分页/滚轮边界**：`maxPage`、首行、末行、页码、左右按钮都要在面板内；`y + fontHeight <= footerTop`，按钮底部不能超过面板底部。
+8. **预演记录**：把上述数值写进分析/CODE_REVIEW，形如：
+   ```text
+   panel 589 x 520; font 28; row 29; top 40; footer 36
+   body 513; rows/page 17; max text 430 + padding 16 -> width 520 可用
+   page button y+height = 589-36+3+28 = 584 <= 589
+   ```
+9. 客户端 UI 无法在 Hermes 环境实际启动时，必须把“未视觉验证”列为残余风险，并给用户一张安装后的检查点；不能把静态计算说成已看到效果。
+
+**VHS `PLAYBACK LIST` 教训**：截图面板约 589 px 高、字体约 28 px、正文约可放 18 行，高度本身够用；但代码把 `FOOTER_HEIGHT` 固定为 20，而翻页按钮高 28 px、顶部再偏移 3 px，按钮底部到 `panelHeight + 11`，被窗口底边裁掉。宽度 260 px 也没有按最长中文录像带名计算，导致大量右侧字符被截断。结论：**先算高度/宽度和页脚，再决定加宽或移除；不要用固定常量赌字体档位。**
+
 ### 4.3 物品脚本/配方
 
 - 改物品 ID、`ContainerName`、配方 ID 属于数据变更，必须评估旧存档和客户端兼容性。
@@ -333,6 +356,9 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ### 5.5 UI 和运行时
 
 - 面板宽度、长文本、分页、滚轮、按钮点击、窗口缩放都检查。
+- **UI 尺寸预演已做**：贴出 `panelWidth/panelHeight`、字体行高、正文行数、页脚高度、最长文本宽度；验算按钮/页码/最后一行都没有超出面板。
+- 父窗口是 `ISRadioWindow` 等会 `prerender` 重算高度的窗口时，按**实际重算后的高度**算，不用初始 `new()` 高度。
+- 固定字号/固定页脚常量必须检查最大字体档位；不能只在当前一张截图可用。
 - MP 和 SP 的差异检查：本地玩家、`currentTape`、容器同步、客户端/服务端回调。
 - 钩子幂等；没有重复注册；禁用后能恢复。
 - 没有每帧全量扫描；轮询频率合理。
@@ -531,6 +557,13 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 重启前必须确认 0 人在线并 `save`；重启后验证 `SERVER STARTED`、`loadMods`、0 ERROR、RCON。
 - 教训：**“部署完成”不等于“已重启”**，报告中必须分开写。
 
+### 9.6 VHS 播放列表 UI 尺寸
+
+- 现象：电视右侧 `PLAYBACK LIST` 右侧文字被截断，底部翻页只露出一部分；看起来像“高度不够”。
+- 实测/计算：面板约 589 px 高，字体约 28 px，正文实际可放约 18 行，**高度本身够用**；真正问题是页脚固定 `20 px`，而翻页按钮按字体高 28 px 再加 3 px 偏移，按钮底部超出面板约 11 px；宽度 260 px 也没有按最长中文标题计算。
+- 处理：该面板先按用户要求整体移除；如果以后恢复，页脚改成 `fontHeight + 8` 左右，按钮上移，宽度按最长文本 + 左右内边距计算。
+- 教训：**UI 先做尺寸预算和边界预演**；固定常量（尤其页脚/宽度）要按最大字体档位验算，不能靠“当前截图看起来还行”。
+
 ---
 
 ## 10. 一页检查表
@@ -543,6 +576,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - [ ] 查加载顺序和同 key 覆盖
 - [ ] 全量扫描同类，不只修一个
 - [ ] 写清方案、影响、回滚
+- [ ] UI 先算尺寸预算：父窗口/字体/行高/正文行数/页脚/最长文本宽度
 
 ### 改完
 
@@ -553,6 +587,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - [ ] 同一 ID 各显示字段一致
 - [ ] 共享 `ContainerName` 没有被误改
 - [ ] 原有 key 没丢
+- [ ] UI 边界已验算：最后一行/页脚按钮/页码都在面板内
 - [ ] CODE_REVIEW 输出已写
 
 ### 交付前
