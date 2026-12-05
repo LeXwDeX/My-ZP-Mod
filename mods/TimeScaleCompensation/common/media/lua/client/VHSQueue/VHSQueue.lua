@@ -223,6 +223,7 @@ local function handleServerCommand(module, command, args)
         return
     end
     if command == "batchResult" then
+        local message = S.localizeServerText(args.message, args.messageKey, VHSQueue.queueCategory)
         if args.success and args.running then
             VHSQueue.state = "remote"
             VHSQueue.blockedReason = nil
@@ -236,12 +237,13 @@ local function handleServerCommand(module, command, args)
             VHSQueue.pauseAfterCurrent = false
             VHSQueue.queueCategory = nil
             VHSQueue.remoteState = nil
-            VHSQueue.blockedReason = args.success and nil or args.message
+            VHSQueue.blockedReason = args.success and nil or message
         end
-        say(args.message or T("IGUI_VHSQueue_MsgServerUpdate", "VHSQueue server update complete."))
+        say(message or T("IGUI_VHSQueue_MsgServerUpdate", "VHSQueue server update complete."))
         return
     end
     if command == "stationResult" then
+        local message = S.localizeServerText(args.message, args.messageKey, VHSQueue.queueCategory)
         if args.action == "masterReset" then
             local tv = findObjectAt(args.tvX, args.tvY, args.tvZ, function(object)
                 return isPremiumTelevision(object) or isInstalled(object)
@@ -263,7 +265,7 @@ local function handleServerCommand(module, command, args)
             VHSQueue.pauseAfterCurrent = false
             VHSQueue.skipAction = nil
             VHSQueue.queueCategory = nil
-            say(args.message or T("IGUI_VHSQueue_MsgMasterResetClientDone", "MASTER RESET complete. Install VHSQueue again."))
+            say(message or T("IGUI_VHSQueue_MsgMasterResetClientDone", "MASTER RESET complete. Install VHSQueue again."))
             return
         end
         if args.success then
@@ -285,10 +287,11 @@ local function handleServerCommand(module, command, args)
             VHSQueue.skipAction = nil
             VHSQueue.queueCategory = nil
         end
-        say(args.message or T("IGUI_VHSQueue_MsgStationUpdate", "VHSQueue station update complete."))
+        say(message or T("IGUI_VHSQueue_MsgStationUpdate", "VHSQueue station update complete."))
         return
     end
     if command ~= "installResult" then return end
+    local message = S.localizeServerText(args.message, args.messageKey, VHSQueue.queueCategory)
     if args.success then
         local tv = findObjectAt(args.tvX, args.tvY, args.tvZ, function(object)
             return isInstalled(object)
@@ -298,9 +301,9 @@ local function handleServerCommand(module, command, args)
             VHSQueue.selectedPC = linkedComputer(tv)
             VHSQueue.selectedStorage = linkedStorage(tv)
         end
-        say(args.message or T("IGUI_VHSQueue_MsgInstallDone", "VHS Batch Play Programme installed. The TV is now a VHS station."))
+        say(message or T("IGUI_VHSQueue_MsgInstallDone", "VHS Batch Play Programme installed. The TV is now a VHS station."))
     else
-        say(args.message or T("IGUI_VHSQueue_MsgInstallRejected", "The VHSQ server rejected the installation request."))
+        say(message or T("IGUI_VHSQueue_MsgInstallRejected", "The VHSQ server rejected the installation request."))
     end
 end
 
@@ -768,6 +771,9 @@ function VHSQueue.canNext()
 end
 
 function VHSQueue.pause()
+    if not VHSQueue.isActive() then
+        return say(T("IGUI_VHSQueue_MsgNotPlaying", "VHS Batch is not playing."))
+    end
     if isClient and isClient() then
         if VHSQueue.isPaused() then return VHSQueue.resume() end
         return sendBatchControl("pause")
@@ -807,8 +813,10 @@ function VHSQueue.resume()
 end
 
 function VHSQueue.next()
+    if not VHSQueue.isActive() then
+        return say(T("IGUI_VHSQueue_MsgNotPlaying", "VHS Batch is not playing."))
+    end
     if isClient and isClient() then return sendBatchControl("next") end
-    if not VHSQueue.isActive() then return end
     if VHSQueue.state == "playing" or VHSQueue.state == "starting" or VHSQueue.state == "ejecting" then
         VHSQueue.skipAction = "next"
         VHSQueue.paused = false
@@ -836,8 +844,10 @@ function VHSQueue.next()
 end
 
 function VHSQueue.previous()
+    if not VHSQueue.isActive() then
+        return say(T("IGUI_VHSQueue_MsgNotPlaying", "VHS Batch is not playing."))
+    end
     if isClient and isClient() then return sendBatchControl("previous") end
-    if not VHSQueue.isActive() then return end
     if #VHSQueue.history == 0 then
         return say(T("IGUI_VHSQueue_MsgNoPrevious", "No previous programme in this batch."))
     end

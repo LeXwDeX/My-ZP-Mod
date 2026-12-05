@@ -109,6 +109,7 @@ local function reply(player, success, message, tv, pc, storage)
     sendServerCommand(player, "VHSQueue", "installResult", {
         success = success,
         message = message,
+        messageKey = S.serverTextKey(message),
         tvX = x, tvY = y, tvZ = z,
         pcX = pcx, pcY = pcy, pcZ = pcz,
         storageX = sx, storageY = sy, storageZ = sz,
@@ -203,6 +204,7 @@ local function stationResult(player, success, message, tv, action)
     sendServerCommand(player, "VHSQueue", "stationResult", {
         success = success,
         message = message,
+        messageKey = S.serverTextKey(message),
         tvX = x, tvY = y, tvZ = z,
         action = action,
     })
@@ -251,6 +253,7 @@ local function batchReply(player, success, message, running)
     sendServerCommand(player, "VHSQueue", "batchResult", {
         success = success,
         message = message,
+        messageKey = S.serverTextKey(message),
         running = running == true,
     })
 end

@@ -2,6 +2,70 @@ VHSQueueShared = VHSQueueShared or {}
 
 VHSQueueShared.PC_RANGE = 3
 
+local textKeyByFallback = {}
+
+-- English fallbacks used by server messages. The dedicated server has no
+-- client locale, so these let the client translate a message even when the
+-- server sends a composed or legacy-free string.
+local SERVER_TEXT_KEYS = {
+    ["Power Bar"] = "ContextMenu_VHSQueue_ItemPowerBar",
+    ["Radio Receiver"] = "ContextMenu_VHSQueue_ItemReceiver",
+    ["Radio Transmitter"] = "ContextMenu_VHSQueue_ItemTransmitter",
+    ["Electric Wire"] = "ContextMenu_VHSQueue_ItemWire",
+    ["Scrap Electronics"] = "ContextMenu_VHSQueue_ItemScrap",
+    ["Screwdriver"] = "ContextMenu_VHSQueue_ItemScrewdriver",
+    ["The VHSQ server could not identify that television."] = "IGUI_VHSQueue_SrvTvUnknown",
+    ["The Premium Technologies Television could not be found."] = "IGUI_VHSQueue_SrvPremiumNotFound",
+    ["This television already has VHSQueue installed."] = "IGUI_VHSQueue_SrvAlreadyInstalled",
+    ["Move closer to the television before installing VHSQueue."] = "IGUI_VHSQueue_SrvMoveCloserInstall",
+    ["Electrical level 1"] = "ContextMenu_VHSQueue_ReqElectrical",
+    ["storage on the TV tile"] = "ContextMenu_VHSQueue_ReqStorage",
+    ["nearby Desktop Computer"] = "ContextMenu_VHSQueue_ReqComputer",
+    ["Cannot install programme. Missing: "] = "ContextMenu_VHSQueue_ServerMissing",
+    ["The VHSQ server could not consume the installation parts safely. No station was installed."] = "IGUI_VHSQueue_SrvConsumeFailed",
+    ["Some parts could not be restored; check the server log."] = "IGUI_VHSQueue_SrvConsumeRollbackFailed",
+    ["The VHSQ server could not read the station hardware coordinates. No station was installed."] = "IGUI_VHSQueue_SrvCoordsFailed",
+    ["VHS Batch Play Programme installed. The station is now available to all players."] = "IGUI_VHSQueue_SrvInstallDone",
+    ["Linked TV hardware is missing or moved."] = "IGUI_VHSQueue_SrvLinkedMissing",
+    ["Linked VHS storage is no longer on the TV tile."] = "IGUI_VHSQueue_SrvStorageMoved",
+    ["Linked Desktop Computer is no longer within three tiles of the TV."] = "IGUI_VHSQueue_SrvPcFar",
+    ["TV is turned off."] = "IGUI_VHSQueue_SrvTvOff",
+    ["Linked VHS storage is unavailable."] = "IGUI_VHSQueue_SrvStorageUnavailable",
+    ["This television is not configured as a VHSQueue station."] = "IGUI_VHSQueue_SrvNotStation",
+    ["Move closer to the VHSQueue station."] = "IGUI_VHSQueue_SrvMoveCloser",
+    ["Only the player who started this VHS Batch can stop it."] = "IGUI_VHSQueue_SrvOnlyStarter",
+    ["VHS Batch stopped, but the tape is still in the VCR"] = "IGUI_VHSQueue_SrvStopTapeStuckPrefix",
+    ["; use MASTER RESET to force-eject it."] = "IGUI_VHSQueue_SrvStopTapeStuckSuffix",
+    ["VHS Batch stopped. Current tape returned to storage."] = "IGUI_VHSQueue_SrvStopTapeReturned",
+    ["VHS Batch stopped."] = "IGUI_VHSQueue_SrvStopped",
+    ["Unknown VHS programme category."] = "IGUI_VHSQueue_SrvCategoryInvalid",
+    ["The TV location could not be read."] = "IGUI_VHSQueue_SrvTvCoords",
+    ["A VHS Batch session is already running on this TV."] = "IGUI_VHSQueue_SrvSessionRunning",
+    ["TV/VCR already contains another tape."] = "IGUI_VHSQueue_SrvVcrHasTape",
+    ["VHS Batch found no unwatched tapes in the selected programme category."] = "IGUI_VHSQueue_SrvNoKindTapes",
+    ["%s batch started with %d unwatched tape(s)."] = "IGUI_VHSQueue_SrvStartedKind",
+    ["VHS Batch stopped: TV station no longer exists."] = "IGUI_VHSQueue_SrvStationGone",
+    ["VHS Batch stopped: "] = "IGUI_VHSQueue_SrvReasonPrefix",
+    ["VHS Batch stopped: TV/VCR contains another tape."] = "IGUI_VHSQueue_SrvVcrHasTapeStopped",
+    ["VHS Batch complete."] = "IGUI_VHSQueue_SrvComplete",
+    ["VHS Batch stopped: server could not remove the tape from storage."] = "IGUI_VHSQueue_SrvRemoveFailed",
+    ["VHS Batch stopped: server could not insert the tape."] = "IGUI_VHSQueue_SrvInsertFailed",
+    ["VHS Batch stopped: server could not return the tape to storage."] = "IGUI_VHSQueue_SrvReturnFailed",
+    ["The configured television could not be found."] = "IGUI_VHSQueue_SrvTvNotFound",
+    ["Move closer to the VHSQueue station before reconnecting hardware."] = "IGUI_VHSQueue_SrvMoveCloserReconnect",
+    ["Reconnect request did not identify replacement hardware."] = "IGUI_VHSQueue_SrvReconnectNoHardware",
+    ["Reconnect requires a Desktop Computer within three tiles and storage on the TV tile."] = "IGUI_VHSQueue_SrvReconnectRequires",
+    ["Hardware reconnected. The replacement PC and storage are now linked."] = "IGUI_VHSQueue_SrvReconnectDone",
+    ["Move closer to the VHSQueue station before using MASTER RESET."] = "IGUI_VHSQueue_SrvMoveCloserReset",
+    ["This television is already at factory state."] = "IGUI_VHSQueue_SrvFactoryAlready",
+    ["MASTER RESET failed: the server could not clear the television state."] = "IGUI_VHSQueue_SrvResetFailed",
+    ["MASTER RESET complete. VHSQueue has returned to factory state; install it again to use this TV."] = "IGUI_VHSQueue_SrvResetDone",
+    ["No VHS Batch session is running on this TV."] = "IGUI_VHSQueue_SrvNoSession",
+    ["Only the player who started this VHS Batch can control it."] = "IGUI_VHSQueue_SrvOnlyStarter",
+    ["Unknown VHS Batch control action."] = "IGUI_VHSQueue_SrvControlUnknown",
+}
+
+
 local function log(message)
     print("[VHSQueue] " .. tostring(message))
 end
@@ -157,11 +221,98 @@ end
 
 function VHSQueueShared.text(key, fallback)
     if type(key) ~= "string" or key == "" then return fallback end
+    if type(fallback) == "string" and fallback ~= "" then
+        textKeyByFallback[fallback] = key
+    end
     if type(getText) == "function" then
         local value = getText(key)
         if value and value ~= "" and value ~= key then return value end
     end
     return fallback
+end
+
+function VHSQueueShared.serverTextKey(value)
+    if type(value) ~= "string" then return nil end
+    return textKeyByFallback[value]
+end
+
+-- Server Lua can load the English fallback because the dedicated server has
+-- no client language choice. The client receives the fallback text plus its
+-- key and localizes it here, where the player's CN/CH/EN locale is active.
+function VHSQueueShared.localizeServerText(message, key, category)
+    if type(message) ~= "string" then return message end
+    if type(key) == "string" then
+        local translated = VHSQueueShared.text(key, nil)
+        if translated and translated ~= "" and translated ~= key and not string.find(translated, "%", 1, true) then
+            return translated
+        end
+    end
+    local staticKey = SERVER_TEXT_KEYS[message] or textKeyByFallback[message]
+    if staticKey then
+        local translated = VHSQueueShared.text(staticKey, nil)
+        if translated and translated ~= "" and translated ~= staticKey and not string.find(translated, "%", 1, true) then
+            return translated
+        end
+    end
+
+    local count = string.match(message, "(%d+) unwatched tape%(s%)%.$")
+    if count then
+        local kind = category
+        if not kind then
+            local lower = string.lower(message)
+            kind = (string.find(lower, "relax", 1, true) or string.find(lower, "entertainment", 1, true))
+                and VHSQueueShared.MEDIA_KIND_RELAX or VHSQueueShared.MEDIA_KIND_LEARN
+        end
+        local template = VHSQueueShared.text("IGUI_VHSQueue_SrvStartedKind", message)
+        return string.format(template, VHSQueueShared.mediaKindLabel(kind), tonumber(count))
+    end
+
+    local stoppedPrefix = "VHS Batch stopped: "
+    if message:sub(1, #stoppedPrefix) == stoppedPrefix then
+        return VHSQueueShared.text("IGUI_VHSQueue_SrvReasonPrefix", stoppedPrefix)
+            .. VHSQueueShared.localizeServerText(message:sub(#stoppedPrefix + 1), nil, category)
+    end
+
+    local stuckPrefix = "VHS Batch stopped, but the tape is still in the VCR"
+    local stuckSuffix = "; use MASTER RESET to force-eject it."
+    if message:sub(1, #stuckPrefix) == stuckPrefix then
+        local rest = message:sub(#stuckPrefix + 1)
+        if rest:sub(-#stuckSuffix) == stuckSuffix then
+            rest = rest:sub(1, #rest - #stuckSuffix)
+            local lead = rest:match("^(%s*)") or ""
+            local body = rest:match("^%s*(.-)%s*$") or rest
+            local wrapped = body:match("^%((.*)%)$")
+            if wrapped then
+                local inner = VHSQueueShared.localizeServerText(wrapped, nil, category)
+                body = "(" .. inner .. ")"
+            else
+                body = VHSQueueShared.localizeServerText(body, nil, category)
+            end
+            return VHSQueueShared.text("IGUI_VHSQueue_SrvStopTapeStuckPrefix", stuckPrefix)
+                .. lead .. body
+                .. VHSQueueShared.text("IGUI_VHSQueue_SrvStopTapeStuckSuffix", stuckSuffix)
+        end
+    end
+
+    local missingPrefix = "Cannot install programme. Missing: "
+    if message:sub(1, #missingPrefix) == missingPrefix then
+        local rest = message:sub(#missingPrefix + 1)
+        local parts = {}
+        for part in string.gmatch(rest, "([^,]+)") do
+            parts[#parts + 1] = VHSQueueShared.localizeServerText(part:match("^%s*(.-)%s*$"), nil, category)
+        end
+        return VHSQueueShared.text("ContextMenu_VHSQueue_ServerMissing", missingPrefix)
+            .. table.concat(parts, ", ")
+    end
+
+    local consumePrefix = "The VHSQ server could not consume the installation parts safely. No station was installed."
+    if message:sub(1, #consumePrefix) == consumePrefix then
+        local rest = message:sub(#consumePrefix + 1):match("^%s*(.-)%s*$")
+        local tail = rest ~= "" and (" " .. VHSQueueShared.localizeServerText(rest, nil, category)) or ""
+        return VHSQueueShared.text("IGUI_VHSQueue_SrvConsumeFailed", consumePrefix) .. tail
+    end
+
+    return message
 end
 
 function VHSQueueShared.specLabel(spec)

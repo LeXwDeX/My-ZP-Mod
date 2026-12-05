@@ -264,6 +264,8 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - [ ] JSON 合法；原有 key 没丢；key 数量对比有记录。
 - [ ] 按 Mods 顺序合并后，最终生效值正确。
 - [ ] 客户端截图确认；不是只看服务端文件。
+- [ ] 服务端生成的聊天/弹窗消息带 `messageKey`，客户端按当前语言翻译；不能把服务端英文 fallback 直接显示给中文玩家。
+- [ ] EN 文件没有中文值；CH 文件是繁体（不要混入简体字）。
 - [ ] 没有把中文写进 Lua 字符串。
 
 ---
@@ -305,6 +307,15 @@ local text = getText("ContextMenu_VHSQueue_Start")
 9. 客户端 UI 无法在 Hermes 环境实际启动时，必须把“未视觉验证”列为残余风险，并给用户一张安装后的检查点；不能把静态计算说成已看到效果。
 
 **VHS `PLAYBACK LIST` 教训**：截图面板约 589 px 高、字体约 28 px、正文约可放 18 行，高度本身够用；但代码把 `FOOTER_HEIGHT` 固定为 20，而翻页按钮高 28 px、顶部再偏移 3 px，按钮底部到 `panelHeight + 11`，被窗口底边裁掉。宽度 260 px 也没有按最长中文录像带名计算，导致大量右侧字符被截断。结论：**先算高度/宽度和页脚，再决定加宽或移除；不要用固定常量赌字体档位。**
+
+### 4.2.2 VHS 控制台 UI 复盘（强制）
+
+- **页码和箭头不能共用右边界**：页码文字、`<`、`>` 要各自预留固定槽位；不能把页码右对齐到面板边缘后再把右箭头画在同一位置。按 `[<] [1/6] [>]` 从右向左布局，页码与箭头之间留 6 px 以上。
+- **页脚必须有独立底色和分隔线**：按钮不能直接贴在半透明列表背景上；页脚绘制深色实底，按钮设置可见背景/边框。
+- **不要依赖 `ISButton` 的 disabled 配色**：PZ 的 disabled 文本是 0.3 灰、黑色底，在这个半透明面板上看起来像被遮盖；控制台按钮保持可点击，业务动作在处理函数里判断并给出提示，`关闭` 永远可用。
+- **滚轮方向必须实测一次**：PZ 的 `onMouseWheel(del)` 方向与直觉不保证一致；改过方向后至少记录预期：`del > 0`/`del < 0` 分别对应上一页还是下一页。
+- **按钮/页码边界写进 CODE_REVIEW**：页码与箭头的矩形、页脚按钮底边、最后一行底边都必须验算，不仅看列表行数。
+- **截图验收**：客户端 UI 不能只靠静态预算；发布后让用户截图，检查按钮文字、页码、箭头、鼠标悬停和底部边界。
 
 ### 4.3 物品脚本/配方
 
@@ -350,6 +361,8 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 不同物品 ID 没有被误合并。
 - 共享 `ContainerName` 没有被改成某个具体物品名。
 - 目标语言（至少 CN/CH；自定义 UI 含 EN）key 覆盖完整；没有缺失、没有多余。
+- 服务端消息用 `messageKey` + fallback 发送，客户端 `localizeServerText` 按玩家语言显示；专用服务器不会自动使用客户端 CN/CH 翻译。
+- EN 文件没有中文值；CH 文件没有简体字；CN/CH/EN key 数一致（保留其他功能键时单独说明）。
 - 合并翻译文件后，原有 key 数量没有减少；保留其他功能的键。
 - 按 Mods 顺序合并后，目标 key 的最终值和来源正确。
 
@@ -430,7 +443,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ### 7.1 版本
 
 - 行为变更升 `mod.info` 的 `modversion`；客户端包名带版本和修订号。
-- 当前线：`TimeScaleCompensation 0.1.39`；翻译修订包可用 `0.1.39-rN`。
+- 当前线：`TimeScaleCompensation 0.1.40`；翻译修订包可用 `0.1.40-rN`。
 - 交付前读回 `mod.info`，确认版本和包名一致。
 
 ### 7.2 构建客户端包
@@ -455,7 +468,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 默认**只部署，不重启**。
 - 需要重启时，先按 `ZombieProject/AGENTS.md` 第 0 节：确认 0 人 → `save` → 备份 → 重启 → 验证 `SERVER STARTED`、`loadMods`、0 ERROR/Exception、RCON 正常。
 - 启动验收必须看**本次新启动**的日志：记录容器 `StartedAt` 或用日志行号偏移；不要用 `docker logs --since 10m` 的旧 `SERVER STARTED` 误判成功。
-- 启动后同时核对宿主机两处目录和容器内两处目录的 `common/mod.info`，并确认 `YAII batch synchronization active (0.1.39)`；只看宿主机文件不够。
+- 启动后同时核对宿主机两处目录和容器内两处目录的 `common/mod.info`，并确认 `YAII batch synchronization active (0.1.40)`；只看宿主机文件不够。
 - 用户说“不要重启”时，明确报告“服务端未重启，仍在运行”；不要偷偷重启。
 - 用户说“重启and更新”时，才执行重启流程。
 
@@ -494,10 +507,10 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ### 8.2 当前 MOD 事实
 
-- 当前版本：`TimeScaleCompensation 0.1.39`（以 `mod.info` 为准）。
+- 当前版本：`TimeScaleCompensation 0.1.40`（以 `mod.info` 为准）。
 - VHS Queue 已并入 TSC：`shared/VHSQueueShared.lua`、`server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`、`client/VHSQueue/VHSQueueContext.lua`、`client/VHSQueue/VHSQueueControlPanel.lua`。
 - 服务端不再加载工坊 `VHSQueue` / `3781912830`。
-- 电视 UI 右侧 `PLAYBACK LIST` 已于 0.1.38 移除；0.1.39 使用独立「VHS 批量播放控制台」，支持分类列表、上一曲/下一曲、暂停队列。
+- 电视 UI 右侧 `PLAYBACK LIST` 已于 0.1.38 移除；0.1.39 起使用独立「VHS 批量播放控制台」，0.1.40 修复页码/按钮遮挡和滚轮方向；服务端消息通过 `messageKey` 由客户端按当前语言显示。
 - 服务端和客户端必须同版本；服务端 Lua 改动会导致旧客户端校验失败。
 
 ### 8.3 翻译事实

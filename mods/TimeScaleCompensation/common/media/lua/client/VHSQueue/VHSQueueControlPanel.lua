@@ -86,6 +86,7 @@ function VHSQueueControlPanel:new(tv, player)
     o:initialise()
     o:instantiate()
     o:setWantMouseEvents(true)
+    o:setAlwaysOnTop(true)
     o:addToUIManager()
     o:bringToTop()
     o:createButtons()
@@ -104,6 +105,12 @@ function VHSQueueControlPanel:createButtons()
         local b = ISButton:new(x, y, buttonWidth, buttonHeight, label, self, callback)
         b:initialise()
         b:instantiate()
+        b:setDisplayBackground(true)
+        b:setBackgroundRGBA(0.12, 0.16, 0.20, 0.95)
+        b:setBackgroundColorMouseOverRGBA(0.26, 0.38, 0.48, 1)
+        b:setBorderRGBA(0.52, 0.70, 0.80, 1)
+        b:setFont(UIFont.Small)
+        b:setEnable(true)
         self:addChild(b)
         x = x + buttonWidth + PAD
         return b
@@ -204,12 +211,11 @@ function VHSQueueControlPanel:refresh()
 end
 
 function VHSQueueControlPanel:updateButtons()
-    local active = VHSQueue.isActive()
     local paused = VHSQueue.isPaused()
-    if self.previousButton then self.previousButton:setEnable(VHSQueue.canPrevious()) end
-    if self.nextButton then self.nextButton:setEnable(VHSQueue.canNext()) end
+    -- The buttons are intentionally kept enabled: ISButton's disabled palette
+    -- is almost black on this translucent panel. The action handlers validate
+    -- whether an action is currently possible and provide feedback.
     if self.pauseButton then
-        self.pauseButton:setEnable(active)
         self.pauseButton.title = paused
             and T("IGUI_VHSQueue_ControlResume", "继续")
             or T("IGUI_VHSQueue_ControlPause", "暂停")
@@ -238,6 +244,14 @@ function VHSQueueControlPanel:layoutPages()
     if self.page < 1 then self.page = 1 end
 end
 
+function VHSQueueControlPanel:prerender()
+    self:drawRect(0, 0, self:getWidth(), self:getHeight(), 0.90, 0.055, 0.06, 0.07)
+    self:drawRectBorder(0, 0, self:getWidth(), self:getHeight(), 0.7, 0.42, 0.44, 0.46)
+    local footerTop = self:getHeight() - self:footerHeight()
+    self:drawRect(0, footerTop, self:getWidth(), self:footerHeight(), 0.72, 0.035, 0.045, 0.055)
+    self:drawRect(PAD, footerTop, self:getWidth() - PAD * 2, 1, 0.55, 0.52, 0.58, 0.62)
+end
+
 function VHSQueueControlPanel:render()
     self:refresh()
     self:layoutPages()
@@ -249,22 +263,28 @@ function VHSQueueControlPanel:render()
         title = title .. "  " .. VHSQueueShared.mediaKindLabel(category)
     end
 
-    self:drawRect(0, 0, self:getWidth(), self:getHeight(), 0.90, 0.055, 0.06, 0.07)
-    self:drawRectBorder(0, 0, self:getWidth(), self:getHeight(), 0.7, 0.42, 0.44, 0.46)
-    self:drawText(fitText(title, self:getWidth() - PAD * 2 - 80), PAD, PAD - 2, 0.95, 0.95, 0.95, 1, FONT)
-
     local pageText = tostring(self.page) .. "/" .. tostring(self.maxPage)
     local pageWidth = getTextManager():MeasureStringX(FONT, pageText)
-    self:drawText(pageText, self:getWidth() - PAD - pageWidth, PAD - 2, 0.7, 0.7, 0.7, 1, FONT)
+    local arrowW, arrowGap = 18, 6
+    local pageTextX, prevX, nextX
+    if self.maxPage > 1 then
+        nextX = self:getWidth() - PAD - arrowW
+        pageTextX = nextX - arrowGap - pageWidth
+        prevX = pageTextX - arrowGap - arrowW
+    else
+        pageTextX = self:getWidth() - PAD - pageWidth
+    end
+    local titleMax = (prevX or pageTextX) - PAD - 8
+    self:drawText(fitText(title, math.max(100, titleMax)), PAD, PAD - 2, 0.95, 0.95, 0.95, 1, FONT)
+    self:drawText(pageText, pageTextX, PAD - 2, 0.78, 0.78, 0.78, 1, FONT)
     self.prevRect = nil
     self.nextRect = nil
     if self.maxPage > 1 then
         local arrowY = PAD - 2
-        local arrowW = 18
-        self.prevRect = { x = self:getWidth() - PAD - pageWidth - 46, y = arrowY, w = arrowW, h = fh }
-        self.nextRect = { x = self:getWidth() - PAD - 18, y = arrowY, w = arrowW, h = fh }
-        self:drawText("<", self.prevRect.x + 4, arrowY, 0.85, 0.85, 0.85, 1, FONT)
-        self:drawText(">", self.nextRect.x + 4, arrowY, 0.85, 0.85, 0.85, 1, FONT)
+        self.prevRect = { x = prevX, y = arrowY, w = arrowW, h = fh }
+        self.nextRect = { x = nextX, y = arrowY, w = arrowW, h = fh }
+        self:drawText("<", prevX + 4, arrowY, 0.85, 0.85, 0.85, 1, FONT)
+        self:drawText(">", nextX + 4, arrowY, 0.85, 0.85, 0.85, 1, FONT)
     end
 
     local _, bodyY, bodyW, bodyH = self:bodyRect()
@@ -311,7 +331,11 @@ end
 function VHSQueueControlPanel:onMouseWheel(del)
     if not self.maxPage or self.maxPage <= 1 then return false end
     if del and del ~= 0 then
-        self.page = self.page - del
+        -- The old mapping used page - del, which reversed the wheel
+        -- direction in game. Use the inverse so the visible scroll direction
+        -- matches the page movement.
+        local step = del > 0 and 1 or -1
+        self.page = self.page + step
         if self.page < 1 then self.page = 1 end
         if self.page > self.maxPage then self.page = self.maxPage end
         return true
