@@ -492,7 +492,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ## 8. 本项目固定事实（执行前以现场为准）
 
-> **改名说明（2026-12-05）**：MOD 显示名改为 **My Zombie Tweaks**，ID 改为 `MyZombieTweaks`，版本从 `0.2.0` 起；当前源码 `0.2.4`。历史记录、旧 zip 和旧日志中的 `TimeScaleCompensation` 均指同一 MOD。2026-12-05 21:32 CST 完成改名部署，22:55/22:59 CST 又部署了 0.2.1/0.2.2；0.2.3/0.2.4 尚未部署。
+> **改名说明（2026-12-05）**：MOD 显示名改为 **My Zombie Tweaks**，ID 改为 `MyZombieTweaks`，版本从 `0.2.0` 起；当前源码/线上 `0.2.4`。历史记录、旧 zip 和旧日志中的 `TimeScaleCompensation` 均指同一 MOD。2026-12-05 21:32 CST 完成改名部署，22:55/22:59 CST 又部署了 0.2.1/0.2.2；2026-12-06 02:10 CST 部署 0.2.4。
 
 ### 8.1 路径和主机
 
@@ -510,7 +510,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ### 8.2 当前 MOD 事实
 
 - 当前工作区版本：`MyZombieTweaks 0.2.4`（以 `mod.info` 为准）。
-- 正式服线上版本：`MyZombieTweaks 0.2.2`（2026-12-05 22:59 CST 部署并启动；容器 `StartedAt=2026-12-05T14:59:08Z`）。`0.2.4` 已准备好，包含 0.2.3 的 CSN/WaterPipes 修复，待 0 人时部署。
+- 正式服线上版本：`MyZombieTweaks 0.2.4`（2026-12-06 02:10 CST 部署并启动；容器 `StartedAt=2026-12-05T18:10:15Z`）。
 - 0.1.40 已于 2026-12-05 由用户实机测试通过：控制台页码/按钮、滚轮方向、服务端消息汉化均正常。
 - 0.1.41 新增 `server/TimeScaleVehicleBattery.lua`：在 `Build42ConsoleFixes` 之后包装 `Vehicles.Update.Battery`，引擎运转时额外追加 2 个原版速率单位（原版无附件负载时名义总计 **3 倍**，即 `0.003/游戏分钟`）；车灯/收音机/暖风/GPS/自驾仍按各自逻辑耗电，原有的附件折减不会被关闭。客户端无 UI 改动，但服务端 Lua 版必须整包同版本。
 - 0.2.1：补齐 SimpleSuppressors 右键菜单 CN/CH 的 `Menu/Attach/Remove/Replace/Attaching/Removing`；新增 `client/SimpleSuppressorsFix.lua`，修复拆除消音器时枪在嵌套背包/背带/附近容器导致 `containsID()` 静默失败的问题。
