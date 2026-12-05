@@ -12,7 +12,7 @@
 - 启动日志改为 `[MyZombieTweaks:Inventory] YAII batch synchronization active (0.2.0)`；
   其余分组件前缀为 `[MyZombieTweaks:Globals]`、`[MyZombieTweaks:WaterPump]`。
 - 修正注释中过时的「饥饿/口渴/疲劳由客户端缩放」说法：当前饥饿/口渴由
-  `shared/TimeScaleGlobals.lua` 的五个常量 ÷5 处理，疲劳保持原版速率。
+  `shared/TimeScaleGlobals.lua` 的五个常量 ÷5 处理，疲劳没有单独缩放。
 - 行为逻辑不变；改名本身要求服务端与客户端整包替换，旧目录必须删除。
   本轮**未部署、未重启**。
 

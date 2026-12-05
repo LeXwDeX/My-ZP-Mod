@@ -54,7 +54,7 @@ factor = min(1, (MinutesPerDay / (ReferenceDayMinutes × Multiplier)) × GlobalS
 
 这是一次性的表修改，不是每帧修正，也没有逐玩家扫描。它和参考日 factor 是两套独立参数：饥饿/口渴固定按 1/5 基础速率，营养/火源按参考日比例。
 
-**疲劳目前保持原版服务端速率，本 MOD 不做额外缩放**；调试日志会记录疲劳值，方便后续调参。
+**疲劳：本 MOD 没有单独缩放 `FatigueIncrease` 常量**；调试日志会记录疲劳值，方便后续调参。
 
 ## 3. 车辆电瓶充电
 
