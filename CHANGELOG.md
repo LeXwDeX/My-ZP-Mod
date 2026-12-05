@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.2
+
+- 修复原版动物拖车右键菜单：Build 42.22.2 的
+  `ISVehicleMenu.onRemoveAnimalFromTrailer` 收到选中的 `animal`，却调用
+  `ISRemoveAnimalFromTrailer:new(playerObj, vehicle)`，动物参数丢失；
+  `complete()` 执行 `vehicle:removeAnimalFromTrailer(nil)`，表现为点击
+  「从拖车中移除动物 → 牛」没有任何反应。新增
+  `client/AnimalTrailerFix.lua`，按原菜单参数重新构造动作，正确传入动物。
+- 动物面板 `ISVehicleAnimalUI` 原本已正确传参，本次只修车辆右键子菜单。
+- 纯客户端 Lua；服务端与客户端仍须同版本，部署需重启。
+
 ## 0.2.1
 
 - 补齐 SimpleSuppressors 右键菜单缺失的 CN/CH 翻译：

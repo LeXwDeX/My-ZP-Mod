@@ -669,7 +669,7 @@ interceptRegistration = function(handler)
         addHandler(function(module, command, player, args)
             return handleBatch(handler, module, command, player, args)
         end)
-        print("[MyZombieTweaks:Inventory] YAII batch synchronization active (0.2.1)")
+        print("[MyZombieTweaks:Inventory] YAII batch synchronization active (0.2.2)")
     else
         return addHandler(handler)
     end
