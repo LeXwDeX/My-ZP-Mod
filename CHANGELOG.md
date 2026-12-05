@@ -13,6 +13,7 @@
 - 仅客户端 Lua；不改物品数据、配方或服务端存档。
 - 验证：`luac5.1 -p` 通过；mock 输出
   `PROJECT_COOK_MICROWAVE_MOCK_OK original_calls=1`。
+- 2026-12-06 03:42 CST 已部署正式服并重启；线上版本 0.2.6。
 
 ## 0.2.5
 
