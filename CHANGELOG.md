@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.1
+
+- 补齐 SimpleSuppressors 右键菜单缺失的 CN/CH 翻译：
+  `ContextMenu_SimpleSuppressors_Menu`、`Attach`、`Remove`、`Replace`、
+  `Attaching`、`Removing`。之前只翻了机油相关，拆除项显示为
+  `Remove 5.56mm 消音器`。
+- 新增 `client/SimpleSuppressorsFix.lua`：SimpleSuppressors 的
+  `ISRemoveSuppressor:isValid()` / `start()` 只用
+  `getInventory():containsID()` / `getItemById()` 查主背包，枪放在嵌套背包、
+  枪背带/背部槽或附近容器时动作会被静默拒绝（点击无反应）。包装器保留
+  螺丝刀、消音器部件和口径/启用状态检查，只增加递归背包与附近容器回退，
+  并在 `start()` 查不到时保留原物品对象。挂载动作本轮不改，避免未验证的
+  物品移动/复制风险。
+- 纯客户端 Lua + 翻译改动；服务端与客户端仍须同版本，部署需重启。
+
 ## 0.2.0
 
 - **更名**：MOD 显示名从 `Time Scale Compensation` 改为 **My Zombie Tweaks**，

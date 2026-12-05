@@ -1,4 +1,10 @@
 {
+  "ContextMenu_SimpleSuppressors_Menu": "消音器",
+  "ContextMenu_SimpleSuppressors_Attach": "安裝 %1",
+  "ContextMenu_SimpleSuppressors_Remove": "拆除 %1",
+  "ContextMenu_SimpleSuppressors_Replace": "安裝 %1（替換 %2）",
+  "ContextMenu_SimpleSuppressors_Attaching": "正在安裝消音器",
+  "ContextMenu_SimpleSuppressors_Removing": "正在拆卸消音器",
   "ContextMenu_VHSQueue_Title": "VHS 批次播放程式",
   "ContextMenu_VHSQueue_DiagTitle": "VHS 批次播放診斷",
   "ContextMenu_VHSQueue_MenuCheck": "VHS 批次播放：檢查安裝條件",
