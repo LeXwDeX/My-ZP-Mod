@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.3
+
+- 修复 CSN Storage Network 对普通物品显示假耐久：Build 42 的
+  `InventoryItem` 构造函数默认 `conditionMax = 10`，`Mov_Microwave` 等脚本
+  未写 `ConditionMax`，CSN 只要 `conditionMax > 0` 就显示「耐久 10/10」。
+  新增 `server/CSNConditionFix.lua` 包装 `CSNInventory.describe()`：仅保留
+  `HandWeapon`、`Clothing`、车辆部件（`getMechanicType() > 0`）和
+  `SHOW_CONDITION` 标签物品的耐久字段，其余置 0；同时修复 CSN 的耐久排序。
+- 不修改物品数据，只影响 CSN 行数据与 UI。
+- 服务端 Lua 改动；服务端与客户端仍须同版本，部署需重启。
+
 ## 0.2.2
 
 - 修复原版动物拖车右键菜单：Build 42.22.2 的
