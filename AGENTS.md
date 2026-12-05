@@ -492,7 +492,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ## 8. 本项目固定事实（执行前以现场为准）
 
-> **改名说明（2026-12-05）**：MOD 显示名改为 **My Zombie Tweaks**，ID 改为 `MyZombieTweaks`，版本 `0.2.0`。历史记录、旧 zip 和旧日志中的 `TimeScaleCompensation` 均指同一 MOD；线上尚未部署新 ID，部署与重启必须另行确认。
+> **改名说明（2026-12-05）**：MOD 显示名改为 **My Zombie Tweaks**，ID 改为 `MyZombieTweaks`，版本 `0.2.0`。历史记录、旧 zip 和旧日志中的 `TimeScaleCompensation` 均指同一 MOD。2026-12-05 21:32 CST 已完成线上部署和重启。
 
 ### 8.1 路径和主机
 
@@ -510,7 +510,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ### 8.2 当前 MOD 事实
 
 - 当前工作区版本：`MyZombieTweaks 0.2.0`（以 `mod.info` 为准）。
-- 正式服线上版本：仍为旧 ID `TimeScaleCompensation 0.1.40`（2026-12-05 12:39 CST 部署并启动）；0.2.0 已改名但**未部署、未重启**，线上 `Mods=` 仍写旧 ID。
+- 正式服线上版本：`MyZombieTweaks 0.2.0`（2026-12-05 21:32 CST 部署并启动；容器 `StartedAt=2026-12-05T13:32:52Z`）。旧 ID `TimeScaleCompensation 0.1.40` 的目录已移入备份，`Mods=` 和 `SandboxVars` 已切换到 `MyZombieTweaks`。
 - 0.1.40 已于 2026-12-05 由用户实机测试通过：控制台页码/按钮、滚轮方向、服务端消息汉化均正常。
 - 0.1.41 新增 `server/TimeScaleVehicleBattery.lua`：在 `Build42ConsoleFixes` 之后包装 `Vehicles.Update.Battery`，引擎运转时额外追加 2 个原版速率单位（原版无附件负载时名义总计 **3 倍**，即 `0.003/游戏分钟`）；车灯/收音机/暖风/GPS/自驾仍按各自逻辑耗电，原有的附件折减不会被关闭。客户端无 UI 改动，但服务端 Lua 版必须整包同版本。
 - VHS Queue 已并入 MyZombieTweaks：`shared/VHSQueueShared.lua`、`server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`、`client/VHSQueue/VHSQueueContext.lua`、`client/VHSQueue/VHSQueueControlPanel.lua`。
