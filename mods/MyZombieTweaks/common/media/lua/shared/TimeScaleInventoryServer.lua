@@ -621,7 +621,10 @@ local function handleBatch(handler, module, command, player, args)
         for _, item in ipairs(movedItems or {}) do
             local okCat, category = pcall(function() return item:getCategory() end)
             if okCat and category == "Container" then
-                movedContainers[#movedContainers + 1] = item:getID()
+                local id = item:getID()
+                if id then
+                    movedContainers[#movedContainers + 1] = id
+                end
             end
         end
         if #movedContainers > 0 then
