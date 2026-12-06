@@ -1,5 +1,10 @@
 # Changelog
 
+## 服务端营养补丁 1.0.2
+
+- 新增 `-Dtsc.calorieScale`，省略时沿用 `-Dtsc.nutritionScale`。MyZombie 设为 `0.10`，休息、运动和睡眠的卡路里自然消耗均为原先的两倍。碳水、脂肪、蛋白质继续使用 `0.05`。
+- 使用正式服的 `Nutrition.class` 验证了六个常量、旧配置的回退行为以及越界保护。此补丁随服务端启动加载，客户端无需更新。
+
 ## 0.2.7
 
 - 修复 WaterPipes 水槽自动登记在多人服不生效：`shared/WaterPipesRefresh.lua`

@@ -2,6 +2,7 @@ import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.security.ProtectionDomain;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -16,7 +17,8 @@ import java.util.Map;
  * Default scale is 0.05, i.e. 5% of the unscaled rate (20x slower). Only
  * natural drain is changed; eating and admin stat edits use other code paths.
  *
- * Optional JVM property: -Dtsc.nutritionScale=0.05
+ * Optional JVM properties: -Dtsc.nutritionScale=0.05 -Dtsc.calorieScale=0.10
+ * If calorieScale is omitted, calories inherit nutritionScale.
  * The agent refuses to patch if any target constant is missing or duplicated,
  * or if the scale is outside the safe range 0.001..1.0.
  */
@@ -24,10 +26,13 @@ public final class NutritionScaleAgent {
     private static final String TARGET = "zombie/characters/BodyDamage/Nutrition";
     private static final double DEFAULT_SCALE = 0.05d;
 
-    private static final float[] OLD_VALUES = {
+    private static final float[] MACRONUTRIENT_RATES = {
         0.0035f,   // carbohydrates per game-world second
         0.00113f,  // lipids per game-world second
         0.00086f,  // proteins per game-world second
+    };
+
+    private static final float[] CALORIE_RATES = {
         0.016f,    // calories normal
         0.13f,     // calories exercise/sprint base
         0.003f,    // calories sleeping
@@ -36,32 +41,44 @@ public final class NutritionScaleAgent {
     private NutritionScaleAgent() {
     }
 
-    public static void premain(String args, Instrumentation inst) {
-        double scale = DEFAULT_SCALE;
-        String configured = System.getProperty("tsc.nutritionScale");
-        if (configured != null && !configured.isBlank()) {
-            try {
-                scale = Double.parseDouble(configured.trim());
-            } catch (NumberFormatException e) {
-                System.out.println("[NutritionScaleAgent] invalid tsc.nutritionScale=" + configured
-                    + "; using default " + DEFAULT_SCALE);
-            }
+    private static double readScale(String property, double fallback) {
+        String configured = System.getProperty(property);
+        if (configured == null || configured.isBlank()) {
+            return fallback;
         }
-        if (!(scale >= 0.001d && scale <= 1.0d)) {
-            System.out.println("[NutritionScaleAgent] scale " + scale
-                + " outside safe range 0.001..1.0; refusing to install");
+        try {
+            return Double.parseDouble(configured.trim());
+        } catch (NumberFormatException e) {
+            System.out.println("[NutritionScaleAgent] invalid " + property + "=" + configured
+                + "; using " + fallback);
+            return fallback;
+        }
+    }
+
+    private static boolean validScale(double scale) {
+        return scale >= 0.001d && scale <= 1.0d;
+    }
+
+    public static void premain(String args, Instrumentation inst) {
+        double nutrientScale = readScale("tsc.nutritionScale", DEFAULT_SCALE);
+        double calorieScale = readScale("tsc.calorieScale", nutrientScale);
+        if (!validScale(nutrientScale) || !validScale(calorieScale)) {
+            System.out.println("[NutritionScaleAgent] scale " + nutrientScale + " or calorie scale "
+                + calorieScale + " outside safe range 0.001..1.0; refusing to install");
             return;
         }
 
         Map<Float, Float> replacements = new LinkedHashMap<>();
-        for (float oldValue : OLD_VALUES) {
-            replacements.put(oldValue, oldValue * (float) scale);
+        for (float rate : MACRONUTRIENT_RATES) {
+            replacements.put(rate, rate * (float) nutrientScale);
+        }
+        for (float rate : CALORIE_RATES) {
+            replacements.put(rate, rate * (float) calorieScale);
         }
 
-        System.out.println(String.format(
-            "[NutritionScaleAgent] premain: installing transformer scale=%.6f (%s)",
-            scale, scale == 0.05d ? "20x slower than unscaled" : "custom"
-        ));
+        System.out.printf(Locale.ROOT,
+            "[NutritionScaleAgent] premain: installing transformer scale=%.6f calorieScale=%.6f%n",
+            nutrientScale, calorieScale);
         Transformer transformer = new Transformer(replacements);
         inst.addTransformer(transformer, true);
 

@@ -3,4 +3,4 @@ Premain-Class: NutritionScaleAgent
 Can-Redefine-Classes: false
 Can-Retransform-Classes: true
 Implementation-Title: TimeScaleCompensation NutritionScaleAgent
-Implementation-Version: 1.0.1
+Implementation-Version: 1.0.2

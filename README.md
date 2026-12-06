@@ -10,7 +10,7 @@
 
 | 分类 | 功能 | 主要位置 |
 | --- | --- | --- |
-| 数值缩放 | 参考日比例：营养消耗、火源燃料、食物治疗计时器 | `server/TimeScaleFire.lua`、`client/TimeScaleStats.lua` |
+| 数值缩放 | 参考日比例：火源燃料、食物治疗计时器；专用服营养补丁 | `server/TimeScaleFire.lua`、`client/TimeScaleStats.lua`、`patches/nutrition-scale/` |
 | 数值微调 | 饥饿/口渴基础增量 ÷5；车辆电瓶 3 倍充电；WaterPipes 水泵消耗按发电机比例缩放 | `shared/TimeScaleGlobals.lua`、`server/TimeScaleVehicleBattery.lua`、`server/TimeScaleWaterPumpFix.lua` |
 | 汉化补丁 | 物品/配方/流体/UI/右键菜单、What It Does、Project Cook 熟食、杂志书籍、鱼/采集物/报纸、可移动物件 | `shared/Translate/*`、`client/WhatItDoesCN.lua`、`shared/TimeScale*Fix.lua` |
 | UI 修复 | 服装面板破洞红色、补丁黄色；库存拖拽后刷新；容器移入后备箱后背包内容刷新；动物拖车右键移除；消音器拆除位置兼容；CSN 普通物品假耐久隐藏；WaterPipes 水槽右键刷新；Project Cook 微波炉/炉具开关兼容 | `client/GarmentHoleRed.lua`、`client/TimeScaleInventoryFix.lua`、`client/AnimalTrailerFix.lua`、`client/SimpleSuppressorsFix.lua`、`server/CSNConditionFix.lua`、`shared/WaterPipesRefresh.lua`、`client/ProjectCookMicrowaveFix.lua` |
@@ -30,7 +30,6 @@ factor = min(1, (MinutesPerDay / (ReferenceDayMinutes × Multiplier)) × GlobalS
 
 受影响的内容：
 
-- **营养四项**：卡路里、碳水、脂肪、蛋白质的**负增量**按 factor 缩放；吃东西、喝饮料、管理员修改等正增量不受影响。
 - **火源燃料**：营火、BBQ、壁炉每游戏分钟消耗的燃料按 factor 缩放；factor 为 0 时不消耗。
 - **食物治疗计时器**（`Food Healing`）：客户端本地计时器的负增量按 factor 缩放；吃新食物重新填满计时器时不会被削减。
 
@@ -40,7 +39,9 @@ factor = min(1, (MinutesPerDay / (ReferenceDayMinutes × Multiplier)) × GlobalS
 - 火源点燃条件、燃料上限、火焰等级变化。
 - 营养的正向增加和食物提供的卡路里/营养值。
 
-实现上只在服务端启动时替换 `SCampfireSystem:lowerFuelAmount()`；营养在服务端 `OnPlayerUpdate` 中按前后差值缩放负增量，食物治疗计时器在客户端按 250 ms 采样，不做每帧全量扫描。
+服务端启动时替换 `SCampfireSystem:lowerFuelAmount()`，食物治疗计时器在客户端按 250 ms 采样。
+
+专用服上的自然营养消耗由 `patches/nutrition-scale/` 中的 Java agent 控制。MyZombie 的卡路里消耗为原版的 10%，碳水、脂肪、蛋白质为原版的 5%。
 
 ## 2. 生存常量微调
 
@@ -52,7 +53,7 @@ factor = min(1, (MinutesPerDay / (ReferenceDayMinutes × Multiplier)) × GlobalS
 - `ThirstIncrease`
 - `ThirstSleepingIncrease`
 
-这是一次性的表修改，不是每帧修正，也没有逐玩家扫描。它和参考日 factor 是两套独立参数：饥饿/口渴固定按 1/5 基础速率，营养/火源按参考日比例。
+这是一次性的表修改，不是每帧修正，也没有逐玩家扫描。它和参考日 factor 是两套独立参数：饥饿/口渴固定按 1/5 基础速率，火源按参考日比例。
 
 **疲劳：本 MOD 没有单独缩放 `FatigueIncrease` 常量**；调试日志会记录疲劳值，方便后续调参。
 

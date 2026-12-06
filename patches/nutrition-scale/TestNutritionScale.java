@@ -1,10 +1,10 @@
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
+import java.lang.instrument.ClassFileTransformer;
+import java.lang.instrument.Instrumentation;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.ProtectionDomain;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Offline harness for NutritionScaleAgent. */
 public final class TestNutritionScale {
@@ -12,45 +12,60 @@ public final class TestNutritionScale {
 
     public static void main(String[] args) throws Exception {
         byte[] input = Files.readAllBytes(Path.of(args[0]));
-        System.out.println("input size=" + input.length);
-        for (float value : OLD_VALUES) {
-            System.out.println("input " + value + "f count=" + count(input, floatBytes(value)));
-        }
-
-        Class<?> transformerClass = Class.forName("NutritionScaleAgent$Transformer");
-        Constructor<?> ctor = transformerClass.getDeclaredConstructor(Map.class);
-        ctor.setAccessible(true);
-        Map<Float, Float> replacements = new LinkedHashMap<>();
-        for (float value : OLD_VALUES) {
-            replacements.put(value, value * 0.05f);
-        }
-        Object transformer = ctor.newInstance(replacements);
-        Method transform = transformerClass.getMethod("transform",
-            Module.class, ClassLoader.class, String.class, Class.class,
-            ProtectionDomain.class, byte[].class);
-        transform.setAccessible(true);
-
-        byte[] output = (byte[]) transform.invoke(transformer,
-            null, null, "zombie/characters/BodyDamage/Nutrition", null, null, input);
-        if (output == null) {
-            throw new IllegalStateException("transformer returned null");
-        }
-        System.out.println("output size=" + output.length);
-        for (float value : OLD_VALUES) {
-            byte[] oldBytes = floatBytes(value);
-            byte[] newBytes = floatBytes(value * 0.05f);
-            int oldCount = count(output, oldBytes);
-            int newCount = count(output, newBytes);
-            System.out.println("output " + value + "f old=" + oldCount + " new=" + newCount);
-            if (oldCount != 0 || newCount != 1) {
-                throw new IllegalStateException("unexpected transform for " + value);
+        byte[] baseline = transform(input, null);
+        byte[] faster = transform(input, "0.10");
+        for (int i = 0; i < OLD_VALUES.length; i++) {
+            float rate = OLD_VALUES[i];
+            float baselineRate = rate * 0.05f;
+            float expectedRate = i < 3 ? baselineRate : baselineRate * 2;
+            if (count(baseline, floatBytes(baselineRate)) != 1
+                    || count(faster, floatBytes(expectedRate)) != 1
+                    || count(faster, floatBytes(rate)) != 0) {
+                throw new AssertionError("unexpected transform for " + rate);
             }
         }
-        if (java.util.Arrays.equals(input, output)) {
-            throw new IllegalStateException("class was not changed");
+        if (Arrays.equals(baseline, faster) || createTransformer("1.01") != null) {
+            throw new AssertionError("calorie override or range check failed");
         }
-        Files.write(Path.of(args[1]), output);
-        System.out.println("TEST_OK");
+        Files.write(Path.of(args[1]), faster);
+        System.out.println("TEST_OK: three calorie rates doubled; three macronutrient rates unchanged");
+    }
+
+    private static byte[] transform(byte[] input, String calorieScale) throws Exception {
+        ClassFileTransformer transformer = createTransformer(calorieScale);
+        if (transformer == null) {
+            throw new AssertionError("transformer was not installed");
+        }
+        byte[] output = transformer.transform(null, null, "zombie/characters/BodyDamage/Nutrition",
+            null, null, input);
+        if (output == null || input.length != output.length) {
+            throw new AssertionError("unexpected transformed class size");
+        }
+        return output;
+    }
+
+    private static ClassFileTransformer createTransformer(String calorieScale) {
+        System.setProperty("tsc.nutritionScale", "0.05");
+        if (calorieScale == null) {
+            System.clearProperty("tsc.calorieScale");
+        } else {
+            System.setProperty("tsc.calorieScale", calorieScale);
+        }
+        AtomicReference<ClassFileTransformer> installed = new AtomicReference<>();
+        Instrumentation instrumentation = (Instrumentation) Proxy.newProxyInstance(
+            Instrumentation.class.getClassLoader(), new Class<?>[] { Instrumentation.class },
+            (proxy, method, args) -> {
+                return switch (method.getName()) {
+                    case "addTransformer" -> {
+                        installed.set((ClassFileTransformer) args[0]);
+                        yield null;
+                    }
+                    case "getAllLoadedClasses" -> new Class<?>[0];
+                    default -> throw new UnsupportedOperationException(method.getName());
+                };
+            });
+        NutritionScaleAgent.premain(null, instrumentation);
+        return installed.get();
     }
 
     private static byte[] floatBytes(float value) {
