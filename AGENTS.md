@@ -4,6 +4,8 @@
 
 ## 工作入口与权限
 
+新会话先按共享根 AGENTS.md 核对 Agent 所在 Windows 电脑的主机名。优先读取 [Environment]::MachineName，读取失败时用 $env:COMPUTERNAME。只有完整主机名与 LEX-GAMING🐱 匹配（忽略大小写）才是主要维护角色。主机名不明或结果冲突时按客户端处理。SSH 目标主机名用于识别服务器。
+
 - 只维护一个自定义 MOD，ID 为 MyZombieTweaks。功能补丁和汉化归在这里；工坊原模组仍由 Steam 提供。
 - 根共享目录是 Windows 的 `\\nas2\Public\僵尸毁灭工程共享`。外部 Agent 或普通客户端进共享目录后只读根 AGENTS.md 和模组发布 AGENTS.md，只运行客户端安装器更新本机 MOD。以正式服已核验且已发布的版本为安装目标，无需访问仓库、SSH 或测试服。
 - 宿主机维护 Agent 可自主准备、启动、测试和关闭 /DATA/AppData/ProjectZomboid_test。测试使用正式服配置的副本，结束后停止测试服。正式服按共享根 AGENTS.md 维护，有玩家在线时需要确认。
