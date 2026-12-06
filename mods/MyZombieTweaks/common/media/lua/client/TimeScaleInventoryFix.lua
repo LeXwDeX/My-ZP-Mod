@@ -2,6 +2,8 @@ if not isClient() then
     return
 end
 
+require "MZTWorldContainerSync"
+
 local pending = {}
 local tick = 0
 local listening = false
@@ -183,8 +185,47 @@ local function mergeBagIds(refresh, bagIds)
     end
 end
 
+local function pruneWorldItems(args)
+    if type(args.ids) ~= "table" then
+        return
+    end
+    for playerNum = 0, getNumActivePlayers() - 1 do
+        local player = getSpecificPlayer(playerNum)
+        if player and player:getOnlineID() == args.playerId then
+            local container = MZTWorldContainerSync.find(player, args.source)
+            if not container then
+                return
+            end
+
+            local removed = 0
+            for index = 1, math.min(#args.ids, MZTWorldContainerSync.MAX_ITEMS) do
+                local id = tonumber(args.ids[index])
+                local item = id and container:getItemById(id)
+                if item then
+                    container:DoRemoveItem(item)
+                    removed = removed + 1
+                end
+            end
+            if removed > 0 then
+                container:setDrawDirty(true)
+                refreshPage(getPlayerLoot(playerNum), false)
+                print("[MyZombieTweaks:Inventory] removed " .. tostring(removed)
+                    .. " stale item ID(s) from " .. args.source)
+            end
+            return
+        end
+    end
+end
+
 Events.OnServerCommand.Add(function(module, command, args)
-    if module ~= "MyZombieTweaks" or command ~= "containerResync" or not args then
+    if module ~= "MyZombieTweaks" or not args then
+        return
+    end
+    if command == "worldContainerPrune" then
+        pruneWorldItems(args)
+        return
+    end
+    if command ~= "containerResync" then
         return
     end
 

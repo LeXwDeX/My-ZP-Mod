@@ -3,6 +3,8 @@ if not isServer() then
     return
 end
 
+require "MZTWorldContainerSync"
+
 local MODULE = "MyZombieTweaks"
 local BATCH_SIZE = 16
 -- Search limits for the fallback resolver. A bag destination that YAII cannot
@@ -558,6 +560,60 @@ local function resyncPlayers(player, removedBags, force, movedContainers)
     end
 end
 
+-- Bound the work from repeated drags against stale entries.
+local repairBudget = setmetatable({}, { __mode = "k" })
+local function repairWorldSource(player, source, ids, removals)
+    local now = nowMs()
+    local budget = repairBudget[player]
+    if budget and now < budget.untilAt and budget.sent >= 4 then
+        return
+    end
+
+    local container = MZTWorldContainerSync.find(player, source)
+    if not container then
+        return
+    end
+
+    local moved = {}
+    for _, group in ipairs(removals) do
+        if group.container == container then
+            for _, item in ipairs(group.items) do
+                moved[item:getID()] = true
+            end
+            break
+        end
+    end
+
+    local missing = {}
+    local checked = 0
+    for id in pairs(ids) do
+        if not moved[id] then
+            checked = checked + 1
+            if not container:getItemById(id) then
+                missing[#missing + 1] = id
+            end
+            if checked >= MZTWorldContainerSync.MAX_ITEMS then
+                break
+            end
+        end
+    end
+    if #missing == 0 then
+        return
+    end
+
+    if not budget or now >= budget.untilAt then
+        budget = { untilAt = now + 1000, sent = 0 }
+        repairBudget[player] = budget
+    end
+    budget.sent = budget.sent + 1
+    sendServerCommand(player, MODULE, "worldContainerPrune", {
+        playerId = player:getOnlineID(), source = source, ids = missing,
+    })
+    logLimited("world-source:" .. tostring(player:getOnlineID()),
+        "sent corrections for " .. tostring(#missing) .. " stale item ID(s) to "
+            .. tostring(player:getUsername()) .. " source=" .. source)
+end
+
 local function handleBatch(handler, module, command, player, args)
     if module ~= "YAIITransfer" or command ~= "batch" or not player or not args then
         return handler(module, command, player, args)
@@ -665,6 +721,12 @@ local function handleBatch(handler, module, command, player, args)
         end
     end
     resyncPlayers(player, removedBags, uncertain, movedContainers)
+    if ok and type(args.src) == "string" and args.src:sub(1, 4) == "obj:" then
+        local repaired, repairError = pcall(repairWorldSource, player, args.src, ids, removals)
+        if not repaired then
+            logLimited("world-source-error", "world container correction failed: " .. tostring(repairError))
+        end
+    end
 
     if not ok then
         error(err, 0)
@@ -685,7 +747,7 @@ interceptRegistration = function(handler)
         addHandler(function(module, command, player, args)
             return handleBatch(handler, module, command, player, args)
         end)
-        print("[MyZombieTweaks:Inventory] YAII batch synchronization active (0.2.6)")
+        print("[MyZombieTweaks:Inventory] YAII batch synchronization active (world container correction enabled)")
     else
         return addHandler(handler)
     end
