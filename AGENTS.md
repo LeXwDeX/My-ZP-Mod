@@ -2,12 +2,12 @@
 
 本文件适用于 `My-ZP-Mod` 仓库内所有 MOD、补丁、汉化、客户端包和版本交付工作。
 
-**阅读时机（强制）**
+## 工作入口与权限
 
-- 开始任何 MOD 代码、Lua、翻译 JSON、物品脚本、配方、UI、版本号或打包任务之前，先读本文件。
-- 运维在同步、部署、回滚 `MyZombieTweaks` 之前，也要读第 8 节。
-- 本文件与服务端运维规则 `~/projects/ZombieProject/AGENTS.md` 同时有效：重启、备份、在线玩家、安全边界以运维规则为准；MOD 开发、汉化、代码审查和交付以本文件为准。
-- 用户当前指令优先于本文件；用户说“不要重启”“先别改”“只做操作”时，立即按用户指令收缩范围。
+- 只维护一个自定义 MOD，ID 为 MyZombieTweaks。功能补丁和汉化归在这里；工坊原模组仍由 Steam 提供。
+- 根共享目录是 Windows 的 `\\nas2\Public\僵尸毁灭工程共享`。外部 Agent 或普通客户端进共享目录后只读根 AGENTS.md 和模组发布 AGENTS.md，只运行客户端安装器更新本机 MOD。以正式服已核验且已发布的版本为安装目标，无需访问仓库、SSH 或测试服。
+- 宿主机维护 Agent 可自主准备、启动、测试和关闭 /DATA/AppData/ProjectZomboid_test。测试使用正式服配置的副本，结束后停止测试服。正式服按共享根 AGENTS.md 维护，有玩家在线时需要确认。
+- 开始开发、打包或部署前核对仓库上游、本机和服务端版本。用户当轮授权和环境写入权限仍适用。
 
 ---
 
@@ -20,7 +20,7 @@
 5. **自定义翻译 key 必须带类别前缀。** `ContextMenu_`、`IGUI_` 等；无前缀 key 会被 `Translator` 静默忽略。
 6. **改完必须 CODE_REVIEW。** 没有真实命令输出和 CODE_REVIEW 段，不得说“完成”或发客户端包。
 7. **交付必须版本化。** 版本号、CHANGELOG、zip、SHA-256、部署位置、是否重启，一个都不能少。
-8. **不擅自重启。** 先确认 0 人在线、`save`、备份和审批；用户没明确要求就只部署不重启。
+8. **不擅自重启。** 测试服可自主启停。正式服部署获授权且无人在线时先保存、备份再重启，有玩家在线时先确认。
 9. **客户端和服务端同版本。** 服务端 Lua 改动后旧客户端会 `Lua/script checksums do not match`；客户端必须整包替换。
 10. **没有证据不报完成。** 文件存在、命令返回、日志行、截图、SHA 都是证据；不能拿“应该可以”代替验证。
 
@@ -146,7 +146,7 @@ PZ 翻译按 Mods 顺序加载，**后加载覆盖先加载**。分析时必须�
 
 - 一次只做一个可验证的变更；不顺手重构、不批量改无关文件。
 - 行为变更升版本；纯翻译修订可用 `-rN` 包名区分，但 `mod.info` 版本要能看出当前线。
-- 保留旧版 zip 和 git 历史；出问题能整版回滚，不靠记忆恢复。
+- 共享保留的正式 ZIP 含当前版最多 3 个；Git 保存完整历史，用于整版回滚。
 
 ### 2.6 兼容优先
 
@@ -162,7 +162,7 @@ PZ 翻译按 Mods 顺序加载，**后加载覆盖先加载**。分析时必须�
 
 ### 2.8 重启是高风险操作
 
-- 任何重启、停服、`save`、配置变更，先按 `ZombieProject/AGENTS.md` 第 0 节执行。
+- 涉及正式服的停服、保存或配置变更，先按共享根 AGENTS.md 核对权限、现场配置和在线人数。
 - 用户说“不要重启”时，只同步文件，不重启，并明确报告“未重启”。
 - 用户说“重启and更新”时，才进入重启流程：确认 0 人 → `save` → 备份 → 重启 → 验证日志/RCON。
 
@@ -438,20 +438,20 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ## 7. 交付
 
-发布顺序固定为：**预检 → save/停服 → 回滚点 → 部署自有 MOD → 启动时更新公共 MOD → 启动 → 验收 → 记录**。详细命令和每一步的证据要求见 `ZombieProject/skills/project-zomboid-ops/SKILL.md` 的“标准发布 Runbook”。
+发布顺序固定为：**预检 → save/停服 → 回滚点 → 部署自有 MOD → 启动时更新公共 MOD → 启动 → 验收 → 记录**。授权与入口见共享根 AGENTS.md。
 
 ### 7.1 版本
 
 - 行为变更升 `mod.info` 的 `modversion`；客户端包名带版本和修订号。
-- 当前线：`MyZombieTweaks 0.2.7`；翻译修订包可用 `0.2.7-rN`。
+- 分支候选版在测试服验证，当前对客户端唯一生效的版本由正式发布的 mod.info 指定。旧 ZIP 只用于回滚。
 - 交付前读回 `mod.info`，确认版本和包名一致。
 
 ### 7.2 构建客户端包
 
-- 从 `mods/MyZombieTweaks` 整包打包，根目录必须是 `MyZombieTweaks/`。
+- 用 mods/MyZombieTweaks/ 和 patches/carry-weight/ 路径打包完整 ZIP，由共享客户端入口校验并安装。
 - 不要只发改动文件；客户端需要完整目录。
 - 计算字节数和 SHA-256，写进交付消息。
-- 保留旧版 zip，便于回滚。
+- 标准正式包位于共享 `模组发布/发布包`，含当前版最多保留 3 个。测试产物在 `测试包`，发布后清理同版重复包。
 
 ### 7.3 服务端同步
 
@@ -460,17 +460,15 @@ local text = getText("ContextMenu_VHSQueue_Start")
   - `/DATA/AppData/ProjectZomboid/steam/Zomboid/mods/MyZombieTweaks`
 - 文件属主保持 `999:982`。
 - 同步后读回关键文件，确认内容/版本正确；不能只看 `scp` 返回 0。
-- 旧版备份目录必须移到 `/DATA/Backup/ProjectZomboid/hermes/` 下，**不能留在 mods 扫描目录里**。PZ 会扫描到同 ID 的 `MyZombieTweaks.old-*`，可能启动时加载旧版本（0.1.39 部署后曾复现 0.1.37 被加载）。
+- 旧版备份目录放在 /DATA/Backup/ProjectZomboid/ 下，**不能留在 mods 扫描目录里**。PZ 会扫描到同 ID 的 `MyZombieTweaks.old-*`，可能启动时加载旧版本（0.1.39 部署后曾复现 0.1.37 被加载）。
 - 服务端 Lua 改动后，客户端必须整包替换；否则 `Lua/script checksums do not match`。
 
-### 7.4 重启
+### 7.4 启停与验证
 
-- 默认**只部署，不重启**。
-- 需要重启时，先按 `ZombieProject/AGENTS.md` 第 0 节：确认 0 人 → `save` → 备份 → 重启 → 验证 `SERVER STARTED`、`loadMods`、0 ERROR/Exception、RCON 正常。
-- 启动验收必须看**本次新启动**的日志：记录容器 `StartedAt` 或用日志行号偏移；不要用 `docker logs --since 10m` 的旧 `SERVER STARTED` 误判成功。
-- 启动后同时核对宿主机两处目录和容器内两处目录的 `common/mod.info`，并确认 `YAII batch synchronization active (0.2.6)`；只看宿主机文件不够。
-- 用户说“不要重启”时，明确报告“服务端未重启，仍在运行”；不要偷偷重启。
-- 用户说“重启and更新”时，才执行重启流程。
+- 测试服由维护 Agent 自主启动、验证和停止。以正式配置为基线，验证后恢复临时配置。
+- 正式发布获授权且无人在线时，保存、备份后重启。有人在线时先确认。用户要求不重启时保持现有进程。
+- 核验本轮容器 StartedAt 对应的启动日志、RCON、MOD 顺序、两处 mod.info 及所需工坊最新清单。配置校验区分启动新增默认值与原值变更。
+- 正式服通过验证后才切换共享目录中的唯一当前版本；客户端入口按该版本整体替换。
 
 ### 7.5 交付消息必须包含
 
@@ -492,25 +490,24 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ## 8. 本项目固定事实（执行前以现场为准）
 
-> **改名说明（2026-12-05）**：MOD 显示名改为 **My Zombie Tweaks**，ID 改为 `MyZombieTweaks`，版本从 `0.2.0` 起；当前源码 `0.2.7`、线上 `0.2.6`。历史记录、旧 zip 和旧日志中的 `TimeScaleCompensation` 均指同一 MOD。2026-12-05 21:32 CST 完成改名部署，22:55/22:59 CST 又部署了 0.2.1/0.2.2；2026-12-06 02:10 CST 部署 0.2.4，03:42 CST 部署 0.2.6。
+历史记录中的 TimeScaleCompensation 是 MyZombieTweaks 的旧名，ZombitaArmorCN 是现已合并的独立汉化模块。现场版本以仓库、共享发布目录和正在运行的服务端各自的 mod.info 为准。
 
 ### 8.1 路径和主机
 
 | 项目 | 值 |
 |---|---|
-| MOD 主仓库 | `/home/suntao/projects/My-ZP-Mod` |
-| 服务端 SSH | `lex@10.0.1.200` |
-| 服务端目录 A | `/DATA/AppData/ProjectZomboid/data/mods/MyZombieTweaks` |
-| 服务端目录 B | `/DATA/AppData/ProjectZomboid/steam/Zomboid/mods/MyZombieTweaks` |
-| 客户端包目录 | `/home/suntao/projects/ZombieProject/server-patches/my-zombie-tweaks/` |
-| RCON 脚本 | `/DATA/AppData/ProjectZomboid/deploy/rcon.py` |
-| 重启审批 | `python3 ~/.hermes/hooks/shell/pz-restart-approve.py "用户同意的原话"` |
-| 运维规则 | `/home/suntao/projects/ZombieProject/AGENTS.md` |
+| 上游仓库 | git@github.com:LeXwDeX/My-ZP-mod.git |
+| 维护主机 | Lex-Gaming |
+| 服务端 SSH | lex@192.168.50.200 |
+| 正式服根 | /DATA/AppData/ProjectZomboid |
+| 测试服根 | /DATA/AppData/ProjectZomboid_test |
+| 自研 MOD 目录 A | data/mods/MyZombieTweaks，相对于对应服务端根 |
+| 自研 MOD 目录 B | steam/Zomboid/mods/MyZombieTweaks，相对于对应服务端根 |
+| RCON 脚本 | 对应服务器目录下的 deploy/rcon.py |
+| 发布与客户端操作 | 共享根 AGENTS.md 与模组发布 AGENTS.md |
 
-### 8.2 当前 MOD 事实
+### 8.2 功能沿革
 
-- 当前工作区版本：`MyZombieTweaks 0.2.7`（以 `mod.info` 为准）；线上仍为 0.2.6，0.2.7 尚未部署。
-- 正式服线上版本：`MyZombieTweaks 0.2.6`（2026-12-06 03:42 CST 部署并启动；容器 `StartedAt=2026-12-05T19:42:32Z`）。0.2.5 修水槽右键翻译、0.2.6 合并 Project Cook 微波炉开关修复，均已上线。
 - 0.1.40 已于 2026-12-05 由用户实机测试通过：控制台页码/按钮、滚轮方向、服务端消息汉化均正常。
 - 0.1.41 新增 `server/TimeScaleVehicleBattery.lua`：在 `Build42ConsoleFixes` 之后包装 `Vehicles.Update.Battery`，引擎运转时额外追加 2 个原版速率单位（原版无附件负载时名义总计 **3 倍**，即 `0.003/游戏分钟`）；车灯/收音机/暖风/GPS/自驾仍按各自逻辑耗电，原有的附件折减不会被关闭。客户端无 UI 改动，但服务端 Lua 版必须整包同版本。
 - 0.2.1：补齐 SimpleSuppressors 右键菜单 CN/CH 的 `Menu/Attach/Remove/Replace/Attaching/Removing`；新增 `client/SimpleSuppressorsFix.lua`，修复拆除消音器时枪在嵌套背包/背带/附近容器导致 `containsID()` 静默失败的问题。
@@ -520,7 +517,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 0.2.4：库存嵌套容器同步修复。服务端在 YAII 批次中记录实际移动的 `Container` 物品 ID，随 `containerResync` 下发 `containers`；客户端按 ID 找到背包并调用 `InventoryContainer:requestSync()`，再重建玩家/战利品面板。另包装 `ISInventoryTransferAction.perform()` 覆盖原版拖拽路径，只对容器物品触发，下一 tick 和稳定后刷新。用于修复「背包放进车辆后备箱后内容不刷新，丢地上再捡起才恢复」。
 - 0.2.5：水槽右键「刷新水槽」与提示文字改用翻译 key；修复中文直接写在 Lua 源码字符串时，部分客户端把它显示成 `74 (WaterPipes)` 的问题。翻译 key：`ContextMenu_MyZombieTweaks_RefreshSink`、`IGUI_MyZombieTweaks_NoSink/SinkRegistered/SinkRefreshed`，CN/CH/EN 三语齐全。
 - 0.2.6：合并原独立客户端补丁 `ProjectCookMicrowaveFix`。Project Cook 1.4.15 的 `ISToggleStoveAction:isValid()` 只检查 `getObjectIndex() ~= -1`，世界物品/柜台子微波炉可能返回 `-1`；新包装器在对象仍有 `getSquare()` 时放行，否则回退原检查。**不覆盖**原版 `ISMicrowaveUI:onClick`，保留计时器/温度的服务端提交。仅客户端 Lua，不改物品数据。
-- 0.2.7：修复 `shared/WaterPipesRefresh.lua` 的注册时机。WaterPipes 只在 `client/WPObjectHandlers.lua` 里创建 `OnBuildActionPerform` / `OnMoveablesActionComplete` 事件；本 MOD 原先在共享 Lua 阶段就 `Add`，此时 `OnBuildActionPerform` 为 `nil`，自动登记从未安装。客户端改在 `OnGameStart` 延迟注册；服务端在 `OnServerStarted` 补建 `OnMoveablesActionComplete` 并处理 `mode == "place"`，直接调用 `WPServer.Commands.BarrelAdd` + `TransmitWPModData()`。尚未打包/部署/重启。
+- 0.2.7：修复 `shared/WaterPipesRefresh.lua` 的注册时机。WaterPipes 只在 `client/WPObjectHandlers.lua` 里创建 `OnBuildActionPerform` / `OnMoveablesActionComplete` 事件；本 MOD 原先在共享 Lua 阶段就 `Add`，此时 `OnBuildActionPerform` 为 `nil`，自动登记从未安装。客户端改在 `OnGameStart` 延迟注册；服务端在 `OnServerStarted` 补建 `OnMoveablesActionComplete` 并处理 `mode == "place"`，直接调用 `WPServer.Commands.BarrelAdd` + `TransmitWPModData()`。
 - VHS Queue 已并入 MyZombieTweaks：`shared/VHSQueueShared.lua`、`server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`、`client/VHSQueue/VHSQueueContext.lua`、`client/VHSQueue/VHSQueueControlPanel.lua`。
 - 服务端不再加载工坊 `VHSQueue` / `3781912830`。
 - 电视 UI 右侧 `PLAYBACK LIST` 已于 0.1.38 移除；0.1.39 起使用独立「VHS 批量播放控制台」，0.1.40 修复页码/按钮遮挡和滚轮方向；服务端消息通过 `messageKey` 由客户端按当前语言显示。
@@ -601,7 +598,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ### 动手前
 
-- [ ] 读本文件 + `ZombieProject/AGENTS.md`
+- [ ] 读本文件及共享根 AGENTS.md
 - [ ] 用 ID 确认是不是同一个物品
 - [ ] 查全链路：定义 → 翻译 → UI → 显示
 - [ ] 查加载顺序和同 key 覆盖

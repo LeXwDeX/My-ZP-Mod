@@ -1281,5 +1281,8 @@
   "Base.Licorice": "甘草糖",
   "SimpleSuppressors.EngineOil": "机油",
   "Base.BucketWood": "木桶（小）",
-  "Base.BucketLargeWood": "木桶（大）"
+  "Base.BucketLargeWood": "木桶（大）",
+  "Base.ZArmorWheelChain": "轮胎防滑链",
+  "Base.ZArmorPiece": "车辆装甲",
+  "Base.ZArmorRackPiece": "车顶行李架"
 }

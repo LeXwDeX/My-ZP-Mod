@@ -6,13 +6,17 @@
 
 > 这是本地 MOD，不上 Steam Workshop。服务端和所有客户端必须使用**同一版本整包**；服务端 Lua 改动后旧客户端会因 `Lua/script checksums do not match` 被踢。
 
+## 发布与安装
+
+项目只维护 MyZombieTweaks。Windows 客户端从共享目录的安装入口更新当前正式版，无需安装独立 ZombitaArmorCN。旧正式 ZIP 最多保留三个版本（含当前版）。
+
 ## 功能总览
 
 | 分类 | 功能 | 主要位置 |
 | --- | --- | --- |
 | 数值缩放 | 参考日比例：火源燃料、食物治疗计时器；专用服营养补丁 | `server/TimeScaleFire.lua`、`client/TimeScaleStats.lua`、`patches/nutrition-scale/` |
 | 数值微调 | 饥饿/口渴基础增量 ÷5；车辆电瓶 3 倍充电；WaterPipes 水泵消耗按发电机比例缩放 | `shared/TimeScaleGlobals.lua`、`server/TimeScaleVehicleBattery.lua`、`server/TimeScaleWaterPumpFix.lua` |
-| 汉化补丁 | 物品/配方/流体/UI/右键菜单、What It Does、Project Cook 熟食、杂志书籍、鱼/采集物/报纸、可移动物件 | `shared/Translate/*`、`client/WhatItDoesCN.lua`、`shared/TimeScale*Fix.lua` |
+| 汉化补丁 | 物品/配方/流体/UI/右键菜单、What It Does、Zombita 车辆装甲、Project Cook 熟食、杂志书籍、鱼/采集物/报纸、可移动物件 | `shared/Translate/*`、`client/WhatItDoesCN.lua`、`shared/TimeScale*Fix.lua` |
 | UI 修复 | 服装面板破洞红色、补丁黄色；库存拖拽后刷新；容器移入后备箱后背包内容刷新；动物拖车右键移除；消音器拆除位置兼容；CSN 普通物品假耐久隐藏；WaterPipes 水槽右键刷新；Project Cook 微波炉/炉具开关兼容 | `client/GarmentHoleRed.lua`、`client/TimeScaleInventoryFix.lua`、`client/AnimalTrailerFix.lua`、`client/SimpleSuppressorsFix.lua`、`server/CSNConditionFix.lua`、`shared/WaterPipesRefresh.lua`、`client/ProjectCookMicrowaveFix.lua` |
 | 库存修复 | YAII 批量移动丢包/幽灵物品的服务端补偿与客户端重同步 | `shared/TimeScaleInventoryServer.lua`、`client/TimeScaleInventoryFix.lua` |
 | VHS | VHS 批量播放站点安装、分类队列、控制台、诊断、重置 | `client/VHSQueue/*`、`server/VHSQueueServer.lua`、`shared/VHSQueueShared.lua` |
@@ -84,14 +88,14 @@ WaterPipes / `SandboxVars.Plumbing` 不存在时自动跳过。只改服务器�
 
 | 文件 | 作用 |
 | --- | --- |
-| `shared/Translate/CN/ItemName.json` | 1283 个物品名（含本体与已启用模组） |
-| `shared/Translate/CN/IG_UI.json` | 146 个通用 UI 文案 |
-| `shared/Translate/CN/Recipes.json` | 65 个配方名 |
+| `shared/Translate/CN/ItemName.json` | 1286 个物品名（含本体与已启用模组） |
+| `shared/Translate/CN/IG_UI.json` | 424 个通用 UI 文案 |
+| `shared/Translate/CN/Recipes.json` | 66 个配方名 |
 | `shared/Translate/CN/ContextMenu.json` | 34 个右键菜单项（含 SimpleSuppressors） |
 | `shared/Translate/CN/Tooltip.json` | 21 个提示 |
 | `shared/Translate/CN/Fluids.json` | 液体容器名 |
 | `shared/Translate/CN/UI.json` | 采集「野生」标签 |
-| `shared/Translate/CN/Sandbox.json` | 沙盒选项页与三个选项 |
+| `shared/Translate/CN/Sandbox.json` | 沙盒选项及 Zombita 车辆装甲选项 |
 | `client/WhatItDoesCN.lua` | What It Does（Workshop 3823732502）面板简体中文 |
 | `shared/TimeScaleMealNameFix.lua` | Project Cook / 原版 Evolved Recipe 熟食名（117 个配方词条） |
 | `client/TimeScaleLiteratureFix.lua` | 杂志/书籍/漫画名（用 `literatureTitle` modData 重建） |
