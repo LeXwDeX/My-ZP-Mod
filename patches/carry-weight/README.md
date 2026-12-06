@@ -17,11 +17,23 @@ jar --create --file CarryWeightAgent.jar --manifest MANIFEST.MF -C build .
 
 ## 启用和回滚
 
-联机时将同一个 JAR 加载到服务端和每台客户端。服务端将 JAR 放在部署目录下，追加
-`-javaagent:/deploy/CarryWeightAgent.jar` 到 Java 启动参数。Windows 客户端将 JAR
-放到游戏目录，追加 `-javaagent:CarryWeightAgent.jar` 到 `ProjectZomboid64.json` 的 `vmArgs`。
-两端继续使用同版 MyZombieTweaks。专用服的启动配置生成器也需要保留该参数。
-回滚时移除两端的启动参数并重启相应进程。倍率在运行时计算，角色存档无需转换。
+联机时将同一个 JAR 加载到服务端和每台客户端，两端继续使用同版 MyZombieTweaks。
+服务端将 JAR 放在部署目录下，追加 `-javaagent:/deploy/CarryWeightAgent.jar` 到 Java
+启动参数，专用服的启动配置生成器也需要保留该参数。
+
+Windows 客户端将 JAR 放到游戏目录，与 `ProjectZomboid64.exe` 同级。在 Steam 游戏属性的
+启动选项中，将负重补丁放在现有 ZombieBuddy 参数后、`--` 前，例如：
+
+```text
+-agentlib:zbNative -javaagent:CarryWeightAgent.jar --
+```
+
+保留本机现有的 `ProjectZomboid64.json` 与其它启动选项。备用启动使用
+`ProjectZomboid64.bat`，应在 `_JAVA_OPTIONS` 中保持同样的参数顺序。ZombieBuddy
+的原生加载器会先加载 Windows JVM 所需的 DLL，否则 Java 补丁可能在游戏日志建立前退出。
+
+回滚时移除正在使用的启动入口中的负重补丁参数，保留已有的 ZombieBuddy 设置。
+倍率在运行时计算，角色存档无需转换。
 
 成功应用时日志打印 `Patched BodyDamage.UpdateStrength: player carry x1.5`。
 补丁只匹配原版计算中的玩家特质乘法及其写入，匹配失败时记录日志并沿用原版计算。
