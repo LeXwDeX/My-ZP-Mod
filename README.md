@@ -41,7 +41,7 @@ factor = min(1, (MinutesPerDay / (ReferenceDayMinutes × Multiplier)) × GlobalS
 
 服务端启动时替换 `SCampfireSystem:lowerFuelAmount()`，食物治疗计时器在客户端按 250 ms 采样。
 
-专用服上的自然营养消耗由 `patches/nutrition-scale/` 中的 Java agent 控制。MyZombie 的卡路里消耗为原版的 10%，碳水、脂肪、蛋白质为原版的 5%。
+专用服上的自然营养消耗由 `patches/nutrition-scale/` 中的 Java agent 控制。MyZombie 的卡路里消耗为原版的 15%，碳水、脂肪、蛋白质为原版的 5%。
 
 ## 2. 生存常量微调
 

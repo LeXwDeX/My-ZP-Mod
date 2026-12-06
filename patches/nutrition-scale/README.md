@@ -2,7 +2,7 @@
 
 服务端 Java agent 可分别设置自然卡路里消耗和其他三项营养消耗。`-Dtsc.nutritionScale`
 默认为 `0.05`。省略 `-Dtsc.calorieScale` 时，卡路里沿用同一倍率。
-MyZombie 正式服使用 `-Dtsc.nutritionScale=0.05 -Dtsc.calorieScale=0.10`。
+MyZombie 正式服使用 `-Dtsc.nutritionScale=0.05 -Dtsc.calorieScale=0.15`。
 
 这是服务器补丁，不是 PZ `Mods` 列表里的 Lua MOD。不要在 `MyZombie.ini` 的
 `Mods=` / `WorkshopItems=` 中加入它；客户端不需要任何文件。
@@ -25,9 +25,9 @@ MyZombie 正式服使用 `-Dtsc.nutritionScale=0.05 -Dtsc.calorieScale=0.10`。
 | 碳水/游戏秒 | 0.0035 | 0.000175 |
 | 脂肪/游戏秒 | 0.00113 | 0.0000565 |
 | 蛋白质/游戏秒 | 0.00086 | 0.000043 |
-| 卡路里（正常） | 0.016 | 0.0016 |
-| 卡路里（运动基数） | 0.13 | 0.013 |
-| 卡路里（睡眠） | 0.003 | 0.00030 |
+| 卡路里（正常） | 0.016 | 0.0024 |
+| 卡路里（运动基数） | 0.13 | 0.0195 |
+| 卡路里（睡眠） | 0.003 | 0.00045 |
 
 这些常量只控制自然消耗；食物、饮料和管理员修改走其他代码路径，不会被缩小。
 
@@ -40,7 +40,7 @@ MyZombie 正式服使用 `-Dtsc.nutritionScale=0.05 -Dtsc.calorieScale=0.10`。
    ```text
    -javaagent:/deploy/NutritionScaleAgent.jar
    -Dtsc.nutritionScale=0.05
-   -Dtsc.calorieScale=0.10
+   -Dtsc.calorieScale=0.15
    ```
 4. 同步修改 `deploy/prepare.py`：
    - 过滤旧的 agent 及两项倍率参数
@@ -53,7 +53,7 @@ MyZombie 正式服使用 `-Dtsc.nutritionScale=0.05 -Dtsc.calorieScale=0.10`。
 启动日志必须出现：
 
 ```text
-[NutritionScaleAgent] premain: installing transformer scale=0.050000 calorieScale=0.100000
+[NutritionScaleAgent] premain: installing transformer scale=0.050000 calorieScale=0.150000
 [NutritionScaleAgent] zombie/characters/BodyDamage/Nutrition: patched 6 nutrition constants
 ```
 
@@ -65,16 +65,16 @@ MyZombie 正式服使用 `-Dtsc.nutritionScale=0.05 -Dtsc.calorieScale=0.10`。
 
 运行后对比 `[MyZombieTweaks] needs ...` 日志：
 
-- 卡路里静息应从约 45–50/分钟降到约 **4.5–5/分钟**
+- 卡路里静息应从约 45–50/分钟降到约 **6.75–7.5/分钟**
 - 碳水从约 10/分钟降到约 **0.5/分钟**
 - 脂肪从约 3.25/分钟降到约 **0.16/分钟**
 - 蛋白质从约 2.48/分钟降到约 **0.12/分钟**
 
-实际值会随移动、跑步、睡眠变化。卡路里为原版速度的 10%，碳水、脂肪和蛋白质均为原版速度的 5%。
+实际值会随移动、跑步、睡眠变化。卡路里为原版速度的 15%，碳水、脂肪和蛋白质均为原版速度的 5%。
 
 ## 回滚
 
-将 `-Dtsc.calorieScale=0.10` 从启动配置及 `prepare.py` 移除并重启，卡路里即恢复为原先的 5%。
+将启动配置及 `prepare.py` 中的参数改回 `-Dtsc.calorieScale=0.10` 并重启，卡路里消耗即恢复为原版速度的 10%。
 
 要完整停用该补丁：
 
