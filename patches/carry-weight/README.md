@@ -1,8 +1,9 @@
 # MyZombieTweaks 人物负重倍率
 
-CarryWeightAgent 1.0.0 对应 MyZombieTweaks 0.2.8，已针对 Project Zomboid 42.22.2 编译。
-游戏算完力量、状态扣减和特质倍率后，补丁将人物的超重阈值乘 1.5 并四舍五入。
-例如 12 变 18，15 变 23，18 变 27，20 变 30。物品重量、背包和车厢容量由现有规则处理。
+CarryWeightAgent 1.1.0 对应 MyZombieTweaks 0.2.9，面向 Project Zomboid 42.22.2。
+游戏先按原版结算力量、状态与特质，再将玩家超重阈值乘 12。
+例如 12 变 144，18 变 216，20 变 240。玩家主物品栏允许拾取至新阈值。
+物品重量、背包和车厢容量继续按各自的游戏规则处理。
 原版负重行走获得力量经验的门槛仍是人物阈值的一半。
 
 ## 构建
@@ -35,6 +36,9 @@ Windows 客户端将 JAR 放到游戏目录，与 `ProjectZomboid64.exe` 同级�
 回滚时移除正在使用的启动入口中的负重补丁参数，保留已有的 ZombieBuddy 设置。
 倍率在运行时计算，角色存档无需转换。
 
-成功应用时日志打印 `Patched BodyDamage.UpdateStrength: player carry x1.5`。
-补丁只匹配原版计算中的玩家特质乘法及其写入，匹配失败时记录日志并沿用原版计算。
-游戏更新后应重新核对该日志和实际超重边界。
+成功应用时，日志会记录两条补丁信息。
+
+- `Patched BodyDamage.UpdateStrength: player carry x12`
+- `Patched ItemContainer.getCapacity: player pickups use carry threshold`
+
+游戏更新后应重新核对两条日志和实际拾取、超重边界。
