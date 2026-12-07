@@ -16,6 +16,7 @@
 | --- | --- | --- |
 | 数值缩放 | 参考日比例：火源燃料、食物治疗计时器；专用服营养补丁 | `server/TimeScaleFire.lua`、`client/TimeScaleStats.lua`、`patches/nutrition-scale/` |
 | 数值微调 | 饥饿/口渴基础增量 ÷5；车辆电瓶 3 倍充电；WaterPipes 水泵消耗按发电机比例缩放 | `shared/TimeScaleGlobals.lua`、`server/TimeScaleVehicleBattery.lua`、`server/TimeScaleWaterPumpFix.lua` |
+| 负重 | CarryWeightAgent 1.1.0 将玩家负重阈值 ×12，并放宽玩家主物品栏的拾取容量 | `patches/carry-weight/` |
 | 汉化补丁 | 物品/配方/流体/UI/右键菜单、What It Does、Zombita 车辆装甲、Project Cook 熟食、杂志书籍、鱼/采集物/报纸、可移动物件 | `shared/Translate/*`、`client/WhatItDoesCN.lua`、`shared/TimeScale*Fix.lua` |
 | UI 修复 | 服装面板破洞红色、补丁黄色；库存拖拽后刷新；容器移入后备箱后背包内容刷新；动物拖车右键移除；消音器拆除位置兼容；CSN 普通物品假耐久隐藏；WaterPipes 水槽右键刷新；Project Cook 微波炉/炉具开关兼容 | `client/GarmentHoleRed.lua`、`client/TimeScaleInventoryFix.lua`、`client/AnimalTrailerFix.lua`、`client/SimpleSuppressorsFix.lua`、`server/CSNConditionFix.lua`、`shared/WaterPipesRefresh.lua`、`client/ProjectCookMicrowaveFix.lua` |
 | 库存修复 | YAII 批量移动丢包/幽灵物品的服务端补偿与客户端重同步 | `shared/TimeScaleInventoryServer.lua`、`client/TimeScaleInventoryFix.lua` |
@@ -202,8 +203,8 @@ VHS 部分基于 VHS Queue 0.9.2 的 Lua 代码并入本 MOD，服务端不再�
 
 ## 版本与兼容
 
-- 当前源码版本：**0.2.7**（MOD ID `MyZombieTweaks`，显示名 `My Zombie Tweaks`）。
-- 正式服：2026-12-06 03:42 CST 已部署并启动 **0.2.6**；包含 0.2.5 水槽右键翻译和 0.2.6 Project Cook 微波炉开关修复。0.2.7 修复 WaterPipes 水槽自动登记注册时机，尚未打包部署。
+- 当前正式服版本：**0.2.11**（MOD ID `MyZombieTweaks`，显示名 `My Zombie Tweaks`）；以正式服两处 `common/mod.info` 与当前 `MyZombie.ini` 为最终基准。
+- 仓库源码：**0.2.11**，与正式服同版。正式服于 2026-12-06 23:58 CST 部署并启动，当前 118 个 Mods / 101 项 WorkshopItems；0.2.7 WaterPipes 水槽登记、0.2.8/0.2.9 CarryWeightAgent 负重、0.2.10 普通货架残留物品修正、0.2.11 Zombita 车辆装甲 342 条 CN 汉化均已包含。
 - 目标游戏版本：Build 42（`versionMin=42.0`），当前正式服 42.22.2。
 - 服务端与客户端必须同版本；服务端 Lua 改动会导致旧客户端校验失败。
 - `0.1.x` 为原名 `TimeScaleCompensation` 的历史版本；历史 CHANGELOG 保留旧名。
