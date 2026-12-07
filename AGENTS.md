@@ -524,8 +524,9 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 0.2.5：水槽右键「刷新水槽」与提示文字改用翻译 key；修复中文直接写在 Lua 源码字符串时，部分客户端把它显示成 `74 (WaterPipes)` 的问题。翻译 key：`ContextMenu_MyZombieTweaks_RefreshSink`、`IGUI_MyZombieTweaks_NoSink/SinkRegistered/SinkRefreshed`，CN/CH/EN 三语齐全。
 - 0.2.6：合并原独立客户端补丁 `ProjectCookMicrowaveFix`。Project Cook 1.4.15 的 `ISToggleStoveAction:isValid()` 只检查 `getObjectIndex() ~= -1`，世界物品/柜台子微波炉可能返回 `-1`；新包装器在对象仍有 `getSquare()` 时放行，否则回退原检查。**不覆盖**原版 `ISMicrowaveUI:onClick`，保留计时器/温度的服务端提交。仅客户端 Lua，不改物品数据。
 - 0.2.7：修复 `shared/WaterPipesRefresh.lua` 的注册时机。WaterPipes 只在 `client/WPObjectHandlers.lua` 里创建 `OnBuildActionPerform` / `OnMoveablesActionComplete` 事件；本 MOD 原先在共享 Lua 阶段就 `Add`，此时 `OnBuildActionPerform` 为 `nil`，自动登记从未安装。客户端改在 `OnGameStart` 延迟注册；服务端在 `OnServerStarted` 补建 `OnMoveablesActionComplete` 并处理 `mode == "place"`，直接调用 `WPServer.Commands.BarrelAdd` + `TransmitWPModData()`。
-- 0.2.8：负重补丁 1.0.0 将原版结算后的玩家负重阈值乘 1.5；该倍率后来被 0.2.9 的 12 倍取代，仅保留历史。
-- 0.2.9：负重补丁 1.1.0 将玩家负重阈值乘 12，并放宽玩家主物品栏的拾取容量；42.22.2 测试服验证了力量/特质结算与 216/217 边界，正式服已部署。该补丁是 MyZombieTweaks 的内部组件，不是独立 MOD；不再单独发布或列入 `Mods`/`WorkshopItems`。
+- 0.2.8：CarryWeightAgent 1.0.0（Java agent，不是 MOD）将原版结算后的玩家负重阈值乘 1.5；该倍率后来被 0.2.9 的 12 倍取代，仅保留历史。
+- 0.2.9：CarryWeightAgent 1.1.0（Java agent，不是 MOD）将玩家负重阈值乘 12，并放宽玩家主物品栏的拾取容量；42.22.2 测试服验证了力量/特质结算与 216/217 边界，正式服已部署。该 agent 随 MyZombieTweaks 交付，不单独发布，也不列入 `Mods`/`WorkshopItems`。
+- **MOD 与 Java agent 区分**：PZ `Mods`/`WorkshopItems` 中的自研项只有 `MyZombieTweaks`；`CarryWeightAgent`、`NutritionScaleAgent`、`FoodRotAgent`、`ZombieBuddy`、`PZOServerEngine` 是 JVM agent/服务端补丁，不是 MOD，不写入 `Mods`/`WorkshopItems`。测试服按正式服实际部署加载。
 - 0.2.10：新增 `shared/MZTWorldContainerSync.lua` 和 `worldContainerPrune`；YAII 联机转移后由服务端核对精确源容器，把客户端仍残留的失效物品 ID 发给发起者，客户端仅移除对应条目并重绘拾取面板。Lua 回归用例覆盖混合批次、拒绝转移、容器定位、重试限频和客户端重绘。
 - 0.2.11：合并 Zombita Craftable Vehicle Armor 的 342 条简体中文翻译（275 IG_UI、3 ItemName、1 Recipes、63 Sandbox）；原版 Zombita 仍由工坊提供。正式服已部署 0.2.11。
 - VHS Queue 已并入 MyZombieTweaks：`shared/VHSQueueShared.lua`、`server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`、`client/VHSQueue/VHSQueueContext.lua`、`client/VHSQueue/VHSQueueControlPanel.lua`。
