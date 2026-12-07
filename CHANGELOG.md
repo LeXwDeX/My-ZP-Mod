@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.12（2026-12-07）
+
+- 修复传奇背包等大容量容器一次性转移大量轻物品时，YAII 把全部 item ID 拼成一个超长字符串；服务端 `ByteBufferReader.getUTF` 以有符号 short 读取长度，超过 32767 字节即抛 `NegativeArraySizeException`，导致转移命令解析失败、客户端显示残留或“无法转移”。
+- 客户端新增 `client/MZTInventoryBatchFix.lua` 与 `shared/MZTInventoryBatchSplit.lua`：仅对 `YAIITransfer/batch` 的 `itemIds` 按 24000 字节 / 128 个 ID 分片，逐片发送；不改 YAII 文件、不改物品或容器数据，其他客户端命令原样通过。
+- 回归：`luac5.1 -p` 通过；Lua 5.1 分片用例覆盖 3840 个 ID（42239 字节）切成 30 片、顺序与 ID 完整；小批次/空字符串保持原样。
+- 测试服验证服务端加载与 `SERVER STARTED`；客户端实际转移待测试服复现确认。
+
 ## 0.2.11（2026-12-06）
 
 - 合并 Zombita 车辆装甲的 342 条简体中文翻译。MyZombieTweaks 作为唯一维护的 MOD 提供这些翻译，原版 Zombita 车辆装甲仍由工坊提供。
