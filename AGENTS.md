@@ -8,7 +8,7 @@
 
 - 只维护一个自定义 MOD，ID 为 MyZombieTweaks。功能补丁和汉化归在这里；工坊原模组仍由 Steam 提供。
 - 根共享目录是 Windows 的 `\\nas2\Public\僵尸毁灭工程共享`。外部 Agent 或普通客户端进共享目录后只读根 AGENTS.md 和模组发布 AGENTS.md，只运行客户端安装器更新本机 MOD。以正式服已核验且已发布的版本为安装目标，无需访问仓库、SSH 或测试服。
-- 宿主机维护 Agent 可自主准备、启动、测试和关闭 /DATA/AppData/ProjectZomboid_test。测试使用正式服配置的副本，结束后停止测试服。正式服按共享根 AGENTS.md 维护，有玩家在线时需要确认。
+- 宿主机维护 Agent 可自主准备、启动、测试和关闭 /DATA/AppData/ProjectZomboid_test。测试服是临时验证环境，可能长期未操作而陈旧；每次使用前必须以正式服当前环境和配置为基线同步，结束后停止测试服。正式服按共享根 AGENTS.md 维护，有玩家在线时需要确认。
 - 开始开发、打包或部署前核对仓库上游、本机和服务端版本。用户当轮授权和环境写入权限仍适用。
 
 ---
@@ -445,7 +445,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ### 7.1 版本
 
 - 行为变更升 `mod.info` 的 `modversion`；客户端包名带版本和修订号。
-- 分支候选版在测试服验证，当前对客户端唯一生效的版本由正式发布的 mod.info 指定。旧 ZIP 只用于回滚。
+- 分支候选版在测试服验证（测试服先按正式服当前环境/配置同步），当前对客户端唯一生效的版本由正式发布的 mod.info 指定。旧 ZIP 只用于回滚。
 - 交付前读回 `mod.info`，确认版本和包名一致。
 
 ### 7.2 构建客户端包
@@ -467,7 +467,10 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ### 7.4 启停与验证
 
-- 测试服由维护 Agent 自主启动、验证和停止。以正式配置为基线，验证后恢复临时配置。
+- 测试服由维护 Agent 自主启动、验证和停止。**测试服默认是陈旧的**：可能数周或数月未操作，MOD、Java agent、JVM 参数、ini、SandboxVars 和工坊清单都可能落后；禁止把测试服现状当作正式服事实。
+- 每次使用测试服前，先只读回读正式服的 `MyZombie.ini`、`MyZombie_SandboxVars.lua`、`ProjectZomboid64.json`、`/deploy` 和两处 `MyZombieTweaks`，以正式服为唯一基线；先同步测试服，再开始测试。
+- 同步至少覆盖：`Mods`/`WorkshopItems` 及顺序、本地 MOD 文件、Java agent 与 JVM 参数、服务端 ini 和 SandboxVars。测试专用值可以临时覆盖，但必须记录并在测试后恢复/停止。
+- 测试结果只证明该候选改动；正式服版本和配置仍以正式服现场为准。
 - 正式发布获授权且无人在线时，保存、备份后重启。有人在线时先确认。用户要求不重启时保持现有进程。
 - 核验本轮容器 StartedAt 对应的启动日志、RCON、MOD 顺序、两处 mod.info 及所需工坊最新清单。配置校验区分启动新增默认值与原值变更。
 - 正式服通过验证后才切换共享目录中的唯一当前版本；客户端入口按该版本整体替换。
@@ -503,6 +506,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 | 服务端 SSH | lex@192.168.50.200 |
 | 正式服根 | /DATA/AppData/ProjectZomboid |
 | 测试服根 | /DATA/AppData/ProjectZomboid_test |
+| 测试服定位 | 临时验证环境，可能长期未操作而陈旧；每次使用以正式服当前环境和配置为基线 |
 | 自研 MOD 目录 A | data/mods/MyZombieTweaks，相对于对应服务端根 |
 | 自研 MOD 目录 B | steam/Zomboid/mods/MyZombieTweaks，相对于对应服务端根 |
 | RCON 脚本 | 对应服务器目录下的 deploy/rcon.py |
