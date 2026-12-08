@@ -4,7 +4,7 @@
 
 MZTCombatTuning = MZTCombatTuning or {}
 
-MZTCombatTuning.VERSION = "0.3.3"
+MZTCombatTuning.VERSION = "0.3.4"
 
 local DEFAULTS = {
     noMagazine = true,
@@ -96,6 +96,33 @@ local function setNumber(weapon, setter, value)
     return ok
 end
 
+-- 0.3.3 added a native one-callback magazine fill. Weapons that were already
+-- marked by 0.3.2 never re-enter applyWeapon, so migrate that older marker
+-- without touching the already-applied wear/melee values.
+local function ensureInsertAllBulletsReload(weapon, md)
+    if md.MZT_CT_OrigMagazine == nil then
+        return false
+    end
+    local changed = false
+    local current = nil
+    if type(weapon.isInsertAllBulletsReload) == "function" then
+        local ok, value = pcall(function() return weapon:isInsertAllBulletsReload() end)
+        if ok then current = value end
+    end
+    if md.MZT_CT_OrigInsertAllBulletsReload == nil and current ~= nil then
+        md.MZT_CT_OrigInsertAllBulletsReload = current
+        changed = true
+    end
+    if type(weapon.setInsertAllBulletsReload) ~= "function" then
+        return changed
+    end
+    if current ~= true then
+        local ok = pcall(function() weapon:setInsertAllBulletsReload(true) end)
+        if ok then changed = true end
+    end
+    return changed
+end
+
 -- side must be "client" or "server". The two sides share item modData in MP,
 -- so separate markers are required; original values keep the result idempotent
 -- even when the other side has already applied its copy.
@@ -112,7 +139,12 @@ function MZTCombatTuning.applyWeapon(weapon, side)
 
     side = side or ((isServer and isServer()) and "server" or "client")
     local marker = "MZT_CT_Applied_" .. tostring(side)
-    if md[marker] then return false end
+    if md[marker] then
+        -- Migration for weapons marked by pre-0.3.4 builds: the original
+        -- magazine was already removed, so only the new native reload flag
+        -- needs to be added. Existing wear/melee values stay untouched.
+        return ensureInsertAllBulletsReload(weapon, md)
+    end
 
     local ranged = false
     if type(weapon.isRanged) == "function" then
@@ -143,17 +175,7 @@ function MZTCombatTuning.applyWeapon(weapon, side)
         -- the whole magazine from the loose-round pool in one simulated
         -- reload. Native magazine-less guns (revolvers, shotguns, etc.) that
         -- never had a magazine are deliberately left untouched.
-        local convertedMagazine = type(magazine) == "string" and magazine ~= ""
-        if convertedMagazine or md.MZT_CT_OrigMagazine ~= nil then
-            if md.MZT_CT_OrigInsertAllBulletsReload == nil
-                and type(weapon.isInsertAllBulletsReload) == "function" then
-                local ok, value = pcall(function() return weapon:isInsertAllBulletsReload() end)
-                if ok then md.MZT_CT_OrigInsertAllBulletsReload = value end
-            end
-            if type(weapon.setInsertAllBulletsReload) == "function" then
-                pcall(function() weapon:setInsertAllBulletsReload(true) end)
-            end
-        end
+        ensureInsertAllBulletsReload(weapon, md)
     end
 
     -- Weapon condition: firearms wear at 1/3; melee at 1/4.

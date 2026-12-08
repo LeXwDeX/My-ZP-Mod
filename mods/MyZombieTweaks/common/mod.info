@@ -1,5 +1,5 @@
 name=My Zombie Tweaks
 id=MyZombieTweaks
 description=MyZombie server tweak suite: reference-day scaling for nutrition and fire fuel, hunger/thirst base-rate tuning, vehicle battery charging boost, WaterPipes pump balance, Chinese localization including Zombita vehicle armor and runtime display-name fixes, inventory resync repair, YAII large-batch transfer splitting, generic container-overlay refresh for shelf visuals, Project Cook microwave toggle compatibility, the VHS batch playback console, and combat tuning for magazine-free finite ammo pools with one-callback magazine refill, melee reach/stagger, reduced weapon wear, and no-wear suppressors. Server-owned parameters; client and server must use the same version.
-modversion=0.3.3
+modversion=0.3.4
 versionMin=42.0

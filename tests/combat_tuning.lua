@@ -77,6 +77,16 @@ local native = newWeapon(true, { condition = 15, mag = nil, insertAll = false })
 assert(MZTCombatTuning.applyWeapon(native, "server") == true)
 assert(native._insertAll == false, "native magazine-less guns must not be changed")
 
+-- Weapons marked by 0.3.2 are already wear-scaled; 0.3.4 must still add the
+-- native one-callback reload flag without stacking any other changes.
+local legacy = newWeapon(true, { condition = 45, mag = nil, insertAll = false })
+legacy._md.MZT_CT_Applied_server = true
+legacy._md.MZT_CT_OrigMagazine = "Base.9mmClip"
+assert(MZTCombatTuning.applyWeapon(legacy, "server") == true, "legacy marker must migrate the reload flag")
+assert(legacy._insertAll == true, "legacy converted gun must gain insert-all")
+assert(legacy._condition == 45, "legacy wear must not be rescaled")
+assert(MZTCombatTuning.applyWeapon(legacy, "server") == false, "legacy migration must be idempotent")
+
 local melee = newWeapon(false, {
     condition = 10,
     range = 1.0,

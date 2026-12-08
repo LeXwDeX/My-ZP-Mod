@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.4（2026-12-08）
+
+- 修复 0.3.3 对**旧武器**不生效的问题：0.3.2 已在枪械 modData 写入 `MZT_CT_Applied_server` / `MZT_CT_Applied_client`，0.3.3 的 `applyWeapon` 在标记存在时直接返回，导致已存在的枪没有补上 `setInsertAllBulletsReload(true)`，仍然逐发装填。0.3.4 在标记命中时只迁移原版一键填弹标志，不重复缩放磨损/近战属性。
+- 新增 `tests/combat_tuning.lua` 回归：带 0.3.2 标记的旧枪得到 `insertAll=true`，耐久不重复缩放，第二次调用幂等。
+- 仍走原版 `ISReloadWeaponAction` 与角色头顶 loading 条；不新增自定义换弹动画。
+- 本轮不自动部署；需要服务端与客户端同时换 0.3.4。
+
 ## 0.3.3（2026-12-08）
 
 - 转换弹匣枪（`MZT_CT_OrigMagazine` 存在）的换弹改为**一次 `loadFinished` 填满**：在 `MZTCombatTuning.applyWeapon` 中设置原版 `HandWeapon:setInsertAllBulletsReload(true)`，让原版 `ISReloadWeaponAction:loadAmmo()` 在同一次回调内递归填完所有可用散弹，不再逐个 `loadFinished` 补一发。
