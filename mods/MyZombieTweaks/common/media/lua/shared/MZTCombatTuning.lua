@@ -4,7 +4,7 @@
 
 MZTCombatTuning = MZTCombatTuning or {}
 
-MZTCombatTuning.VERSION = "0.3.6"
+MZTCombatTuning.VERSION = "0.3.7"
 
 local DEFAULTS = {
     noMagazine = true,
@@ -187,8 +187,17 @@ function MZTCombatTuning.installReloadTimingHook()
         local base = MZTCombatTuning.reloadBaseMs(self.gun)
         if target > 0 and base > 0 then
             self.character:setVariable("ReloadSpeed", base / (target * 1000))
+            local gunName = "gun"
+            if type(self.gun.getFullType) == "function" then
+                local okName, value = pcall(function() return self.gun:getFullType() end)
+                if okName then gunName = tostring(value) end
+            end
+            print(string.format("[MyZombieTweaks:Reload] init gun=%s target=%.2fs base=%dms speed=%.4f server=%s",
+                gunName, target, base, base / (target * 1000),
+                tostring(isServer and isServer())))
         end
     end
+    print("[MyZombieTweaks:Reload] timing hook installed")
     return true
 end
 
@@ -243,17 +252,22 @@ function MZTCombatTuning.installReloadXpHook()
             if ok and type(value) == "number" then before = value end
         end
         local a, b, c = originalAnimEvent(self, event, parameter)
+        local okAfter, after = pcall(function() return self.gun:getCurrentAmmoCount() end)
+        if okAfter and type(after) == "number" then
+            print(string.format("[MyZombieTweaks:Reload] event=%s before=%d after=%d server=%s",
+                tostring(event), before, after, tostring(isServer and isServer())))
+        end
         if event == "loadFinished"
             and isServer and isServer()
             and self and self.gun and self.character
             and MZTCombatTuning.isConvertedGun(self.gun) then
-            local okAfter, after = pcall(function() return self.gun:getCurrentAmmoCount() end)
             if okAfter and type(after) == "number" and after > before then
                 MZTCombatTuning.grantReloadingBulletXp(self.character, 2.5)
             end
         end
         return a, b, c
     end
+    print("[MyZombieTweaks:Reload] XP hook installed")
     return true
 end
 

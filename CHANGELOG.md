@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.7（2026-12-08，诊断版）
+
+- 0.3.6 实测换弹动画没有走完、动作在开始后立刻结束。此版不改变换弹逻辑，只在服务端/客户端记录 `ISReloadWeaponAction.initVars` 的目标时长、基础时间和 `animEvent` 前后弹数，用于判断是 `insertAll` 提前 `forceComplete`、动作时长计算错误，还是客户端动画被打断。
+- 诊断日志前缀为 `[MyZombieTweaks:Reload]`；确认原因后发布正式修复版。
+
 ## 0.3.6（2026-12-08）
 
 - 换弹改为**一次完整原版动画 + 一次填满**：转换弹匣枪重新使用 `setInsertAllBulletsReload(true)`，不再播放逐发循环；弹药仍在原版 `loadFinished` 中从背包散弹扣除。
