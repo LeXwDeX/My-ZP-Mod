@@ -21,6 +21,7 @@
 | 汉化补丁 | 物品/配方/流体/UI/右键菜单、What It Does、Zombita 车辆装甲、Project Cook 熟食、杂志书籍、鱼/采集物/报纸、可移动物件 | `shared/Translate/*`、`client/WhatItDoesCN.lua`、`shared/TimeScale*Fix.lua` |
 | UI 修复 | 服装面板破洞红色、补丁黄色；库存拖拽后刷新；容器移入后备箱后背包内容刷新；动物拖车右键移除；消音器拆除位置兼容；CSN 普通物品假耐久隐藏；WaterPipes 水槽右键刷新；Project Cook 微波炉/炉具开关兼容 | `client/GarmentHoleRed.lua`、`client/TimeScaleInventoryFix.lua`、`client/AnimalTrailerFix.lua`、`client/SimpleSuppressorsFix.lua`、`server/CSNConditionFix.lua`、`shared/WaterPipesRefresh.lua`、`client/ProjectCookMicrowaveFix.lua` |
 | 库存修复 | YAII 批量移动丢包/幽灵物品的服务端补偿与客户端重同步；大批量 item ID 自动分片，避免超过协议 UTF 长度 | `shared/TimeScaleInventoryServer.lua`、`client/TimeScaleInventoryFix.lua`、`client/MZTInventoryBatchFix.lua`、`shared/MZTInventoryBatchSplit.lua` |
+| 货架视觉 | YAII 批量搜刮后刷新原版 `ContainerOverlays` 的货架外观 | `server/MZTContainerOverlayFix.lua` |
 | VHS | VHS 批量播放站点安装、分类队列、控制台、诊断、重置 | `client/VHSQueue/*`、`server/VHSQueueServer.lua`、`shared/VHSQueueShared.lua` |
 | 调试 | 沙盒 `DebugLog`，每 60 秒输出状态；分组件日志前缀 | 全 MOD |
 
@@ -154,6 +155,19 @@ B42 服务端在源容器是「没有父物体的背包」（车辆后备箱冷�
 - 0.2.4 起，服务端把本批次实际移动的 `Container` 物品 ID 一并下发；客户端调用该背包 `InventoryContainer:requestSync()`，解决「背包放进后备箱后，打开背包内容不刷新，必须丢到地上再捡起」的嵌套容器缓存问题。
 - 0.2.4 同时包装原版 `ISInventoryTransferAction.perform()`，覆盖 YAII 批量路径之外的普通拖拽；只对容器物品触发，下一 tick 和批次稳定后各刷新一次。
 - 日志限流，避免玩家反复拖拽刷屏。
+
+### 6.1 货架视觉刷新
+
+B42 原版货架外观由 `zombie.iso.ContainerOverlays` 控制：容器空时清除 overlay，少于 7 件使用 `fewItems`，7 件及以上使用 `manyItems`。原版 `ISInventoryTransferAction:perform()` 会在转移后调用 `ItemPicker.updateOverlaySprite()`；YAII 的 MP 批次直接走 `ISTransferAction:transferItem()`，绕过这条调用，所以物品已被拿走但货架外观仍是旧的。
+
+`server/MZTContainerOverlayFix.lua` 监听 `YAIITransfer/batch`：
+
+- 从 `args.src` / `args.dest` 解析 `obj:x:y:z:index`；
+- 把对应世界对象放入待刷新队列，同一对象去重；
+- 延迟 2 个 tick 后调用 `ItemPicker.updateOverlaySprite(object)`，再通过原版 `setOverlaySprite` 同步给客户端；
+- 不修改 YAII，不移动、添加或删除物品，也不依赖 `OnClientCommand` 监听器注册顺序。
+
+限制：只覆盖 YAII 的 MP `batch` 路径；YAII 失败后回退的 `createItemTransaction` 走原版路径，不需要本补丁；其他自定义转移 MOD 若也绕过 `ISInventoryTransferAction`，需要单独适配。
 
 ## 7. VHS 批量播放
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1（2026-12-08）
+
+- 修复 YAII 批量搜刮后货架视觉不刷新：原版 `ContainerOverlays` 在容器空时清除 overlay、少于 7 件切换 `fewItems`、7 件以上使用 `manyItems`，但 YAII 的 MP 批次直接调用 `ISTransferAction:transferItem`，绕过了 `ISInventoryTransferAction:perform` 中的 `ItemPicker.updateOverlaySprite`。
+- 新增服务端 `server/MZTContainerOverlayFix.lua`：监听 `YAIITransfer/batch`，从 `args.src` / `args.dest` 解析 `obj:x:y:z:index`，把对应世界对象放入待刷新队列，延迟 2 个 tick 后调用 `ItemPicker.updateOverlaySprite`；不修改 YAII，不移动或删除任何物品。
+- 延迟刷新同时规避 `OnClientCommand` 监听器注册顺序问题；同一批多个货架/容器只做一次队列刷新。
+- 回归：`luac5.1 -p` 通过；Lua 5.1 桩用例验证对象坐标解析、两 tick 延迟、去重刷新和非法/非 YAII 命令不触发，输出 `CONTAINER_OVERLAY_TEST_OK updates=1`。
+- 仅服务端逻辑；正式服仍未部署 0.3.1，测试服验证后再走正式服流程。
+
 ## 0.3.0（2026-12-08）
 
 - 战斗/弹药调整：所有枪械在装备时移除 `MagazineType` 门槛，保留原版换弹动作；换弹改为从背包/容器的同口径散装弹药扣除，不再需要弹匣物品。枪内已装弹药保留，旧弹匣物品不再被枪械使用。
