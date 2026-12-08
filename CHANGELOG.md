@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.8（2026-12-08）
+
+- 修正换弹动画被截断的根因：`ISReloadWeaponAction` 的服务端 `loadFinished` 使用 1 秒基础时间，而 `Bob_Reload_Handgun_Load` 动画原始长度是 1.5 秒；目标 1.4 秒时服务端事件先结束，客户端动画还在播放。
+- 换弹计时改为按每种武器的**原生动画长度**计算速度：`ReloadSpeed = animMs / targetMs`，并把服务端 `loadFinished` 事件改到同一个目标时间，动画、事件和动作结束三者对齐。
+- 恢复角色头顶的原版进度条：转换枪设置 `useProgressBar = true`，`maxTime = targetMs`，并跳过会拉伸进度的情绪/疼痛修正。
+- 此时目标时间仍为 Reloading 0 级 3 秒、10 级 1 秒，线性过渡；等级越高换弹越快。
+
 ## 0.3.7（2026-12-08，诊断版）
 
 - 0.3.6 实测换弹动画没有走完、动作在开始后立刻结束。此版不改变换弹逻辑，只在服务端/客户端记录 `ISReloadWeaponAction.initVars` 的目标时长、基础时间和 `animEvent` 前后弹数，用于判断是 `insertAll` 提前 `forceComplete`、动作时长计算错误，还是客户端动画被打断。

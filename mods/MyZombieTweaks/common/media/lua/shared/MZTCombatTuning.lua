@@ -4,7 +4,7 @@
 
 MZTCombatTuning = MZTCombatTuning or {}
 
-MZTCombatTuning.VERSION = "0.3.7"
+MZTCombatTuning.VERSION = "0.3.8"
 
 local DEFAULTS = {
     noMagazine = true,
@@ -102,25 +102,29 @@ end
 -- override the action's calculated speed after vanilla initVars() has selected
 -- the gun and set up its bullets.
 local RELOAD_BASE_BY_TYPE = {
-    SHOTGUN = 833,
-    REVOLVER = 950,
-    BOLT_ACTION_NO_MAG = 590,
-    DOUBLE_BARREL_SHOTGUN = 2500,
+    SHOTGUN = 700,
+    REVOLVER = 767,
+    BOLT_ACTION_NO_MAG = 1767,
+    DOUBLE_BARREL_SHOTGUN = 2133,
 }
 
+-- Natural length of the native load animation at ReloadSpeed = 1.0.
+-- The server event and the animation must use the same clock: if the event is
+-- shorter than animMs / ReloadSpeed, the action ends while the animation is
+-- still playing and the client sees a truncated reload.
 function MZTCombatTuning.reloadBaseMs(gun)
     if not gun or type(gun.getWeaponReloadType) ~= "function" then
-        return 1000
+        return 1500
     end
     local ok, kind = pcall(function() return gun:getWeaponReloadType() end)
     if not ok or kind == nil or type(WeaponReloadType) ~= "table" then
-        return 1000
+        return 1500
     end
     if kind == WeaponReloadType.SHOTGUN then return RELOAD_BASE_BY_TYPE.SHOTGUN end
     if kind == WeaponReloadType.REVOLVER then return RELOAD_BASE_BY_TYPE.REVOLVER end
     if kind == WeaponReloadType.BOLT_ACTION_NO_MAG then return RELOAD_BASE_BY_TYPE.BOLT_ACTION_NO_MAG end
     if kind == WeaponReloadType.DOUBLE_BARREL_SHOTGUN then return RELOAD_BASE_BY_TYPE.DOUBLE_BARREL_SHOTGUN end
-    return 1000
+    return 1500
 end
 
 function MZTCombatTuning.reloadTargetSeconds(character)
@@ -187,14 +191,57 @@ function MZTCombatTuning.installReloadTimingHook()
         local base = MZTCombatTuning.reloadBaseMs(self.gun)
         if target > 0 and base > 0 then
             self.character:setVariable("ReloadSpeed", base / (target * 1000))
+            self.maxTime = target * 1000
+            self.useProgressBar = true
             local gunName = "gun"
             if type(self.gun.getFullType) == "function" then
                 local okName, value = pcall(function() return self.gun:getFullType() end)
                 if okName then gunName = tostring(value) end
             end
-            print(string.format("[MyZombieTweaks:Reload] init gun=%s target=%.2fs base=%dms speed=%.4f server=%s",
+            print(string.format("[MyZombieTweaks:Reload] init gun=%s target=%.2fs anim=%dms speed=%.4f progress=true server=%s",
                 gunName, target, base, base / (target * 1000),
                 tostring(isServer and isServer())))
+        end
+    end
+
+    -- The vanilla action is animation-driven (maxTime = -1). Converted guns
+    -- need a real maxTime so the standard head progress bar has a duration,
+    -- and it must not be stretched by vanilla's moodle/pain modifiers.
+    local originalAdjustMaxTime = ISReloadWeaponAction.adjustMaxTime
+    if type(originalAdjustMaxTime) == "function" then
+        ISReloadWeaponAction.adjustMaxTime = function(self, maxTime)
+            if self and self.gun and MZTCombatTuning.isConvertedGun(self.gun) then
+                return maxTime
+            end
+            return originalAdjustMaxTime(self, maxTime)
+        end
+    end
+
+    -- Vanilla schedules loadFinished at a short base time (1s for handguns),
+    -- while the load animation is 1.5s at ReloadSpeed 1.0. That ended the
+    -- action at 1.4s while the 1.5s/speed animation was still playing.
+    -- Schedule the load event at the same target used by the animation.
+    local originalServerStart = ISReloadWeaponAction.serverStart
+    if type(originalServerStart) == "function" then
+        ISReloadWeaponAction.serverStart = function(self)
+            if not self or not self.gun or not self.character or not self.netAction
+                or not MZTCombatTuning.isConvertedGun(self.gun) then
+                return originalServerStart(self)
+            end
+            self:initVars()
+            if isServer and isServer() then
+                self:ejectSpentRounds()
+                if not self.bullets then
+                    self.netAction:forceComplete()
+                    return
+                end
+            end
+            local target = MZTCombatTuning.reloadTargetSeconds(self.character)
+            if target > 0 and emulateAnimEvent then
+                emulateAnimEvent(self.netAction, target * 1000, "loadFinished", nil)
+            else
+                originalServerStart(self)
+            end
         end
     end
     print("[MyZombieTweaks:Reload] timing hook installed")
