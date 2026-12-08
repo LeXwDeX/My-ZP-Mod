@@ -5,7 +5,7 @@
 -- know YAII's module/command names and does not poll a tick.
 
 MZTContainerOverlayListener = MZTContainerOverlayListener or {}
-MZTContainerOverlayListener.VERSION = "0.3.9"
+MZTContainerOverlayListener.VERSION = "0.3.10"
 
 local lastCounts = {}
 local pendingPages = {}

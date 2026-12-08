@@ -5,12 +5,13 @@ end
 require "MZTWorldContainerSync"
 
 local pending = {}
+local deferredLoot = {}
 local tick = 0
 local listening = false
 local SETTLE_TICKS = 12
 local MAX_WAIT_TICKS = 24
 
-local function refreshPage(page, force)
+local function refreshPage(page, force, rebuild)
     if not page or not page:getIsVisible() then
         return
     end
@@ -20,9 +21,11 @@ local function refreshPage(page, force)
     if force and inv and inv.requestSync then
         pcall(function() inv:requestSync() end)
     end
-    page:refreshBackpacks()
-    if page.inventoryPane then
-        page.inventoryPane:refreshContainer()
+    if rebuild then
+        -- Vanilla and CleanUI rebuild the item list inside refreshBackpacks.
+        page:refreshBackpacks()
+    elseif inv and inv.setDrawDirty then
+        inv:setDrawDirty(true)
     end
 end
 
@@ -135,13 +138,9 @@ local function applyRemovedBags(playerNum, removedBags)
     end
 end
 
-local function refreshPlayer(playerNum, playerId, force, bagIds)
+local function matchesPlayer(playerNum, refresh)
     local player = getSpecificPlayer(playerNum)
-    if player and player:getOnlineID() == playerId then
-        requestBagSync(playerNum, bagIds)
-        refreshPage(getPlayerInventory(playerNum), force)
-        refreshPage(getPlayerLoot(playerNum), force)
-    end
+    return player and player:getOnlineID() == refresh.playerId
 end
 
 -- ProximityInventory / CleanUI merge panes are synthetic containers. A normal
@@ -168,20 +167,29 @@ end
 
 local function onTick()
     tick = tick + 1
-    local hasPending = false
-    for playerNum, refresh in pairs(pending) do
-        if tick >= refresh.settleAt or tick >= refresh.deadline then
-            pending[playerNum] = nil
-            refreshPlayer(playerNum, refresh.playerId, refresh.force, refresh.bagIds)
-        else
-            hasPending = true
-            if refresh.first then
-                refresh.first = false
-                refreshPlayer(playerNum, refresh.playerId, refresh.force, refresh.bagIds)
-            end
+    for playerNum, refresh in pairs(deferredLoot) do
+        deferredLoot[playerNum] = nil
+        if matchesPlayer(playerNum, refresh) then
+            refreshPage(getPlayerLoot(playerNum), refresh.force, true)
         end
     end
-    if not hasPending then
+    for playerNum, refresh in pairs(pending) do
+        if not matchesPlayer(playerNum, refresh) then
+            pending[playerNum] = nil
+        elseif tick >= refresh.settleAt or tick >= refresh.deadline then
+            pending[playerNum] = nil
+            requestBagSync(playerNum, refresh.bagIds)
+            refreshPage(getPlayerInventory(playerNum), refresh.force, true)
+            -- The loot rail may enumerate many nearby tiles and nested bags.
+            deferredLoot[playerNum] = refresh
+        elseif refresh.first then
+            refresh.first = false
+            requestBagSync(playerNum, refresh.bagIds)
+            refreshPage(getPlayerInventory(playerNum), refresh.force, false)
+            refreshPage(getPlayerLoot(playerNum), refresh.force, false)
+        end
+    end
+    if not next(pending) and not next(deferredLoot) then
         Events.OnTick.Remove(onTick)
         listening = false
         tick = 0
@@ -249,7 +257,7 @@ local function pruneWorldItems(args)
             end
             if removed > 0 then
                 container:setDrawDirty(true)
-                refreshPage(getPlayerLoot(playerNum), false)
+                refreshPage(getPlayerLoot(playerNum), false, true)
                 print("[MyZombieTweaks:Inventory] removed " .. tostring(removed)
                     .. " stale item ID(s) from " .. args.source)
             end
@@ -293,7 +301,7 @@ Events.OnServerCommand.Add(function(module, command, args)
                 mergeBagIds(refresh, args.containers)
             end
             -- Packets may still be in flight when the Lua command arrives.
-            -- Do a next-tick redraw and another once the batch has settled.
+            -- Invalidate the lists immediately; rebuild both rails after settling.
             refresh.settleAt = tick + SETTLE_TICKS
             if not listening then
                 listening = true

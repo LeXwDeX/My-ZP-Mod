@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.10（2026-12-08）
+
+- 库存/拾取页刷新改为“先失效、后重建”两阶段：转移后的第一个 tick 只调用 `InventoryContainer:setDrawDirty(true)`，不再立刻 `refreshBackpacks()`；等 12 tick 稳定窗口结束后再重建，降低大批量转移时同一帧的重绘开销。
+- 拾取侧列表的重建再延后一个 tick：拾取栏可能枚举附近大量地块和嵌套背包，与背包页分开重建，避免同一帧两次全量扫描。
+- 新增玩家校验 `matchesPlayer`：待刷新项在玩家下线或 online ID 变化时直接丢弃，不会误重建其他玩家的页面。
+- `worldContainerPrune` 清理失效战利品条目后只重建拾取页，重复通知仍是幂等的。
+- 回归：`INVENTORY_PANE_REFRESH_TEST_OK invalidations=2 rebuilds=inventory,proxInv`（首个 tick 两页失效、背包先重建、拾取页下一 tick 重建、监听器随后停止）；`WORLD_CONTAINER_SYNC_PASS` 与其余用例全绿。
+- 本轮为基线整合，未部署正式服/测试服；客户端实际拖拽手感与视觉需进服验证。
+
 ## 0.3.9（2026-12-08）
 
 - 修正 0.3.8 换弹动画结束后重复播放 1–2 帧：服务端 `loadFinished` 在 1.4 秒目标上实际会被 tick 推迟到约 1.5 秒，而客户端动作和进度条已按 1.4 秒结束。

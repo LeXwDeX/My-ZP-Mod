@@ -3,15 +3,19 @@ package.path = "/home/suntao/projects/My-ZP-Mod/mods/MyZombieTweaks/common/media
 isClient = function() return true end
 MZTWorldContainerSync = { MAX_ITEMS = 100, find = function() return nil end }
 
-local refreshed = 0
+local invalidations = 0
+local rebuilds = {}
 local function makePage(kind)
     local inv = { kind = kind }
     function inv:getType() return self.kind end
+    function inv:setDrawDirty(dirty)
+        assert(dirty, "draw dirty must be set")
+        invalidations = invalidations + 1
+    end
     local pane = { inventory = inv }
-    function pane:refreshContainer() refreshed = refreshed + 1 end
-    local page = { inventoryPane = pane, visible = true }
+    local page = { inventoryPane = pane, visible = true, kind = kind }
     function page:getIsVisible() return self.visible end
-    function page:refreshBackpacks() refreshed = refreshed + 1 end
+    function page:refreshBackpacks() rebuilds[#rebuilds + 1] = self.kind end
     return page
 end
 
@@ -52,9 +56,13 @@ function item:getID() return 9001 end
 assert(ISInventoryTransferAction.perform({ item = item, character = player }) == "original")
 assert(#tickCallbacks == 1, "synthetic pane transfer did not schedule a refresh")
 
-for _ = 1, 12 do
+for _ = 1, 13 do
     local callback = tickCallbacks[1]
     callback()
 end
-assert(refreshed >= 2, "synthetic pane was not refreshed")
-print("INVENTORY_PANE_REFRESH_TEST_OK refreshes=" .. tostring(refreshed))
+assert(invalidations == 2, "both panes must be invalidated on the first tick")
+assert(#rebuilds == 2, "both panes must be rebuilt after settling, got " .. tostring(#rebuilds))
+assert(rebuilds[1] == "inventory" and rebuilds[2] == "proxInv",
+    "inventory must rebuild before the loot rail, got " .. tostring(rebuilds[1]) .. "/" .. tostring(rebuilds[2]))
+assert(#tickCallbacks == 0, "tick listener must stop after the deferred loot rebuild")
+print("INVENTORY_PANE_REFRESH_TEST_OK invalidations=2 rebuilds=" .. table.concat(rebuilds, ","))
