@@ -66,7 +66,7 @@ assert(action.maxTime == 1400, "progress-bar maxTime should be 1400ms")
 assert(action.useProgressBar == true, "reload must use the native progress bar")
 assert(ISReloadWeaponAction.getDuration(action) == 1400,
     "LuaTimedActionNew must see the 1400ms target duration")
-assert(scheduledEvent and scheduledEvent.ms == 1400 and scheduledEvent.event == "loadFinished",
-    "server loadFinished event must be scheduled at 1400ms")
+assert(scheduledEvent and scheduledEvent.ms == 1300 and scheduledEvent.event == "loadFinished",
+    "server loadFinished event must be scheduled one tick early at 1300ms")
 
 print("RELOAD_TIMING_XP_TEST_OK speed=" .. tostring(character.vars.ReloadSpeed) .. " xp=" .. tostring(xp))

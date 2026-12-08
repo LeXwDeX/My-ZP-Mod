@@ -4,7 +4,7 @@
 
 MZTCombatTuning = MZTCombatTuning or {}
 
-MZTCombatTuning.VERSION = "0.3.8"
+MZTCombatTuning.VERSION = "0.3.9"
 
 local DEFAULTS = {
     noMagazine = true,
@@ -252,7 +252,12 @@ function MZTCombatTuning.installReloadTimingHook()
             end
             local target = MZTCombatTuning.reloadTargetSeconds(self.character)
             if target > 0 and emulateAnimEvent then
-                emulateAnimEvent(self.netAction, target * 1000, "loadFinished", nil)
+                -- Server ticks are not exact; scheduling at target*1000 fires
+                -- about one tick late, after the client's progress bar and
+                -- animation have already finished. Schedule one tick early so
+                -- the server load event lands at the same visible time.
+                local targetMs = math.max(100, target * 1000 - 100)
+                emulateAnimEvent(self.netAction, targetMs, "loadFinished", nil)
             else
                 originalServerStart(self)
             end
