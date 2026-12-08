@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.6（2026-12-08）
+
+- 换弹改为**一次完整原版动画 + 一次填满**：转换弹匣枪重新使用 `setInsertAllBulletsReload(true)`，不再播放逐发循环；弹药仍在原版 `loadFinished` 中从背包散弹扣除。
+- 换弹总时长按 `Reloading` 等级重规划：**0 级 3.0 秒，10 级 1.0 秒，中间线性**（5 级 2.0 秒），并夹在 1–3 秒。通过原版 `ReloadSpeed` 驱动 `m_SpeedScale`，动画速度与动作时长同步。
+- 换弹经验继承原版机制并补足到 **每次弹匣换弹 = 3.5 颗子弹的经验值**：原版 `loadFinished` 已给 1 颗的经验，额外补 2.5 颗；低等级按每颗 4 XP，高等级按原版 1/3 概率 1 XP，避免直接写死不同等级的经验。
+- 修复近邻库存/车辆合成页（ProximityInventory/CleanUI 的 `proxInv`/`local` 容器）普通物品拖拽后源行不消失：`TimeScaleInventoryFix` 在 `ISInventoryTransferAction.perform` 后按 12 tick 稳定窗口重建拾取页和背包。
+- 回归：`COMBAT_TUNING_TEST_OK` 覆盖 1/3 秒目标、3.5 颗 XP 计算、`insertAll=true`、旧标记迁移、耐久不叠加；`INVENTORY_PANE_REFRESH_TEST_OK` 覆盖合成页延迟刷新。
+
+## 0.3.5（2026-12-08）
+
+- 换弹恢复原版**逐发装填**：不再对转换弹匣枪设置 `setInsertAllBulletsReload(true)`，每发由一个原版 `loadFinished` 回调装入，角色头顶 loading 条和换弹动画真实播放。
+- 换弹总时长由原版 `ISReloadWeaponAction` 按 `Reloading` 技能计算：`ReloadSpeed = 0.8 + 等级×0.10`（再叠加恐慌/弹药带/驾驶位修正），每发时间 = 枪型基础时间 ÷ `ReloadSpeed`，总时间 = 需要装入的弹数 × 单发时间；技能越高，逐发动画和总时长越快。
+- 0.3.4 已经写入 `insertAllBulletsReload=true` 的旧枪会在标记命中时恢复为 `false`，不重复缩放磨损/近战属性。
+- 弹药扣除仍由原版 `ISReloadWeaponAction:loadAmmo()` 执行，每装一发从背包/嵌套容器移除一发同口径散弹；不生成弹匣物品。
+- 回归：`COMBAT_TUNING_TEST_OK` 断言转换枪 `insertAll=false`、旧标记恢复、耐久不重复缩放、客户端副本一致；其余回归全绿。
+- 修复近邻库存/车辆合成页（ProximityInventory/CleanUI 的 `proxInv`/`local` 容器）拖拽后源行不消失：普通物品转移完成后，若当前拾取页是合成容器，按 12 tick 稳定窗口延迟重建背包和拾取页；服务端已移动的物品不再显示为“未 loot”。
+
 ## 0.3.4（2026-12-08）
 
 - 修复 0.3.3 对**旧武器**不生效的问题：0.3.2 已在枪械 modData 写入 `MZT_CT_Applied_server` / `MZT_CT_Applied_client`，0.3.3 的 `applyWeapon` 在标记存在时直接返回，导致已存在的枪没有补上 `setInsertAllBulletsReload(true)`，仍然逐发装填。0.3.4 在标记命中时只迁移原版一键填弹标志，不重复缩放磨损/近战属性。

@@ -4,7 +4,7 @@
 
 MZTCombatTuning = MZTCombatTuning or {}
 
-MZTCombatTuning.VERSION = "0.3.4"
+MZTCombatTuning.VERSION = "0.3.6"
 
 local DEFAULTS = {
     noMagazine = true,
@@ -96,31 +96,178 @@ local function setNumber(weapon, setter, value)
     return ok
 end
 
--- 0.3.3 added a native one-callback magazine fill. Weapons that were already
--- marked by 0.3.2 never re-enter applyWeapon, so migrate that older marker
--- without touching the already-applied wear/melee values.
-local function ensureInsertAllBulletsReload(weapon, md)
+-- Converted magazine guns fill the magazine in one native load callback, but
+-- the full reload action must still take between 1.0 and 3.0 seconds based on
+-- the Reloading skill. The native animation's m_SpeedScale is ReloadSpeed, so
+-- override the action's calculated speed after vanilla initVars() has selected
+-- the gun and set up its bullets.
+local RELOAD_BASE_BY_TYPE = {
+    SHOTGUN = 833,
+    REVOLVER = 950,
+    BOLT_ACTION_NO_MAG = 590,
+    DOUBLE_BARREL_SHOTGUN = 2500,
+}
+
+function MZTCombatTuning.reloadBaseMs(gun)
+    if not gun or type(gun.getWeaponReloadType) ~= "function" then
+        return 1000
+    end
+    local ok, kind = pcall(function() return gun:getWeaponReloadType() end)
+    if not ok or kind == nil or type(WeaponReloadType) ~= "table" then
+        return 1000
+    end
+    if kind == WeaponReloadType.SHOTGUN then return RELOAD_BASE_BY_TYPE.SHOTGUN end
+    if kind == WeaponReloadType.REVOLVER then return RELOAD_BASE_BY_TYPE.REVOLVER end
+    if kind == WeaponReloadType.BOLT_ACTION_NO_MAG then return RELOAD_BASE_BY_TYPE.BOLT_ACTION_NO_MAG end
+    if kind == WeaponReloadType.DOUBLE_BARREL_SHOTGUN then return RELOAD_BASE_BY_TYPE.DOUBLE_BARREL_SHOTGUN end
+    return 1000
+end
+
+function MZTCombatTuning.reloadTargetSeconds(character)
+    local level = 0
+    if character and type(character.getPerkLevel) == "function" and Perks and Perks.Reloading ~= nil then
+        local ok, value = pcall(function() return character:getPerkLevel(Perks.Reloading) end)
+        if ok and type(value) == "number" then level = value end
+    end
+    level = math.max(0, math.min(10, level))
+    -- Reloading 0 = 3.0 s, Reloading 10 = 1.0 s.
+    return 3.0 - (level / 10) * 2.0
+end
+
+function MZTCombatTuning.isConvertedGun(gun)
+    if not gun or type(gun.getModData) ~= "function" then
+        return false
+    end
+    local ok, md = pcall(function() return gun:getModData() end)
+    return ok and type(md) == "table" and md.MZT_CT_OrigMagazine ~= nil
+end
+
+-- Converted guns use one native load callback to fill the magazine; the action
+-- itself is timed by the Reloading-based target above.
+local function ensureFastMagazineReload(weapon, md)
     if md.MZT_CT_OrigMagazine == nil then
         return false
     end
-    local changed = false
-    local current = nil
+    if md.MZT_CT_OrigInsertAllBulletsReload == nil then
+        md.MZT_CT_OrigInsertAllBulletsReload = false
+    end
+    local current = false
     if type(weapon.isInsertAllBulletsReload) == "function" then
         local ok, value = pcall(function() return weapon:isInsertAllBulletsReload() end)
-        if ok then current = value end
+        if ok then current = value == true end
     end
-    if md.MZT_CT_OrigInsertAllBulletsReload == nil and current ~= nil then
-        md.MZT_CT_OrigInsertAllBulletsReload = current
-        changed = true
+    if current == true then
+        return false
     end
     if type(weapon.setInsertAllBulletsReload) ~= "function" then
-        return changed
+        return false
     end
-    if current ~= true then
-        local ok = pcall(function() weapon:setInsertAllBulletsReload(true) end)
-        if ok then changed = true end
+    local ok = pcall(function() weapon:setInsertAllBulletsReload(true) end)
+    return ok
+end
+
+function MZTCombatTuning.installReloadTimingHook()
+    if MZT_RELOAD_TIMING_INSTALLED then
+        return true
     end
-    return changed
+    if type(ISReloadWeaponAction) ~= "table" or type(ISReloadWeaponAction.initVars) ~= "function" then
+        return false
+    end
+    MZT_RELOAD_TIMING_INSTALLED = true
+    local originalInitVars = ISReloadWeaponAction.initVars
+    ISReloadWeaponAction.initVars = function(self)
+        originalInitVars(self)
+        if not self or not self.gun or not self.character then
+            return
+        end
+        if not MZTCombatTuning.isConvertedGun(self.gun) then
+            return
+        end
+        local target = MZTCombatTuning.reloadTargetSeconds(self.character)
+        local base = MZTCombatTuning.reloadBaseMs(self.gun)
+        if target > 0 and base > 0 then
+            self.character:setVariable("ReloadSpeed", base / (target * 1000))
+        end
+    end
+    return true
+end
+
+-- Vanilla grants Reloading XP once for the single insert-all event. That is
+-- one bullet's worth; a magazine reload should be worth 3.5 bullets. Add the
+-- missing 2.5 bullets using vanilla's own chance/xp values.
+local function rollReloadingBulletXp(character)
+    if not character or type(character.getPerkLevel) ~= "function" or not Perks then
+        return 0
+    end
+    local level = 0
+    local ok, value = pcall(function() return character:getPerkLevel(Perks.Reloading) end)
+    if ok and type(value) == "number" then level = value end
+    if level < 5 then
+        return 4
+    end
+    return ZombRand(3) == 0 and 1 or 0
+end
+
+function MZTCombatTuning.grantReloadingBulletXp(character, bulletCount)
+    if not character or not addXp then
+        return 0
+    end
+    local total = 0
+    local whole = math.floor(bulletCount)
+    for _ = 1, whole do
+        total = total + rollReloadingBulletXp(character)
+    end
+    local fraction = bulletCount - whole
+    if fraction > 0 and ZombRand(1000) < fraction * 1000 then
+        total = total + rollReloadingBulletXp(character)
+    end
+    if total > 0 then
+        addXp(character, Perks.Reloading, total)
+    end
+    return total
+end
+
+function MZTCombatTuning.installReloadXpHook()
+    if MZT_RELOAD_XP_INSTALLED then
+        return true
+    end
+    if type(ISReloadWeaponAction) ~= "table" or type(ISReloadWeaponAction.animEvent) ~= "function" then
+        return false
+    end
+    MZT_RELOAD_XP_INSTALLED = true
+    local originalAnimEvent = ISReloadWeaponAction.animEvent
+    ISReloadWeaponAction.animEvent = function(self, event, parameter)
+        local before = 0
+        if self and self.gun and type(self.gun.getCurrentAmmoCount) == "function" then
+            local ok, value = pcall(function() return self.gun:getCurrentAmmoCount() end)
+            if ok and type(value) == "number" then before = value end
+        end
+        local a, b, c = originalAnimEvent(self, event, parameter)
+        if event == "loadFinished"
+            and isServer and isServer()
+            and self and self.gun and self.character
+            and MZTCombatTuning.isConvertedGun(self.gun) then
+            local okAfter, after = pcall(function() return self.gun:getCurrentAmmoCount() end)
+            if okAfter and type(after) == "number" and after > before then
+                MZTCombatTuning.grantReloadingBulletXp(self.character, 2.5)
+            end
+        end
+        return a, b, c
+    end
+    return true
+end
+
+pcall(function() require "TimedActions/ISReloadWeaponAction" end)
+MZTCombatTuning.installReloadTimingHook()
+MZTCombatTuning.installReloadXpHook()
+
+-- Shared files can load before the timed-action module is available. Retry
+-- once the game/server is fully initialized; both installers are idempotent.
+if Events and Events.OnGameStart then
+    Events.OnGameStart.Add(function()
+        MZTCombatTuning.installReloadTimingHook()
+        MZTCombatTuning.installReloadXpHook()
+    end)
 end
 
 -- side must be "client" or "server". The two sides share item modData in MP,
@@ -140,10 +287,9 @@ function MZTCombatTuning.applyWeapon(weapon, side)
     side = side or ((isServer and isServer()) and "server" or "client")
     local marker = "MZT_CT_Applied_" .. tostring(side)
     if md[marker] then
-        -- Migration for weapons marked by pre-0.3.4 builds: the original
-        -- magazine was already removed, so only the new native reload flag
-        -- needs to be added. Existing wear/melee values stay untouched.
-        return ensureInsertAllBulletsReload(weapon, md)
+        -- Migration for weapons marked by 0.3.2-0.3.5: converted guns use one
+        -- native fill callback, timed by the Reloading-based action hook.
+        return ensureFastMagazineReload(weapon, md)
     end
 
     local ranged = false
@@ -169,13 +315,9 @@ function MZTCombatTuning.applyWeapon(weapon, side)
         end
         pcall(function() weapon:setContainsClip(false) end)
 
-        -- Vanilla ISReloadWeaponAction:loadAmmo() loads one round per
-        -- loadFinished callback unless this flag is set. For a gun whose
-        -- detachable magazine was removed, set it so the same callback fills
-        -- the whole magazine from the loose-round pool in one simulated
-        -- reload. Native magazine-less guns (revolvers, shotguns, etc.) that
-        -- never had a magazine are deliberately left untouched.
-        ensureInsertAllBulletsReload(weapon, md)
+        -- Fill in one native load callback; the action timing hook above sets
+        -- the 1-3 second Reloading-scaled duration.
+        ensureFastMagazineReload(weapon, md)
     end
 
     -- Weapon condition: firearms wear at 1/3; melee at 1/4.

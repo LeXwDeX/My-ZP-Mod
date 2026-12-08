@@ -144,6 +144,28 @@ local function refreshPlayer(playerNum, playerId, force, bagIds)
     end
 end
 
+-- ProximityInventory / CleanUI merge panes are synthetic containers. A normal
+-- single-item drag can be accepted by the server while the merge pane keeps
+-- the old row until the next full inventory rebuild. Refresh the panes after
+-- the transaction has settled, without refreshing on every tick.
+local function usesSyntheticPane(playerNum)
+    local page = getPlayerLoot and getPlayerLoot(playerNum)
+    local inv = page and page.inventoryPane and page.inventoryPane.inventory
+    if not inv or not inv.getType then
+        return false
+    end
+    local kind = inv:getType()
+    return kind == "proxInv" or kind == "local"
+end
+
+local function isSyntheticContainer(container)
+    if not container or not container.getType then
+        return false
+    end
+    local kind = container:getType()
+    return kind == "proxInv" or kind == "local"
+end
+
 local function onTick()
     tick = tick + 1
     local hasPending = false
@@ -163,6 +185,25 @@ local function onTick()
         Events.OnTick.Remove(onTick)
         listening = false
         tick = 0
+    end
+end
+
+local function schedulePaneRefresh(playerNum)
+    local player = getSpecificPlayer(playerNum)
+    if not player then
+        return
+    end
+    local playerId = player:getOnlineID()
+    local refresh = pending[playerNum]
+    if not refresh or refresh.playerId ~= playerId then
+        refresh = { playerId = playerId, force = false, first = true, deadline = tick + MAX_WAIT_TICKS }
+        pending[playerNum] = refresh
+    end
+    refresh.first = true
+    refresh.settleAt = tick + SETTLE_TICKS
+    if not listening then
+        listening = true
+        Events.OnTick.Add(onTick)
     end
 end
 
@@ -299,15 +340,22 @@ local function installTransferHook()
         local item = self and self.item
         local a, b, c = originalPerform(self, ...)
         if item and item.getCategory then
-            local okCat, category = pcall(function() return item:getCategory() end)
-            if okCat and category == "Container" then
-                local character = self and self.character
-                local playerNum = character and character.getPlayerNum and character:getPlayerNum()
-                if playerNum then
+            local character = self and self.character
+            local playerNum = character and character.getPlayerNum and character:getPlayerNum()
+            if playerNum then
+                local okCat, category = pcall(function() return item:getCategory() end)
+                if okCat and category == "Container" then
                     local okId, bagId = pcall(function() return item:getID() end)
                     if okId and bagId then
                         scheduleContainerRefresh(playerNum, bagId)
                     end
+                elseif usesSyntheticPane(playerNum)
+                    or isSyntheticContainer(self and self.srcContainer)
+                    or isSyntheticContainer(self and self.destContainer) then
+                    -- The item was moved server-side, but ProximityInventory's
+                    -- merged pane still paints the old row; rebuild it after
+                    -- the transaction settles.
+                    schedulePaneRefresh(playerNum)
                 end
             end
         end

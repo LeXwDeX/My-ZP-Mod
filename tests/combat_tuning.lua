@@ -58,7 +58,7 @@ local gun = newWeapon(true, { condition = 15, mag = "Base.9mmClip", clip = true 
 assert(MZTCombatTuning.applyWeapon(gun, "server") == true)
 assert(gun._mag == nil, "magazine type must be removed")
 assert(gun._clip == false, "clip state must be cleared")
-assert(gun._insertAll == true, "converted gun must fill all rounds in one reload callback")
+assert(gun._insertAll == true, "converted gun must fill in one native callback")
 assert(gun._md.MZT_CT_OrigInsertAllBulletsReload == false, "original insert-all flag must be preserved")
 assert(gun._condition == 45, "gun wear must be 3x")
 assert(gun._md.MZT_CT_OrigMagazine == "Base.9mmClip")
@@ -69,7 +69,7 @@ assert(gun._condition == 45, "server reapply must not stack")
 local clientGun = newWeapon(true, { condition = 15, mag = "Base.9mmClip", clip = true })
 assert(MZTCombatTuning.applyWeapon(clientGun, "client") == true)
 assert(clientGun._condition == 45, "client copy must reach the same target")
-assert(clientGun._insertAll == true, "client copy must also use one-callback fill")
+assert(clientGun._insertAll == true, "client copy must also fill in one native callback")
 assert(clientGun._md.MZT_CT_Applied_server == nil, "client must not borrow server marker")
 
 -- A native magazine-less gun (revolver/shotgun) must keep vanilla behavior.
@@ -77,15 +77,32 @@ local native = newWeapon(true, { condition = 15, mag = nil, insertAll = false })
 assert(MZTCombatTuning.applyWeapon(native, "server") == true)
 assert(native._insertAll == false, "native magazine-less guns must not be changed")
 
--- Weapons marked by 0.3.2 are already wear-scaled; 0.3.4 must still add the
--- native one-callback reload flag without stacking any other changes.
+-- Weapons marked by the insert-all builds are already wear-scaled; the new
+-- timing migration must restore the one-callback fill without stacking wear.
 local legacy = newWeapon(true, { condition = 45, mag = nil, insertAll = false })
 legacy._md.MZT_CT_Applied_server = true
 legacy._md.MZT_CT_OrigMagazine = "Base.9mmClip"
-assert(MZTCombatTuning.applyWeapon(legacy, "server") == true, "legacy marker must migrate the reload flag")
-assert(legacy._insertAll == true, "legacy converted gun must gain insert-all")
+legacy._md.MZT_CT_OrigInsertAllBulletsReload = false
+assert(MZTCombatTuning.applyWeapon(legacy, "server") == true, "legacy marker must restore reload mode")
+assert(legacy._insertAll == true, "legacy converted gun must use one-callback fill")
 assert(legacy._condition == 45, "legacy wear must not be rescaled")
 assert(MZTCombatTuning.applyWeapon(legacy, "server") == false, "legacy migration must be idempotent")
+
+-- Reload timing and XP: full magazine should take 1-3 seconds and award
+-- 3.5 bullets' worth of native Reloading XP.
+Perks = { Reloading = 1 }
+local function fakeCharacter(level)
+    return { getPerkLevel = function(_, perk) return level end }
+end
+assert(MZTCombatTuning.reloadTargetSeconds(fakeCharacter(0)) == 3.0)
+assert(MZTCombatTuning.reloadTargetSeconds(fakeCharacter(5)) == 2.0)
+assert(MZTCombatTuning.reloadTargetSeconds(fakeCharacter(10)) == 1.0)
+
+local xpAwarded = 0
+addXp = function(_, perk, value) xpAwarded = xpAwarded + value end
+ZombRand = function(n) return n - 1 end
+MZTCombatTuning.grantReloadingBulletXp(fakeCharacter(0), 2)
+assert(xpAwarded == 8, "two bullets of Reloading XP expected, got " .. tostring(xpAwarded))
 
 local melee = newWeapon(false, {
     condition = 10,
