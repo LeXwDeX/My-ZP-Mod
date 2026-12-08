@@ -1,12 +1,17 @@
 # Changelog
 
+## 0.3.2（2026-12-08）
+
+- 将 0.3.1 的 YAII 专用命令监听替换为**通用客户端事件事务**：`client/MZTContainerOverlayListener.lua` 监听原版 `Events.OnContainerUpdate` 与 `Events.OnRefreshInventoryWindowContainers`；`begin`/`beforeFloor` 开启事务，`end` 一次性提交；不使用 `OnTick` 轮询，不依赖 YAII 的模块名、命令名或 `args.src` 编码。
+- 监听器只对**物品数量变化**的打开容器调用 `ItemPicker.updateOverlaySprite`；空/少于 7 件/7 件以上分别触发原版 `ContainerOverlays` 的空、`fewItems`、`manyItems` 外观，不修改容器内容或转移逻辑。事务内的多个事件合并为一次提交，事务外的 `OnContainerUpdate` 立即处理。
+- 监听器同时覆盖当前拾取容器和 `backpacks` 列表中的容器，适配 ProximityInventory 等合并视图；首次观察到容器时刷新一次，之后仅在数量变化时刷新，避免重复发包。
+- 移除 0.3.1 的 `server/MZTContainerOverlayFix.lua` 及 `tests/container_overlay_fix.lua`。回归：`luac5.1 -p` 通过；Lua 5.1 桩用例验证事务 begin/end、事务内合并、事务外事件、空/满转换和重复抑制，输出 `CONTAINER_OVERLAY_LISTENER_TEST_OK updates=3`。
+- 仅测试服部署验证；正式服仍未部署 0.3.2。
+
 ## 0.3.1（2026-12-08）
 
 - 修复 YAII 批量搜刮后货架视觉不刷新：原版 `ContainerOverlays` 在容器空时清除 overlay、少于 7 件切换 `fewItems`、7 件以上使用 `manyItems`，但 YAII 的 MP 批次直接调用 `ISTransferAction:transferItem`，绕过了 `ISInventoryTransferAction:perform` 中的 `ItemPicker.updateOverlaySprite`。
-- 新增服务端 `server/MZTContainerOverlayFix.lua`：监听 `YAIITransfer/batch`，从 `args.src` / `args.dest` 解析 `obj:x:y:z:index`，把对应世界对象放入待刷新队列，延迟 2 个 tick 后调用 `ItemPicker.updateOverlaySprite`；不修改 YAII，不移动或删除任何物品。
-- 延迟刷新同时规避 `OnClientCommand` 监听器注册顺序问题；同一批多个货架/容器只做一次队列刷新。
-- 回归：`luac5.1 -p` 通过；Lua 5.1 桩用例验证对象坐标解析、两 tick 延迟、去重刷新和非法/非 YAII 命令不触发，输出 `CONTAINER_OVERLAY_TEST_OK updates=1`。
-- 仅服务端逻辑；正式服仍未部署 0.3.1，测试服验证后再走正式服流程。
+- 该版使用服务端 `YAIITransfer/batch` 监听；0.3.2 已改为不依赖 YAII 的通用客户端监听，并删除对应服务端文件。
 
 ## 0.3.0（2026-12-08）
 
