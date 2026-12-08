@@ -92,6 +92,7 @@ WaterPipes / `SandboxVars.Plumbing` 不存在时自动跳过。只改服务器�
 ### 枪械
 
 - 装备枪械时移除 `MagazineType` 门槛，枪械仍走原版换弹动作，但只从玩家背包/嵌套容器里的**同口径散装子弹**扣除，不再创建或消耗弹匣物品。
+- 对转换弹匣枪设置原版 `HandWeapon:setInsertAllBulletsReload(true)`：第一次 `loadFinished` 就递归填满所有可用散弹，不再逐个回调补一发；转轮、霰弹枪等原生无弹匣枪保持原版行为。
 - `getCurrentAmmoCount()` 的已装弹药保留；旧弹匣物品本身不会自动转换，仍可手动卸成散弹。自动转换需要额外物品操作，未纳入本版，避免丢物品。
 - 客户端 HUD `client/MZTAmmoHUD.lua` 显示“枪内 / 备弹 / 总弹药”，数值为 `loaded + chamber + loose`，只显示当前手持枪械，按 250 ms 刷新。
 

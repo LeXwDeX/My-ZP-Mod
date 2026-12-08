@@ -25,6 +25,7 @@ local function newWeapon(ranged, opts)
         _condition = opts.condition,
         _mag = opts.mag,
         _clip = opts.clip or false,
+        _insertAll = opts.insertAll or false,
         _range = opts.range,
         _hits = opts.hits,
         _angle = opts.angle,
@@ -38,6 +39,8 @@ local function newWeapon(ranged, opts)
     function w:getMagazineType() return self._mag end
     function w:setMagazineType(v) self._mag = v end
     function w:setContainsClip(v) self._clip = v end
+    function w:isInsertAllBulletsReload() return self._insertAll end
+    function w:setInsertAllBulletsReload(v) self._insertAll = v end
     function w:getMaxRange() return self._range end
     function w:setMaxRange(v) self._range = v end
     function w:getMaxHitCount() return self._hits end
@@ -55,6 +58,8 @@ local gun = newWeapon(true, { condition = 15, mag = "Base.9mmClip", clip = true 
 assert(MZTCombatTuning.applyWeapon(gun, "server") == true)
 assert(gun._mag == nil, "magazine type must be removed")
 assert(gun._clip == false, "clip state must be cleared")
+assert(gun._insertAll == true, "converted gun must fill all rounds in one reload callback")
+assert(gun._md.MZT_CT_OrigInsertAllBulletsReload == false, "original insert-all flag must be preserved")
 assert(gun._condition == 45, "gun wear must be 3x")
 assert(gun._md.MZT_CT_OrigMagazine == "Base.9mmClip")
 assert(MZTCombatTuning.applyWeapon(gun, "server") == false, "server apply must be idempotent")
@@ -64,7 +69,13 @@ assert(gun._condition == 45, "server reapply must not stack")
 local clientGun = newWeapon(true, { condition = 15, mag = "Base.9mmClip", clip = true })
 assert(MZTCombatTuning.applyWeapon(clientGun, "client") == true)
 assert(clientGun._condition == 45, "client copy must reach the same target")
+assert(clientGun._insertAll == true, "client copy must also use one-callback fill")
 assert(clientGun._md.MZT_CT_Applied_server == nil, "client must not borrow server marker")
+
+-- A native magazine-less gun (revolver/shotgun) must keep vanilla behavior.
+local native = newWeapon(true, { condition = 15, mag = nil, insertAll = false })
+assert(MZTCombatTuning.applyWeapon(native, "server") == true)
+assert(native._insertAll == false, "native magazine-less guns must not be changed")
 
 local melee = newWeapon(false, {
     condition = 10,

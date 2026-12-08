@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.3（2026-12-08）
+
+- 转换弹匣枪（`MZT_CT_OrigMagazine` 存在）的换弹改为**一次 `loadFinished` 填满**：在 `MZTCombatTuning.applyWeapon` 中设置原版 `HandWeapon:setInsertAllBulletsReload(true)`，让原版 `ISReloadWeaponAction:loadAmmo()` 在同一次回调内递归填完所有可用散弹，不再逐个 `loadFinished` 补一发。
+- 修复 `MZTInventoryBatchFix` 的 `sendClientCommand` 包装器：保留原版三参数重载 `sendClientCommand(module, command, args)` 与四参数重载；此前总是转发四参数，导致 `TimeScaleStats.requestParams` 的三参数调用每 10 秒抛 `No implementation found for function: sendClientCommand`。
+- 仍只从玩家背包/嵌套容器扣除同口径散装弹药，不生成弹匣物品，不改变原版换弹动画和服务器同步；原本就没有弹匣的转轮/霰弹枪保持原版逐发行为。
+- 原值保存在 `MZT_CT_OrigInsertAllBulletsReload`，转换枪只改一次，避免重复应用。
+- 回归：`COMBAT_TUNING_TEST_OK`，断言转换枪 `insertAll=true`、原始值保存、客户端副本一致、原生无弹匣枪不被修改；`INVENTORY_BATCH_FIX_TEST_OK` 验证三/四参数重载和两参数批量分片；`luac5.1 -p` 通过。
+- 本轮不部署正式服；正式服仍为 0.3.2，测试服待更新。
+
 ## 0.3.2（2026-12-08）
 
 - 将 0.3.1 的 YAII 专用命令监听替换为**通用客户端事件事务**：`client/MZTContainerOverlayListener.lua` 监听原版 `Events.OnContainerUpdate` 与 `Events.OnRefreshInventoryWindowContainers`；`begin`/`beforeFloor` 开启事务，`end` 一次性提交；不使用 `OnTick` 轮询，不依赖 YAII 的模块名、命令名或 `args.src` 编码。

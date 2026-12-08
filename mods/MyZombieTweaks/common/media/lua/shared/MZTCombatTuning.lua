@@ -4,7 +4,7 @@
 
 MZTCombatTuning = MZTCombatTuning or {}
 
-MZTCombatTuning.VERSION = "0.3.0"
+MZTCombatTuning.VERSION = "0.3.3"
 
 local DEFAULTS = {
     noMagazine = true,
@@ -136,6 +136,24 @@ function MZTCombatTuning.applyWeapon(weapon, side)
             pcall(function() weapon:setMagazineType(nil) end)
         end
         pcall(function() weapon:setContainsClip(false) end)
+
+        -- Vanilla ISReloadWeaponAction:loadAmmo() loads one round per
+        -- loadFinished callback unless this flag is set. For a gun whose
+        -- detachable magazine was removed, set it so the same callback fills
+        -- the whole magazine from the loose-round pool in one simulated
+        -- reload. Native magazine-less guns (revolvers, shotguns, etc.) that
+        -- never had a magazine are deliberately left untouched.
+        local convertedMagazine = type(magazine) == "string" and magazine ~= ""
+        if convertedMagazine or md.MZT_CT_OrigMagazine ~= nil then
+            if md.MZT_CT_OrigInsertAllBulletsReload == nil
+                and type(weapon.isInsertAllBulletsReload) == "function" then
+                local ok, value = pcall(function() return weapon:isInsertAllBulletsReload() end)
+                if ok then md.MZT_CT_OrigInsertAllBulletsReload = value end
+            end
+            if type(weapon.setInsertAllBulletsReload) == "function" then
+                pcall(function() weapon:setInsertAllBulletsReload(true) end)
+            end
+        end
     end
 
     -- Weapon condition: firearms wear at 1/3; melee at 1/4.
