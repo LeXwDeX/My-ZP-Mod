@@ -120,5 +120,6 @@
   "IGUI_VHSQueue_SrvControlUnknown": "未知的 VHS 批次播放控制操作。",
   "IGUI_MyZombieTweaks_NoSink": "這裡沒有水槽",
   "IGUI_MyZombieTweaks_SinkRegistered": "水槽已在管網中",
-  "IGUI_MyZombieTweaks_SinkRefreshed": "水槽已重新整理"
+  "IGUI_MyZombieTweaks_SinkRefreshed": "水槽已重新整理",
+  "IGUI_MyZombieTweaks_AmmoHUD": "槍內 %1 | 備彈 %2 | 總彈藥 %3"
 }

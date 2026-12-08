@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0（2026-12-08）
+
+- 战斗/弹药调整：所有枪械在装备时移除 `MagazineType` 门槛，保留原版换弹动作；换弹改为从背包/容器的同口径散装弹药扣除，不再需要弹匣物品。枪内已装弹药保留，旧弹匣物品不再被枪械使用。
+- 新增客户端总弹药 HUD：显示当前枪内（含膛内一发）/备弹/总弹药，按 250 ms 刷新，不参与服务端判定。
+- 近战武器装备时调整为：最大距离 ×1.35、`MaxHitCount` +2（上限 8）、命中角 `MinAngle` ×0.8、`PushBackMod` ×1.5、`KnockdownMod` ×1.5。
+- 武器耐久：枪械 `ConditionLowerChanceOneIn` ×3（磨损率约 1/3），近战 ×4（磨损率 1/4）；`ConditionLowerChanceOneIn` 为 0 的不可损坏武器保持原值。
+- SimpleSuppressors 的 `SuppressorDurability` 在运行期强制为 4（No wear）；测试服沙盒文件同步改为 4。
+- 所有调整只在测试服验证；正式服仍为 0.2.11，未部署、未重启。
+- 回归：Lua 5.1 纯逻辑用例验证枪械/近战倍率、不可损坏武器、命中数上限、总弹药计算和消音器无磨损设置。
+
 ## 0.2.12（2026-12-07）
 
 - 修复传奇背包等大容量容器一次性转移大量轻物品时，YAII 把全部 item ID 拼成一个超长字符串；服务端 `ByteBufferReader.getUTF` 以有符号 short 读取长度，超过 32767 字节即抛 `NegativeArraySizeException`，导致转移命令解析失败、客户端显示残留或“无法转移”。

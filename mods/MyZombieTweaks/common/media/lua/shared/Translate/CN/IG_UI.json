@@ -148,6 +148,7 @@
   "IGUI_MyZombieTweaks_NoSink": "这里没有水槽",
   "IGUI_MyZombieTweaks_SinkRegistered": "水槽已在管网中",
   "IGUI_MyZombieTweaks_SinkRefreshed": "水槽已刷新",
+  "IGUI_MyZombieTweaks_AmmoHUD": "枪内 %1 | 备弹 %2 | 总弹药 %3",
   "IGUI_ZArmor_Modifications": "车辆改装",
   "IGUI_ZArmor_Title": "车辆改装",
   "IGUI_ZArmor_Install": "安装",

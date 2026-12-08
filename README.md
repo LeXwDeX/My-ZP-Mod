@@ -17,6 +17,7 @@
 | 数值缩放 | 参考日比例：火源燃料、食物治疗计时器；专用服营养补丁 | `server/TimeScaleFire.lua`、`client/TimeScaleStats.lua`、`patches/nutrition-scale/` |
 | 数值微调 | 饥饿/口渴基础增量 ÷5；车辆电瓶 3 倍充电；WaterPipes 水泵消耗按发电机比例缩放 | `shared/TimeScaleGlobals.lua`、`server/TimeScaleVehicleBattery.lua`、`server/TimeScaleWaterPumpFix.lua` |
 | 负重 | MyZombieTweaks 负重补丁（CarryWeightAgent Java agent，不是 MOD）将玩家负重阈值 ×12，并放宽玩家主物品栏的拾取容量 | 随 MyZombieTweaks 交付 |
+| 战斗/弹药 | 枪械免弹匣、有限散弹池、总弹药 HUD；近战范围/群攻/硬直增强；枪械磨损 ×3、近战 ×4；消音器无磨损 | `shared/MZTCombatTuning.lua`、`client/MZTCombatTuningClient.lua`、`client/MZTAmmoHUD.lua`、`server/MZTCombatTuningServer.lua` |
 | 汉化补丁 | 物品/配方/流体/UI/右键菜单、What It Does、Zombita 车辆装甲、Project Cook 熟食、杂志书籍、鱼/采集物/报纸、可移动物件 | `shared/Translate/*`、`client/WhatItDoesCN.lua`、`shared/TimeScale*Fix.lua` |
 | UI 修复 | 服装面板破洞红色、补丁黄色；库存拖拽后刷新；容器移入后备箱后背包内容刷新；动物拖车右键移除；消音器拆除位置兼容；CSN 普通物品假耐久隐藏；WaterPipes 水槽右键刷新；Project Cook 微波炉/炉具开关兼容 | `client/GarmentHoleRed.lua`、`client/TimeScaleInventoryFix.lua`、`client/AnimalTrailerFix.lua`、`client/SimpleSuppressorsFix.lua`、`server/CSNConditionFix.lua`、`shared/WaterPipesRefresh.lua`、`client/ProjectCookMicrowaveFix.lua` |
 | 库存修复 | YAII 批量移动丢包/幽灵物品的服务端补偿与客户端重同步；大批量 item ID 自动分片，避免超过协议 UTF 长度 | `shared/TimeScaleInventoryServer.lua`、`client/TimeScaleInventoryFix.lua`、`client/MZTInventoryBatchFix.lua`、`shared/MZTInventoryBatchSplit.lua` |
@@ -82,6 +83,41 @@ factor = min(1, (MinutesPerDay / (ReferenceDayMinutes × Multiplier)) × GlobalS
 | `PumpEfficiencyLoss` | 0.0012 | **0.0002** / 游戏分钟 |
 
 WaterPipes / `SandboxVars.Plumbing` 不存在时自动跳过。只改服务器内存中的值，不重写沙盒文件。
+
+## 4.5 战斗与弹药调整
+
+`shared/MZTCombatTuning.lua` 在客户端和服务端各自应用一次；物品 `modData` 分别记录 `client`/`server` 标记和原始值，避免联机同步后重复叠乘。
+
+### 枪械
+
+- 装备枪械时移除 `MagazineType` 门槛，枪械仍走原版换弹动作，但只从玩家背包/嵌套容器里的**同口径散装子弹**扣除，不再创建或消耗弹匣物品。
+- `getCurrentAmmoCount()` 的已装弹药保留；旧弹匣物品本身不会自动转换，仍可手动卸成散弹。自动转换需要额外物品操作，未纳入本版，避免丢物品。
+- 客户端 HUD `client/MZTAmmoHUD.lua` 显示“枪内 / 备弹 / 总弹药”，数值为 `loaded + chamber + loose`，只显示当前手持枪械，按 250 ms 刷新。
+
+### 近战
+
+装备近战 `HandWeapon` 时按原始值应用：
+
+| 属性 | 倍率/增量 |
+| --- | ---: |
+| `MaxRange` | ×1.35 |
+| `MaxHitCount` | +2，上限 8 |
+| `MinAngle` | ×0.8（更宽的命中角） |
+| `PushBackMod` | ×1.5 |
+| `KnockdownMod` | ×1.5 |
+
+### 耐久
+
+- 枪械 `ConditionLowerChanceOneIn` ×3，即磨损率约为原版 1/3。
+- 近战武器 `ConditionLowerChanceOneIn` ×4，即磨损率约为原版 1/4。
+- 原值为 0 的不可损坏武器保持 0。
+- SimpleSuppressors 的 `SuppressorDurability` 在运行期设为 **4（No wear）**；测试服沙盒文件也同步为 4。
+
+### 已知取舍
+
+- `MagazineType` 被移除后，枪械不再接受弹匣，AttachmentsUI 的弹匣相关面板对该枪不再有意义；现有弹匣物品需要手动卸弹或作为遗留物处理。
+- 近战增强作用于所有近战 `HandWeapon`，包括部分工具类武器；如果以后需要只作用于带 `Weapon` 标签的物品，可在 `MZTCombatTuning` 增加过滤。
+- 这些是测试服候选值，正式服仍保持 0.2.11，确认后再部署。
 
 ## 5. 汉化与运行时显示修复
 

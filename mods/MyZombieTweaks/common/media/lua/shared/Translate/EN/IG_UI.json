@@ -120,5 +120,6 @@
   "IGUI_VHSQueue_SrvControlUnknown": "Unknown VHS Batch control action.",
   "IGUI_MyZombieTweaks_NoSink": "There is no sink here.",
   "IGUI_MyZombieTweaks_SinkRegistered": "This sink is already connected to the water network.",
-  "IGUI_MyZombieTweaks_SinkRefreshed": "Sink refreshed."
+  "IGUI_MyZombieTweaks_SinkRefreshed": "Sink refreshed.",
+  "IGUI_MyZombieTweaks_AmmoHUD": "Loaded %1 | Reserve %2 | Total %3"
 }

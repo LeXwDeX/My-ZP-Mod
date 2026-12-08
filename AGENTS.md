@@ -530,6 +530,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 0.2.10：新增 `shared/MZTWorldContainerSync.lua` 和 `worldContainerPrune`；YAII 联机转移后由服务端核对精确源容器，把客户端仍残留的失效物品 ID 发给发起者，客户端仅移除对应条目并重绘拾取面板。Lua 回归用例覆盖混合批次、拒绝转移、容器定位、重试限频和客户端重绘。
 - 0.2.11：合并 Zombita Craftable Vehicle Armor 的 342 条简体中文翻译（275 IG_UI、3 ItemName、1 Recipes、63 Sandbox）；原版 Zombita 仍由工坊提供。正式服已部署 0.2.11。
 - 0.2.12：新增客户端 `MZTInventoryBatchFix.lua` 与共享 `MZTInventoryBatchSplit.lua`。YAII 单批 `itemIds` 超过 24000 字节或 128 个 ID 时按顺序分片发送，规避 B42 `ByteBufferReader.getUTF` 有符号 short 上限（32767）导致服务端 `NegativeArraySizeException`；不修改 YAII、物品或容器数据。Lua 5.1 用例验证 3840 个 ID / 42239 字节分成 30 片且顺序完整。
+- 0.3.0：新增 `shared/MZTCombatTuning.lua`、`client/MZTCombatTuningClient.lua`、`client/MZTAmmoHUD.lua`、`server/MZTCombatTuningServer.lua`。枪械装备时移除 `MagazineType` 门槛，仍走原版换弹动作，但只消耗背包/嵌套容器中的同口径散装子弹；枪内已装弹药保留，旧弹匣物品不自动转换。客户端显示枪内/备弹/总弹药 HUD。近战 `MaxRange`×1.35、`MaxHitCount`+2（上限 8）、`MinAngle`×0.8、`PushBackMod`/`KnockdownMod`×1.5。枪械磨损概率×3、近战×4；SimpleSuppressors 运行期 `SuppressorDurability=4`。测试服候选，正式服仍未部署。
 - VHS Queue 已并入 MyZombieTweaks：`shared/VHSQueueShared.lua`、`server/VHSQueueServer.lua`、`client/VHSQueue/VHSQueue.lua`、`client/VHSQueue/VHSQueueContext.lua`、`client/VHSQueue/VHSQueueControlPanel.lua`。
 - 服务端不再加载工坊 `VHSQueue` / `3781912830`。
 - 电视 UI 右侧 `PLAYBACK LIST` 已于 0.1.38 移除；0.1.39 起使用独立「VHS 批量播放控制台」，0.1.40 修复页码/按钮遮挡和滚轮方向；服务端消息通过 `messageKey` 由客户端按当前语言显示。
