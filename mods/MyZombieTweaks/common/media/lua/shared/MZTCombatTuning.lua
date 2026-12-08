@@ -217,6 +217,20 @@ function MZTCombatTuning.installReloadTimingHook()
         end
     end
 
+    -- Vanilla returns -1 from getDuration() so the animation controls the
+    -- action. The native progress bar and LuaTimedActionNew need the real
+    -- target duration; return it only after initVars() has set maxTime.
+    local originalGetDuration = ISReloadWeaponAction.getDuration
+    if type(originalGetDuration) == "function" then
+        ISReloadWeaponAction.getDuration = function(self)
+            if self and self.gun and self.maxTime and self.maxTime > 0
+                and MZTCombatTuning.isConvertedGun(self.gun) then
+                return self.maxTime
+            end
+            return originalGetDuration(self)
+        end
+    end
+
     -- Vanilla schedules loadFinished at a short base time (1s for handguns),
     -- while the load animation is 1.5s at ReloadSpeed 1.0. That ended the
     -- action at 1.4s while the 1.5s/speed animation was still playing.

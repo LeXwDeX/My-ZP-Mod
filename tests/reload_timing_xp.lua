@@ -37,6 +37,7 @@ function ISReloadWeaponAction.serverStart(self)
     self:initVars()
 end
 function ISReloadWeaponAction.ejectSpentRounds(self) end
+function ISReloadWeaponAction.getDuration(self) return -1 end
 
 dofile("/home/suntao/projects/My-ZP-Mod/mods/MyZombieTweaks/common/media/lua/shared/MZTCombatTuning.lua")
 assert(MZT_RELOAD_TIMING_INSTALLED == true, "reload timing hook not installed")
@@ -63,6 +64,8 @@ assert(math.abs(character.vars.ReloadSpeed - (1500 / 1400)) < 0.0001,
     "level 8 should speed the 1.5s handgun animation to 1.4s")
 assert(action.maxTime == 1400, "progress-bar maxTime should be 1400ms")
 assert(action.useProgressBar == true, "reload must use the native progress bar")
+assert(ISReloadWeaponAction.getDuration(action) == 1400,
+    "LuaTimedActionNew must see the 1400ms target duration")
 assert(scheduledEvent and scheduledEvent.ms == 1400 and scheduledEvent.event == "loadFinished",
     "server loadFinished event must be scheduled at 1400ms")
 
