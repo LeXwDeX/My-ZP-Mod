@@ -1,3 +1,7 @@
+-- Simulate Kahlua where global next() does not exist.
+local _orig_next = _G.next
+_G.next = nil
+
 local root = "mods/MyZombieTweaks/common/media/lua/"
 local currentTick = 0
 local tickCallback
@@ -195,3 +199,5 @@ advance(13)
 assert(loot.rebuilds == hiddenRebuilds and not tickCallback, "do not rebuild hidden panels")
 
 print("INVENTORY_PANE_REFRESH_TEST_OK: coalesced, split, bounded; bag and prune recovery intact")
+
+_G.next = _orig_next

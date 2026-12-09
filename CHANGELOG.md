@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.11（2026-12-09）
+
+- 修复 0.3.10 客户端联机移动背包物品后每 tick 报错 `Object tried to call nil in onTick`（`TimeScaleInventoryFix.lua`）：Project Zomboid 的 Kahlua 引擎未提供全局 `next()`，导致 `onTick` 判空抛错且无法注销监听。
+- 同步修复服务端 `VHSQueueServer.lua` 中同一处 `next(batchSessions)` Kahlua 兼容隐患，统一改为基于 `pairs()` 的 `isEmpty()` 判空。
+- 回归测试在模拟 Kahlua 环境（`_G.next = nil`）下补充验证。
+
 ## 0.3.10（2026-12-08）
 
 - 联机库存修复先标记可见物品列表为待刷新，合并短时间内的拖拽。数据稳定后分两次 tick 重建人物栏和拾取栏，移除原版及 CleanUI 已经执行过的重复物品列表重建。

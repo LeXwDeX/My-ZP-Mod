@@ -236,8 +236,15 @@ local function enableBatchProcessing()
     batchTickRegistered = true
 end
 
+local function isEmpty(tbl)
+    for _ in pairs(tbl) do
+        return false
+    end
+    return true
+end
+
 local function disableBatchProcessingIfIdle()
-    if not batchTickRegistered or next(batchSessions) ~= nil then return end
+    if not batchTickRegistered or not isEmpty(batchSessions) then return end
     Events.OnTick.Remove(processBatchSessions)
     batchTickRegistered = false
     batchTickCounter = 0
