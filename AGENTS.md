@@ -7,7 +7,7 @@
 新会话先按共享根 AGENTS.md 核对 Agent 所在 Windows 电脑的主机名。优先读取 [Environment]::MachineName，读取失败时用 $env:COMPUTERNAME。只有完整主机名与 LEX-GAMING🐱 匹配（忽略大小写）才是主要维护角色。主机名不明或结果冲突时按客户端处理。SSH 目标主机名用于识别服务器。
 
 - 只维护一个自定义 MOD，ID 为 MyZombieTweaks。功能补丁和汉化归在这里；工坊原模组仍由 Steam 提供。
-- 根共享目录是 Windows 的 `\\nas2\Public\僵尸毁灭工程共享`。外部 Agent 或普通客户端进共享目录后只读根 AGENTS.md 和模组发布 AGENTS.md，只运行客户端安装器更新本机 MOD。以正式服已核验且已发布的版本为安装目标，无需访问仓库、SSH 或测试服。
+- 根共享目录是 Windows 的 `\\nas2\Public\僵尸毁灭工程共享`。外部 Agent 或普通客户端进共享目录后只读根 AGENTS.md 和模组发布 AGENTS.md，按「客户机同步内容」清单同步当前唯一最新版 MOD、负重补丁、`default.txt` 及已安装 `PZ_Optimization` 客户端的 `pzopt\options.ini`（核对 Steam 启动参数参考），无需访问仓库、SSH 或测试服。
 - 宿主机维护 Agent 可自主准备、启动、测试和关闭 /DATA/AppData/ProjectZomboid_test。测试服是临时验证环境，可能长期未操作而陈旧；每次使用前必须以正式服当前环境和配置为基线同步，结束后停止测试服。正式服按共享根 AGENTS.md 维护，有玩家在线时需要确认。
 - 开始开发、打包或部署前核对仓库上游、本机和服务端版本。用户当轮授权和环境写入权限仍适用。
 
@@ -148,7 +148,7 @@ PZ 翻译按 Mods 顺序加载，**后加载覆盖先加载**。分析时必须�
 
 - 一次只做一个可验证的变更；不顺手重构、不批量改无关文件。
 - 凡改变交付给客户端的文件，包括纯翻译修订，均提升 mod.info 的 modversion。正式 ZIP 与该版本一致，变更记录写入 CHANGELOG。
-- 共享保留的正式 ZIP 含当前版最多 3 个；Git 保存完整历史，用于整版回滚。
+- 共享区始终只维护**最新 1 个正式版本**（`模组发布/MyZombieTweaks` 与唯一同版 `模组发布/发布包/MyZombieTweaks-<版本>.zip`，发布新版本时当场清理旧版 ZIP）；Git 保存完整历史用于整版回滚。
 
 ### 2.6 兼容优先
 
@@ -428,11 +428,11 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 - 用户说“弄不了还原”时，整版回退，不留下半成品。
 - 回退要：移除新增文件、恢复版本号、更新 CHANGELOG、重新打包、部署、验证。
-- 回退后在 `HISTORY.md` 记录原因和教训，不只写“已还原”。
+- 回退后在 `CHANGELOG.md` 与 Git 提交中写清原因，不只写“已还原”。
 
 ### 6.6 回滚点
 
-- git 历史 + 旧版 zip + 配置备份。
+- Git 历史 + 服务端 `/DATA/Backup/ProjectZomboid/` 快照 + 配置备份（共享发布包仅留最新 1 个正式版）。
 - 回滚前确认当前在线玩家和存档状态；按运维规则执行。
 - 不用硬链接当可编辑备份；用独立副本或一致性快照。
 
@@ -440,12 +440,12 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ## 7. 交付
 
-发布顺序固定为：**预检 → save/停服 → 回滚点 → 部署自有 MOD → 启动时更新公共 MOD → 启动 → 验收 → 记录**。授权与入口见共享根 AGENTS.md。
+发布顺序固定为：**预检 → save/停服 → 回滚点 → 部署自有 MOD → 启动时更新公共 MOD → 启动 → 验收 → 当场同步共享目录并打包唯一最新版 ZIP（清理旧 ZIP）→ 本机安装校验**。授权与入口见共享根 AGENTS.md。
 
 ### 7.1 版本
 
 - 行为变更升 `mod.info` 的 `modversion`；客户端包名带版本和修订号。
-- 分支候选版在测试服验证（测试服先按正式服当前环境/配置同步），当前对客户端唯一生效的版本由正式发布的 mod.info 指定。旧 ZIP 只用于回滚。
+- 分支候选版在测试服验证（测试服先按正式服当前环境/配置同步），当前对客户端唯一生效的版本由正式发布的 `mod.info` 指定；共享区只维护这 1 个最新正式版本。
 - 交付前读回 `mod.info`，确认版本和包名一致。
 
 ### 7.2 构建客户端包
@@ -453,14 +453,14 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 用 `mods/MyZombieTweaks/` 打包主 MOD；`patches/` 下的负重、营养等服务端补丁作为同一个 MyZombieTweaks 交付包的内部组件，不再创建第二个 MOD ID，也不在 `Mods`/`WorkshopItems` 中单列。
 - 不要只发改动文件；客户端需要完整目录。
 - 计算字节数和 SHA-256，写进交付消息。
-- 标准正式包位于共享 `模组发布/发布包`，含当前版最多保留 3 个。测试产物在 `测试包`，发布后清理同版重复包。
+- 正式服验收通过后，**必须当场同步**共享 `模组发布/MyZombieTweaks` 并打包唯一同版本归档 `模组发布/发布包/MyZombieTweaks-<版本>.zip`（同时删除旧版 ZIP，只保留这 1 个最新版，不维护独立测试包），并核对逐文件哈希与 `Install-MyZombieTweaks.ps1` 校验一致。
 
 ### 7.3 服务端同步
 
 - 两个位置都要同步：
   - `/DATA/AppData/ProjectZomboid/data/mods/MyZombieTweaks`
   - `/DATA/AppData/ProjectZomboid/steam/Zomboid/mods/MyZombieTweaks`
-- 文件属主保持 `999:982`。
+- 文件属主保持 `pzserver:pzserver`（`999:982`）。
 - 同步后读回关键文件，确认内容/版本正确；不能只看 `scp` 返回 0。
 - 旧版备份目录放在 /DATA/Backup/ProjectZomboid/ 下，**不能留在 mods 扫描目录里**。PZ 会扫描到同 ID 的 `MyZombieTweaks.old-*`，可能启动时加载旧版本（0.1.39 部署后曾复现 0.1.37 被加载）。
 - 服务端 Lua 改动后，客户端必须整包替换；否则 `Lua/script checksums do not match`。
@@ -484,12 +484,9 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 是否重启；当前在线人数
 - 残余风险和用户验证步骤
 
-### 7.6 记录
+### 7.6 版本说明
 
-- `CHANGELOG.md`：版本、改动、验证。
-- `HISTORY.md`：实际变更、证据、故障、复盘。
-- `skills/project-zomboid-ops/SKILL.md`：可复用的流程和坑。
-- 有长期价值的事实写入 Hindsight/Knowledge；密钥不写入任何文件。
+- `CHANGELOG.md`：版本、改动与验证结果（不另建独立运维日志文件或日志提示词；密钥不写入任何文件）。
 
 ---
 
@@ -501,8 +498,8 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 | 项目 | 值 |
 |---|---|
-| 上游仓库 | git@github.com:LeXwDeX/My-ZP-mod.git |
-| 维护主机 | Lex-Gaming |
+| 上游仓库 | git@github.com:LeXwDeX/My-ZP-Mod.git |
+| 维护主机 | LEX-GAMING🐱 |
 | 服务端 SSH | lex@192.168.50.200 |
 | 正式服根 | /DATA/AppData/ProjectZomboid |
 | 测试服根 | /DATA/AppData/ProjectZomboid_test |
@@ -627,7 +624,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ### 改完
 
-- [ ] `luac5.1 -p` 全部 Lua
+- [ ] `luac5.1 -p` 全部 Lua，且全仓 Lua 无 Kahlua 缺失的裸全局 `next()`
 - [ ] `json.tool` 全部 JSON
 - [ ] key 前缀/文件名正确
 - [ ] CN/CH/EN 覆盖完整
@@ -644,5 +641,5 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - [ ] SHA-256/字节数
 - [ ] 服务端两处已同步并读回
 - [ ] 是否重启已说明
+- [ ] 共享 `模组发布/MyZombieTweaks` 与唯一最新版 `发布包/MyZombieTweaks-<版本>.zip` 已当场同步打包并清理旧版 ZIP
 - [ ] 残余风险和用户验证步骤已写
-- [ ] `HISTORY.md`/skill 已更新
