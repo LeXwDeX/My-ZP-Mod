@@ -1,8 +1,8 @@
 # Changelog
 
-## 未发布（待合入下一正式版）
+## 0.3.12（2026-12-10）
 
-- 新增客户端汉化 MeatExpansionHuntingCN.lua，补全 Meat Expansion 2.0 狩猎与屠宰菜单、提示框、枪械校验提示及角色狩猎台词中硬编码的英文文本（未升级版本号，待下次统一发布）。
+- 新增客户端汉化 MeatExpansionHuntingCN.lua，补全 Meat Expansion 2.0 狩猎与屠宰菜单、提示框、枪械校验提示及角色狩猎台词中硬编码的英文文本。
 
 ## 0.3.11（2026-12-09）
 
