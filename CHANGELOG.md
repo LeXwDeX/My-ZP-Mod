@@ -1,5 +1,9 @@
 # Changelog
 
+## 未发布（待合入下一正式版）
+
+- 新增客户端汉化 MeatExpansionHuntingCN.lua，补全 Meat Expansion 2.0 狩猎与屠宰菜单、提示框、枪械校验提示及角色狩猎台词中硬编码的英文文本（未升级版本号，待下次统一发布）。
+
 ## 0.3.11（2026-12-09）
 
 - 修复 0.3.10 客户端联机移动背包物品后每 tick 报错 `Object tried to call nil in onTick`（`TimeScaleInventoryFix.lua`）：Project Zomboid 的 Kahlua 引擎未提供全局 `next()`，导致 `onTick` 判空抛错且无法注销监听。
