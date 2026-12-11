@@ -104,7 +104,8 @@ function getSpecificPlayer(n) assert(n == 0); return player end
 local redraws = 0
 local loot = {
     getIsVisible = function() return true end,
-    refreshBackpacks = function() redraws = redraws + 1 end,
+    refreshBackpacks = function(self) self.inventoryPane:refreshContainer() end,
+    inventoryPane = { refreshContainer = function() redraws = redraws + 1 end },
 }
 local receive
 function getPlayerLoot(_) return loot end

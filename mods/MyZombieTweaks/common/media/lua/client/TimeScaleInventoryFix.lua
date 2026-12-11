@@ -165,6 +165,13 @@ local function isSyntheticContainer(container)
     return kind == "proxInv" or kind == "local"
 end
 
+local function isEmpty(tbl)
+    for _ in pairs(tbl) do
+        return false
+    end
+    return true
+end
+
 local function onTick()
     tick = tick + 1
     for playerNum, refresh in pairs(deferredLoot) do
@@ -189,7 +196,7 @@ local function onTick()
             refreshPage(getPlayerLoot(playerNum), refresh.force, false)
         end
     end
-    if not next(pending) and not next(deferredLoot) then
+    if isEmpty(pending) and isEmpty(deferredLoot) then
         Events.OnTick.Remove(onTick)
         listening = false
         tick = 0

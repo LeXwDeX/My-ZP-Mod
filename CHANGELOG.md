@@ -1,13 +1,35 @@
 # Changelog
 
+## 0.3.13（2026-12-10）
+
+- 新增仅客户端补丁 `MZTContainerDropFix.lua` 与回归测试 `tests/container_drop_fix.lua`，修复客户端启用保留绘制 UI 缓存（如 `xD3I/PZ_Optimization` 开启 `uiRetained`/`uiRetainedChildren`/`uiRetainedMods` 且关闭 `uiVerify`）时，拖动物品到背包/容器图标不显示 hint 且松手转移无效的问题。
+  - 根因：原版与 CleanUI 仅在 `ISButton:prerender()` 中调用 `updateTooltip()`、在 `ISButton:render()` 中通过 `onmouseover` 写入 `page.mouseOverButton`，而 `ISInventoryPage:dropItemsInContainer(button)` 经由依赖 `self.mouseOverButton` 的 `canPutIn()` 与 `DraggedItems:getDropContainer()` 校验落点；按钮命中缓存重放跳过 Lua 绘制后，悬停提示与落点状态最长滞后至 `uiRetainedMaxMs`（1 秒）。
+  - 改动：在容器按钮的 `onMouseMove`/`onMouseMoveOutside` 输入事件中即时同步 `onmouseover`/`onmouseoutfunction` 与 `updateTooltip()`（跳过按钮拖拽重排），在 `dropItemsInContainer(button)` 期间兜底对齐当前落点按钮并隔离对侧陈旧 `mouseOverButton`，同时补齐 CleanUI 锁定窗口在 `ISInventoryPage:onMouseMove` 取消移动时的 `setCapture(false)`，兼容 CleanUI 与原版双模式切换、按钮池复用及 UnifiedCarts 虚拟占位按钮。
+  - 残余风险：背包图标本身的悬停背景亮度仍由 `prerender()` 绘制，关闭 `uiVerify` 时视觉高亮仍可能轻微滞后，但图标 hint 提示与拖放转移均即时生效。
+- 新增仅客户端补丁 `MZTVehicleFuelChainFix.lua` 与回归测试 `tests/vehicle_fuel_chain_fix.lua`，修复原版 B42.22.2 从车辆抽油【灌满全部】（`ISTakeGasolineFromVehicle`）及向车辆加油【加满全部】（`ISAddGasolineToVehicle`）在油箱抽空/加满或背包满载后仍持续取出并装备后续所有瓶子/油桶的问题。
+  - 根因：原版 `ISTakeGasolineFromVehicle:nextItem()` 与 `ISAddGasolineToVehicle:nextItem()` 仅校验下一个容器自身状态，从未检查车辆油箱剩余油量/剩余容量或角色剩余负重；在多人联机下，客户端 `perform()` 触发瞬间 `part:getContainerContentAmount()` 还可能滞后于服务端 `transmitPartModData()` 同步包，导致 `runAgain()` 继续把剩余所有瓶子逐个从背包取出并装备、执行 0 秒空动作。
+  - 改动：仅在客户端包装 `new`/`nextItem`/`runAgain`（不改动服务端 `getDuration()`、`update()` 与 `complete()`），沿动作链追踪预计油箱余量并与实时油箱读数、`self.tankTarget` 及角色负重联合判停，一旦油箱抽空/加满或负重已满立即中止链条，不再取出后续容器。
+  - 残余风险：若单瓶抽油过程中有另一名玩家同时往同一辆车反向加油，本地链估算会保守以抽空判定提前停下，玩家重新点一次即可继续，不会丢失或误动容器。
+- 新增客户端补丁 `MZTBetterLockpickingFix.lua`、服务端同步模块 `MZTBetterLockpickingSync.lua` 与回归测试 `tests/better_lockpicking_fix.lua`，修复工坊模组 `zReBetterLockpickingb42mp`（`3623784989`）在 B42.22.2 多人联机下撬门/撬窗无反应及建筑门窗锁态不同步的问题。
+  - 根因：`CrowbarWindow:createBuildingDoor`（`CrowbarWindow.lua:266`）、`CrowbarWindow:createBuildingWindow`（`CrowbarWindow.lua:221`）与 `BobbyPinWindow:createBuildingDoor`（`BobbyPinWindow.lua:286`）仍调用 B42 已移除的 `IsoPlayer:getPlayerMoveDir()`，在人物装备撬棍/螺丝刀并走近目标后触发 `Object tried to call nil`，导致小游戏窗口与撬锁动画根本未启动；同时原模组仅对车门与搭线提供了服务端 `OnClientCommand` 同步，建筑门窗仅在客户端修改本地锁态，联机下服务端仍判定为上锁，且 `BobbyPinWindow:doLock()` 对 `IsoThumpable` 玩家自建门调用不存在的 `setLocked()`。
+  - 改动：在 3 处建筑门窗入口改用 B42 原生 `playerObj:faceThisObject(target)` 替代已移除的朝向 API（并保留原有距离、锁态、加固门 sprite 与 `LockpickLevel` 兜底）；包装 `CrowbarWindow:doUnlock` 与 `BobbyPinWindow:doUnlock`/`doLock`/`doBreakLock`，联机时通过 `MZTBetterLockpicking` 客户端命令交由服务端校验 4 格交互距离后同步单门/双开门/车库门及窗户的锁态、破坏状态与耐久；同时补齐 `CrowbarActionAnim:stop`、`BobbyPinActionAnim:stop` 的空引用保护及面板 `close()` 的 `removeFromUIManager()` 清理。
+  - 残余风险：若上游 `zReBetterLockpickingb42mp` 后续重写了 `CrowbarWindow` / `BobbyPinWindow` 构造字段或改动 `MODE_*` 常量定义，升级工坊模组时需复核该兼容补丁。
+
+## 0.3.12（2026-12-10）
+
+- 新增客户端汉化 MeatExpansionHuntingCN.lua，补全 Meat Expansion 2.0 狩猎与屠宰菜单、提示框、枪械校验提示及角色狩猎台词中硬编码的英文文本。
+
+## 0.3.11（2026-12-09）
+
+- 修复 0.3.10 客户端联机移动背包物品后每 tick 报错 `Object tried to call nil in onTick`（`TimeScaleInventoryFix.lua`）：Project Zomboid 的 Kahlua 引擎未提供全局 `next()`，导致 `onTick` 判空抛错且无法注销监听。
+- 同步修复服务端 `VHSQueueServer.lua` 中同一处 `next(batchSessions)` Kahlua 兼容隐患，统一改为基于 `pairs()` 的 `isEmpty()` 判空。
+- 回归测试在模拟 Kahlua 环境（`_G.next = nil`）下补充验证。
+
 ## 0.3.10（2026-12-08）
 
-- 库存/拾取页刷新改为“先失效、后重建”两阶段：转移后的第一个 tick 只调用 `InventoryContainer:setDrawDirty(true)`，不再立刻 `refreshBackpacks()`；等 12 tick 稳定窗口结束后再重建，降低大批量转移时同一帧的重绘开销。
-- 拾取侧列表的重建再延后一个 tick：拾取栏可能枚举附近大量地块和嵌套背包，与背包页分开重建，避免同一帧两次全量扫描。
-- 新增玩家校验 `matchesPlayer`：待刷新项在玩家下线或 online ID 变化时直接丢弃，不会误重建其他玩家的页面。
-- `worldContainerPrune` 清理失效战利品条目后只重建拾取页，重复通知仍是幂等的。
-- 回归：`INVENTORY_PANE_REFRESH_TEST_OK invalidations=2 rebuilds=inventory,proxInv`（首个 tick 两页失效、背包先重建、拾取页下一 tick 重建、监听器随后停止）；`WORLD_CONTAINER_SYNC_PASS` 与其余用例全绿。
-- 本轮为基线整合，未部署正式服/测试服；客户端实际拖拽手感与视觉需进服验证。
+- 联机库存修复先标记可见物品列表为待刷新，合并短时间内的拖拽。数据稳定后分两次 tick 重建人物栏和拾取栏，移除原版及 CleanUI 已经执行过的重复物品列表重建。
+- 保留原有背包快照请求、强制重同步以及幽灵物品清理，兼容近邻库存和车辆合成页。
+- Lua 5.1 回归覆盖合并连续拖拽、分帧重建、稳定等待上限、迟到背包、重连和隐藏面板，以及定向幽灵物品清理。
 
 ## 0.3.9（2026-12-08）
 

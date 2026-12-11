@@ -1,68 +1,203 @@
-package.path = "/home/suntao/projects/My-ZP-Mod/mods/MyZombieTweaks/common/media/lua/client/?.lua;/home/suntao/projects/My-ZP-Mod/mods/MyZombieTweaks/common/media/lua/shared/?.lua;" .. package.path
+-- Simulate Kahlua where global next() does not exist.
+local _orig_next = _G.next
+_G.next = nil
 
-isClient = function() return true end
-MZTWorldContainerSync = { MAX_ITEMS = 100, find = function() return nil end }
-
-local invalidations = 0
+local root = "mods/MyZombieTweaks/common/media/lua/"
+local currentTick = 0
+local tickCallback
+local serverCommand
 local rebuilds = {}
-local function makePage(kind)
-    local inv = { kind = kind }
-    function inv:getType() return self.kind end
-    function inv:setDrawDirty(dirty)
-        assert(dirty, "draw dirty must be set")
-        invalidations = invalidations + 1
+local dirtyMarks = {}
+
+local function makeContainer(kind)
+    local container = { kind = kind, items = {}, syncs = 0 }
+    function container:getType()
+        return self.kind
     end
-    local pane = { inventory = inv }
-    local page = { inventoryPane = pane, visible = true, kind = kind }
-    function page:getIsVisible() return self.visible end
-    function page:refreshBackpacks() rebuilds[#rebuilds + 1] = self.kind end
+    function container:getItemById(id)
+        return self.items[id]
+    end
+    function container:getItems()
+        return { size = function() return 0 end }
+    end
+    function container:DoRemoveItem(item)
+        self.items[item:getID()] = nil
+    end
+    function container:setDrawDirty(dirty)
+        assert(dirty == true)
+        dirtyMarks[self] = (dirtyMarks[self] or 0) + 1
+    end
+    function container:requestSync()
+        self.syncs = self.syncs + 1
+    end
+    return container
+end
+
+local function makePage(kind)
+    local pane = { inventory = makeContainer(kind), listRefreshes = 0 }
+    function pane:refreshContainer()
+        self.listRefreshes = self.listRefreshes + 1
+    end
+    local page = { inventoryPane = pane, visible = true, rebuilds = 0 }
+    function page:getIsVisible()
+        return self.visible
+    end
+    function page:refreshBackpacks()
+        self.rebuilds = self.rebuilds + 1
+        rebuilds[#rebuilds + 1] = { self, currentTick }
+        self.inventoryPane:refreshContainer()
+    end
     return page
 end
 
-local lootPage = makePage("proxInv")
-local inventoryPage = makePage("inventory")
-local player = {}
-function player:getPlayerNum() return 0 end
-function player:getOnlineID() return 42 end
+local loot = makePage("proxInv")
+local inventory = makePage("inventory")
+local player = { onlineId = 42 }
+function player:getPlayerNum()
+    return 0
+end
+function player:getOnlineID()
+    return self.onlineId
+end
+function player:getInventory()
+    return inventory.inventoryPane.inventory
+end
 
+isClient = function() return true end
 getSpecificPlayer = function() return player end
-getPlayerInventory = function() return inventoryPage end
-getPlayerLoot = function() return lootPage end
+getPlayerInventory = function() return inventory end
+getPlayerLoot = function() return loot end
 getNumActivePlayers = function() return 1 end
+local worldContainer = makeContainer("shelf")
+MZTWorldContainerSync = {
+    MAX_ITEMS = 32,
+    find = function(_, source)
+        assert(source == "shelf")
+        return worldContainer
+    end,
+}
+package.loaded.MZTWorldContainerSync = true
 
-local tickCallbacks = {}
 Events = {
     OnTick = {
-        Add = function(cb) tickCallbacks[#tickCallbacks + 1] = cb end,
+        Add = function(cb)
+            assert(not tickCallback, "tick callback registered twice")
+            tickCallback = cb
+        end,
         Remove = function(cb)
-            for i = #tickCallbacks, 1, -1 do
-                if tickCallbacks[i] == cb then table.remove(tickCallbacks, i) end
-            end
+            assert(tickCallback == cb, "removed a different tick callback")
+            tickCallback = nil
         end,
     },
     OnGameStart = { Add = function(cb) cb() end },
-    OnServerCommand = { Add = function() end },
+    OnServerCommand = { Add = function(cb) serverCommand = cb end },
 }
 
-ISInventoryTransferAction = {}
-function ISInventoryTransferAction.perform() return "original" end
+ISInventoryTransferAction = { perform = function() return "original", 17, false end }
+dofile(root .. "client/TimeScaleInventoryFix.lua")
 
-dofile("/home/suntao/projects/My-ZP-Mod/mods/MyZombieTweaks/common/media/lua/client/TimeScaleInventoryFix.lua")
-assert(type(ISInventoryTransferAction.perform) == "function", "transfer hook not installed")
-
-local item = {}
-function item:getCategory() return "Misc" end
-function item:getID() return 9001 end
-assert(ISInventoryTransferAction.perform({ item = item, character = player }) == "original")
-assert(#tickCallbacks == 1, "synthetic pane transfer did not schedule a refresh")
-
-for _ = 1, 13 do
-    local callback = tickCallbacks[1]
-    callback()
+local function makeItem(id, category)
+    return {
+        getID = function() return id end,
+        getCategory = function() return category end,
+    }
 end
-assert(invalidations == 2, "both panes must be invalidated on the first tick")
-assert(#rebuilds == 2, "both panes must be rebuilt after settling, got " .. tostring(#rebuilds))
-assert(rebuilds[1] == "inventory" and rebuilds[2] == "proxInv",
-    "inventory must rebuild before the loot rail, got " .. tostring(rebuilds[1]) .. "/" .. tostring(rebuilds[2]))
-assert(#tickCallbacks == 0, "tick listener must stop after the deferred loot rebuild")
-print("INVENTORY_PANE_REFRESH_TEST_OK invalidations=2 rebuilds=" .. table.concat(rebuilds, ","))
+
+local function transfer(item)
+    local first, second, third = ISInventoryTransferAction.perform({ item = item, character = player })
+    assert(first == "original" and second == 17 and third == false)
+end
+
+local function advance(count)
+    for _ = 1, count do
+        assert(tickCallback, "refresh lost its tick callback")
+        currentTick = currentTick + 1
+        tickCallback()
+    end
+end
+
+local ordinary = makeItem(9001, "Misc")
+transfer(ordinary)
+advance(1)
+assert(#rebuilds == 0, "first tick should not rebuild the container rails")
+assert(dirtyMarks[inventory.inventoryPane.inventory] == 1)
+assert(dirtyMarks[loot.inventoryPane.inventory] == 1)
+
+transfer(ordinary)
+transfer(ordinary)
+advance(11)
+assert(#rebuilds == 0, "rebuild ran before the last transfer settled")
+advance(1)
+assert(#rebuilds == 1 and rebuilds[1][1] == inventory, "inventory rail must run first")
+advance(1)
+assert(#rebuilds == 2 and rebuilds[2][1] == loot, "synthetic loot rail must rebuild")
+assert(rebuilds[2][2] == rebuilds[1][2] + 1, "the two rails must run on separate ticks")
+assert(not tickCallback)
+assert(inventory.inventoryPane.listRefreshes == 1 and loot.inventoryPane.listRefreshes == 1)
+
+-- A continuous stream still reaches its original bounded settlement deadline.
+local before = #rebuilds
+for _ = 1, 24 do
+    transfer(ordinary)
+    advance(1)
+end
+assert(#rebuilds == before + 1 and rebuilds[#rebuilds][1] == inventory)
+advance(1)
+assert(#rebuilds == before + 2 and rebuilds[#rebuilds][1] == loot and not tickCallback)
+
+local bag = makeItem(19, "Container")
+local bagInventory = makeContainer("bag")
+local stale = makeItem(21, "Misc")
+local untouched = makeItem(22, "Misc")
+function bag:getInventory() return bagInventory end
+bagInventory.items[21] = stale
+bagInventory.items[22] = untouched
+inventory.inventoryPane.inventory.items[19] = bag
+
+serverCommand("MyZombieTweaks", "containerResync", {
+    playerId = 42,
+    force = true,
+    containers = { 19 },
+    removedBags = { { bagId = 19, ids = { 21 } } },
+})
+assert(not bagInventory.items[21] and bagInventory.items[22] == untouched)
+advance(1)
+assert(bagInventory.syncs == 1 and inventory.inventoryPane.inventory.syncs == 1)
+assert(loot.inventoryPane.inventory.syncs == 1)
+advance(11)
+assert(bagInventory.syncs == 2 and inventory.inventoryPane.inventory.syncs == 2)
+assert(loot.inventoryPane.inventory.syncs == 1)
+advance(1)
+assert(loot.inventoryPane.inventory.syncs == 2 and not tickCallback)
+
+-- A late bag can still be located on the settled pass.
+inventory.inventoryPane.inventory.items[19] = nil
+transfer(bag)
+advance(1)
+assert(bagInventory.syncs == 2)
+loot.inventoryPane.inventory.items[19] = bag
+advance(11)
+assert(bagInventory.syncs == 3)
+local lootRebuilds = loot.rebuilds
+player.onlineId = 99
+advance(1)
+assert(loot.rebuilds == lootRebuilds and not tickCallback, "discard stale deferred work")
+
+worldContainer.items[21] = stale
+worldContainer.items[22] = untouched
+local beforePrune = loot.inventoryPane.listRefreshes
+serverCommand("MyZombieTweaks", "worldContainerPrune", {
+    playerId = 99, source = "shelf", ids = { 21 },
+})
+assert(not worldContainer.items[21] and worldContainer.items[22] == untouched)
+assert(loot.inventoryPane.listRefreshes == beforePrune + 1, "prune must refresh the list exactly once")
+
+loot.visible = false
+local hiddenRebuilds = loot.rebuilds
+transfer(ordinary)
+advance(13)
+assert(loot.rebuilds == hiddenRebuilds and not tickCallback, "do not rebuild hidden panels")
+
+print("INVENTORY_PANE_REFRESH_TEST_OK: coalesced, split, bounded; bag and prune recovery intact")
+
+_G.next = _orig_next
