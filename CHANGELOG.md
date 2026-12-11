@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.14 + MyZombieTweaks.jar 1.2.1（2026-12-12）
+
+- 修复从地面背包把物品（如丙烷罐）拖到地上后背包界面不刷新、物品残留为“幽灵物品”，以及反复拖动时地面出现同 ID 重复物品的问题。
+  - 根因 1：`dest=floor:x:y:z` 原本整批交给 YAII。物品第一次掉到地面后，客户端界面仍显示在背包里；再次拖动时 YAII 在 `srcHint` 中找不到该 ID，转而用 `findItemNearPlayer` 找到**已在地上**的同一物品，又把 `src` 误设为 `srcHint`（背包），于是对同一个地面物品再次 `transferItem(..., floor)`，同一 ID 被多次 `AddWorldInventoryItem`（日志中同一 `MOVED id=925956768` 出现 4 次）。
+  - 根因 2：客户端 `applyRemovedBags` / `requestBagSync` 只在人物物品栏与当前拾取窗口容器**内部**查找背包；当地面背包本身就是当前打开的拾取容器时（背包不会包含自己），或背包未打开只躺在地上时，都找不到背包，服务端下发的定向删除失效。
+  - 根因 3：服务端 `findBag` 先深度遍历人物物品栏，一个 4,300 件的大背包即可耗尽 `VISIT_BUDGET=6000`，导致旁边地面背包被判 `unresolved bag ...; forcing resync` 并缓存 5 秒。
+  - 根因 4：委托 YAII 的批次若全部被 YAII 跳过（`SKIP same=true` / `not_found`），服务端不发任何增删包且 `force=false`，客户端直接忽略本次 `containerResync`，幽灵物品永不清理。
+  - 改动（`TimeScaleInventoryServer.lua`）：
+    - 新增 `bag:`/`inv`/`veh:` → `floor:` 的自有掉落路径：只处理**确实位于源容器内**的物品，拒绝已有 `getWorldItem()` 的物品与收藏物品，按 `floor:x:y:z`（限玩家 ±1 格且 `canDropOnFloor`）或玩家脚下格子调用原版 `ISTransferAction:transferItem` 掉落；不再回退到附近物品搜索，从根上杜绝重复掉落。
+    - `findBag` 改为两阶段：先查人物物品栏顶层与周围 ±2 格的地面物品/容器（不递归），再分别用独立预算深搜人物嵌套背包与世界容器。
+    - 源容器中缺失的请求 ID 作为 `removedBags` 回传（最多 32 个），客户端据此删除幽灵物品；委托 YAII 且无任何增删包时强制 `force=true`。
+  - 改动（`TimeScaleInventoryFix.lua`）：背包定位改为：根容器自身 `getContainingItem():getID()` 匹配 → 人物物品栏、人物栏与拾取栏全部背包按钮容器内递归查找 → 玩家周围 ±2 格地面背包（含嵌套）；`applyRemovedBags` 删除后调用 `setDrawDirty(true)`。
+- `MyZombieTweaks.jar` 1.2.1：新增 `ContainerID.findObject()` 客户端兜底（服务端行为不变，`pzopt` 未覆盖该类）。
+  - 远端玩家背包内物品变化的广播包（本地本就不持有其背包内容）不再刷 `ERROR: sendItemsToContainer: can't find inventory container with id=...`。
+  - 本机玩家 `InventoryContainer` 包找不到背包时回退查脚下及 ±2 格地面背包；`WorldObject` 包找不到地面背包时回退查本机物品栏（刚捡起）与包坐标 ±1 格。
+- 回归：新增 `tests/floor_bag_sync_fix.lua`（`_G.next = nil`，含 7,000 件人物背包下的地面背包定位、重复拖动不重复掉落、收藏物品不掉落、打开/未打开的地面背包幽灵清理、YAII 空批次强制重同步）；Java 测试新增远端抑制、本机地面背包兜底、未知背包保持原版、捡起背包兜底 4 项，`-Xverify:all` 下默认/50 ms/关闭缓存三档全部通过。
+- 残余风险：`floor:` 目标坐标超出玩家 ±1 格或不可放置时回落为玩家脚下格子；YAII 后续若改动 `floor:` 编码格式需复核。服务端与客户端 Lua 必须同为 0.3.14。
+
 ## MyZombieTweaks.jar 1.2.0（2026-12-12，Lua MOD 保持 0.3.13）
 
 - 将原 `CarryWeightAgent.jar`（1.1.0）更名升级为 `MyZombieTweaks.jar`（1.2.0，源码迁至 `patches/myzombietweaks-agent/`），保留人物负重 ×12 与主物品栏拾取容量补丁。

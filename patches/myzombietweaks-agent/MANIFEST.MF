@@ -1,5 +1,5 @@
 Manifest-Version: 1.0
 Premain-Class: MyZombieTweaksAgent
 Can-Retransform-Classes: true
-Implementation-Title: MyZombieTweaks Java Agent
-Implementation-Version: 1.2.0
+Implementation-Title: MyZombieTweaks
+Implementation-Version: 1.2.1

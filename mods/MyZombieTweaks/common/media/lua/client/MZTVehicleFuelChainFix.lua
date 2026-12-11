@@ -24,7 +24,7 @@ if isServer and isServer() and not (isClient and isClient()) then
 end
 
 MZTVehicleFuelChainFix = MZTVehicleFuelChainFix or {}
-MZTVehicleFuelChainFix.VERSION = "0.3.13"
+MZTVehicleFuelChainFix.VERSION = "0.3.14"
 
 local EPS = 0.0001
 local installedSiphon = false

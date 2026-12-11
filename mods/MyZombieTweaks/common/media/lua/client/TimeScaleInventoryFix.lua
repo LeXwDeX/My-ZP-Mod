@@ -10,6 +10,7 @@ local tick = 0
 local listening = false
 local SETTLE_TICKS = 12
 local MAX_WAIT_TICKS = 24
+local WORLD_BAG_RADIUS = 2
 
 local function refreshPage(page, force, rebuild)
     if not page or not page:getIsVisible() then
@@ -33,21 +34,53 @@ local function findItemById(container, id, depth)
     if not container or depth > 3 then
         return nil
     end
-    local item = container:getItemById(id)
-    if item then
+    local okDirect, item = pcall(function() return container:getItemById(id) end)
+    if okDirect and item then
         return item
     end
-    local items = container:getItems()
+    local okItems, items = pcall(function() return container:getItems() end)
+    if not okItems or not items then
+        return nil
+    end
     for i = 0, items:size() - 1 do
         local child = items:get(i)
-        if child and child:getCategory() == "Container" and child:getInventory() then
-            local found = findItemById(child:getInventory(), id, depth + 1)
-            if found then
-                return found
+        if child then
+            local okCat, category = pcall(function() return child:getCategory() end)
+            if okCat and category == "Container" then
+                local okInv, inv = pcall(function() return child:getInventory() end)
+                if okInv and inv then
+                    local found = findItemById(inv, id, depth + 1)
+                    if found then
+                        return found
+                    end
+                end
             end
         end
     end
     return nil
+end
+
+local function addRoot(roots, seen, container)
+    if container and not seen[container] then
+        seen[container] = true
+        roots[#roots + 1] = container
+    end
+end
+
+local function addPageRoots(roots, seen, page)
+    if not page then
+        return
+    end
+    if page.inventoryPane and page.inventoryPane.inventory then
+        addRoot(roots, seen, page.inventoryPane.inventory)
+    end
+    if type(page.backpacks) == "table" then
+        for _, button in ipairs(page.backpacks) do
+            if type(button) == "table" and button.inventory then
+                addRoot(roots, seen, button.inventory)
+            end
+        end
+    end
 end
 
 local function playerRoots(playerNum)
@@ -55,12 +88,95 @@ local function playerRoots(playerNum)
     if not player then
         return nil
     end
-    local roots = { player:getInventory() }
-    local loot = getPlayerLoot(playerNum)
-    if loot and loot.inventoryPane and loot.inventoryPane.inventory then
-        roots[#roots + 1] = loot.inventoryPane.inventory
+    local roots = {}
+    local seen = {}
+    addRoot(roots, seen, player:getInventory())
+    if getPlayerInventory then
+        addPageRoots(roots, seen, getPlayerInventory(playerNum))
     end
-    return roots
+    if getPlayerLoot then
+        addPageRoots(roots, seen, getPlayerLoot(playerNum))
+    end
+    return roots, player
+end
+
+local function containerMatchesBagId(container, bagId)
+    if not container or not container.getContainingItem then
+        return false
+    end
+    local ok, item = pcall(function() return container:getContainingItem() end)
+    return ok and item ~= nil and item.getID ~= nil and item:getID() == bagId
+end
+
+local function findWorldBagContainer(player, bagId)
+    if not player or not player.getCurrentSquare or not getCell then
+        return nil
+    end
+    local square = player:getCurrentSquare()
+    local cell = getCell()
+    if not square or not cell then
+        return nil
+    end
+    local px, py, pz = square:getX(), square:getY(), square:getZ()
+    for dy = -WORLD_BAG_RADIUS, WORLD_BAG_RADIUS do
+        for dx = -WORLD_BAG_RADIUS, WORLD_BAG_RADIUS do
+            local sq = cell:getGridSquare(px + dx, py + dy, pz)
+            if sq and sq.getWorldObjects then
+                local okWorld, worldObjects = pcall(function() return sq:getWorldObjects() end)
+                if okWorld and worldObjects then
+                    for i = 0, worldObjects:size() - 1 do
+                        local wo = worldObjects:get(i)
+                        if wo and wo.getItem then
+                            local okItem, item = pcall(function() return wo:getItem() end)
+                            if okItem and item then
+                                local okCat, category = pcall(function() return item:getCategory() end)
+                                if okCat and category == "Container" and item.getInventory then
+                                    local okInv, inv = pcall(function() return item:getInventory() end)
+                                    if okInv and inv then
+                                        if item:getID() == bagId then
+                                            return inv
+                                        end
+                                        local nested = findItemById(inv, bagId, 1)
+                                        if nested and nested.getInventory then
+                                            local okNested, nestedInv = pcall(function() return nested:getInventory() end)
+                                            if okNested and nestedInv then
+                                                return nestedInv
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- Locate a bag's ItemContainer even when it sits on the floor and IS the
+-- active loot pane container (a bag does not contain itself inside getItems()).
+local function resolveBagContainer(playerNum, bagId)
+    local roots, player = playerRoots(playerNum)
+    if not roots then
+        return nil
+    end
+    for _, root in ipairs(roots) do
+        if containerMatchesBagId(root, bagId) then
+            return root
+        end
+    end
+    for _, root in ipairs(roots) do
+        local bag = findItemById(root, bagId, 0)
+        if bag and bag.getInventory then
+            local okInv, inv = pcall(function() return bag:getInventory() end)
+            if okInv and inv then
+                return inv
+            end
+        end
+    end
+    return findWorldBagContainer(player, bagId)
 end
 
 -- A bag moved into a vehicle trunk keeps its old client-side container tree.
@@ -70,30 +186,15 @@ local function requestBagSync(playerNum, bagIds)
     if type(bagIds) ~= "table" or #bagIds == 0 then
         return
     end
-    local roots = playerRoots(playerNum)
-    if not roots then
-        return
-    end
     for _, rawId in ipairs(bagIds) do
         local bagId = tonumber(rawId) or rawId
-        local bag
-        for _, root in ipairs(roots) do
-            if root then
-                bag = findItemById(root, bagId, 0)
-                if bag then
-                    break
-                end
+        local inv = resolveBagContainer(playerNum, bagId)
+        if inv then
+            if inv.requestSync then
+                pcall(function() inv:requestSync() end)
             end
-        end
-        if bag and bag.getInventory then
-            local okInv, inv = pcall(function() return bag:getInventory() end)
-            if okInv and inv then
-                if inv.requestSync then
-                    pcall(function() inv:requestSync() end)
-                end
-                if inv.setDrawDirty then
-                    pcall(function() inv:setDrawDirty(true) end)
-                end
+            if inv.setDrawDirty then
+                pcall(function() inv:setDrawDirty(true) end)
             end
         end
     end
@@ -101,38 +202,27 @@ end
 
 -- Server-side GameServer drops RemoveInventoryItemFromContainer packets when the
 -- source is a bag with no parent/world object (vehicle trunk cooler, nested
--- bag). The bag keeps a ghost item locally, so every later drag uses a stale
--- ID and YAII answers not_found / src == dest. Delete the moved IDs from the
--- matching bag on the client before rebuilding the panes.
+-- bag, or ground bag in transition). The bag keeps a ghost item locally, so
+-- every later drag uses a stale ID. Delete the moved IDs from the matching bag
+-- on the client and mark it dirty before rebuilding the panes.
 local function applyRemovedBags(playerNum, removedBags)
     if type(removedBags) ~= "table" then
         return
     end
-    local roots = playerRoots(playerNum)
-    if not roots then
-        return
-    end
-
     for _, entry in ipairs(removedBags) do
         local bagId = tonumber(entry.bagId) or entry.bagId
-        local bag
-        for _, root in ipairs(roots) do
-            if root then
-                bag = findItemById(root, bagId, 0)
-                if bag then
-                    break
+        local inv = resolveBagContainer(playerNum, bagId)
+        if inv then
+            local removedAny = false
+            for _, id in ipairs(entry.ids or {}) do
+                local item = inv:getItemById(tonumber(id) or id)
+                if item then
+                    inv:DoRemoveItem(item)
+                    removedAny = true
                 end
             end
-        end
-        if bag and bag.getInventory then
-            local okInv, inv = pcall(function() return bag:getInventory() end)
-            if okInv and inv then
-                for _, id in ipairs(entry.ids or {}) do
-                    local item = inv:getItemById(tonumber(id) or id)
-                    if item then
-                        inv:DoRemoveItem(item)
-                    end
-                end
+            if removedAny and inv.setDrawDirty then
+                pcall(function() inv:setDrawDirty(true) end)
             end
         end
     end

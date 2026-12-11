@@ -2,9 +2,14 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import sun.misc.Unsafe;
 import zombie.characters.BodyDamage.BodyDamage;
+import zombie.characters.IsoPlayer;
 import zombie.inventory.InventoryItem;
 import zombie.inventory.ItemContainer;
 import zombie.inventory.types.InventoryContainer;
+import zombie.iso.IsoGridSquare;
+import zombie.iso.objects.IsoWorldInventoryObject;
+import zombie.network.GameClient;
+import zombie.network.fields.ContainerID;
 
 public final class TestMyZombieTweaksAgent {
     private static Unsafe unsafe;
@@ -34,6 +39,12 @@ public final class TestMyZombieTweaksAgent {
         Field f = cls.getDeclaredField(name);
         f.setAccessible(true);
         f.set(obj, val);
+    }
+
+    private static void setIntField(Class<?> cls, Object obj, String name, int val) throws Exception {
+        Field f = cls.getDeclaredField(name);
+        f.setAccessible(true);
+        f.setInt(obj, val);
     }
 
     private static void setFloatField(Class<?> cls, Object obj, String name, float val) throws Exception {
@@ -69,12 +80,107 @@ public final class TestMyZombieTweaksAgent {
         return bag;
     }
 
+    private static IsoPlayer makePlayer(ItemContainer inv, IsoGridSquare sq) throws Exception {
+        IsoPlayer p = (IsoPlayer) getUnsafe().allocateInstance(IsoPlayer.class);
+        setField(zombie.characters.IsoGameCharacter.class, p, "inventory", inv);
+        setField(zombie.iso.IsoMovingObject.class, p, "current", sq);
+        return p;
+    }
+
+    private static void testContainerIdRecovery() throws Exception {
+        // GameClient's static init pulls ServerOptions, which needs the game RNG.
+        zombie.core.random.RandStandard.INSTANCE.init();
+        boolean prevClient = GameClient.client;
+        int prevNum = IsoPlayer.numPlayers;
+        IsoPlayer prevPlayer0 = IsoPlayer.players[0];
+        try {
+            GameClient.client = true;
+
+            // Square where the local player stands, holding a ground bag (id=1135969575)
+            IsoGridSquare sq = (IsoGridSquare) getUnsafe().allocateInstance(IsoGridSquare.class);
+            sq.x = 12026;
+            sq.y = 2212;
+            sq.z = 0;
+            ArrayList<IsoWorldInventoryObject> worldObjs = new ArrayList<>();
+            setField(IsoGridSquare.class, sq, "worldObjects", worldObjs);
+
+            InventoryContainer groundBag = makeBag(1.0f);
+            groundBag.id = 1135969575;
+            IsoWorldInventoryObject wo = (IsoWorldInventoryObject) getUnsafe().allocateInstance(IsoWorldInventoryObject.class);
+            wo.item = groundBag;
+            worldObjs.add(wo);
+
+            ItemContainer localInv = new ItemContainer();
+            IsoPlayer localPlayer = makePlayer(localInv, sq);
+            IsoPlayer remotePlayer = makePlayer(new ItemContainer(), sq);
+            IsoPlayer.numPlayers = 1;
+            IsoPlayer.players[0] = localPlayer;
+            assertTrue("local player is local", localPlayer.isLocalPlayer());
+            assertTrue("remote player is not local", !remotePlayer.isLocalPlayer());
+
+            // 9a. Remote player's backpack miss -> suppressed cleanly, container == null
+            long supBefore = MyZombieTweaksRuntime.getRemoteContainerSuppressed();
+            ContainerID remoteCid = new ContainerID();
+            remoteCid.containerType = ContainerID.ContainerType.InventoryContainer;
+            remoteCid.player.setPlayer(remotePlayer);
+            remoteCid.worldItemId = 1950952710;
+            remoteCid.findObject();
+            assertTrue("remote player container stays null", remoteCid.getContainer() == null);
+            assertTrue("remote suppressed count incremented",
+                MyZombieTweaksRuntime.getRemoteContainerSuppressed() == supBefore + 1);
+
+            // 9b. Local player InventoryContainer miss -> recovered from the bag on the ground
+            long recBefore = MyZombieTweaksRuntime.getContainerRecovered();
+            ContainerID localCid = new ContainerID();
+            localCid.containerType = ContainerID.ContainerType.InventoryContainer;
+            localCid.player.setPlayer(localPlayer);
+            localCid.worldItemId = 1135969575;
+            localCid.findObject();
+            assertTrue("local player floor bag recovered for InventoryContainer packet",
+                localCid.getContainer() == groundBag.getItemContainer());
+            assertTrue("recovered count incremented",
+                MyZombieTweaksRuntime.getContainerRecovered() == recBefore + 1);
+
+            // 9c. Local player, bag truly unknown -> still null (vanilla behaviour preserved)
+            ContainerID unknownCid = new ContainerID();
+            unknownCid.containerType = ContainerID.ContainerType.InventoryContainer;
+            unknownCid.player.setPlayer(localPlayer);
+            unknownCid.worldItemId = 99999;
+            unknownCid.findObject();
+            assertTrue("unknown bag stays null", unknownCid.getContainer() == null);
+
+            // 9d. WorldObject miss after the bag was picked up -> runtime finds it in local inventory
+            InventoryContainer carriedBag = makeBag(1.0f);
+            carriedBag.id = 22334455;
+            localInv.getItems().add(carriedBag);
+            ContainerID worldCid = new ContainerID();
+            worldCid.containerType = ContainerID.ContainerType.WorldObject;
+            worldCid.x = 12026;
+            worldCid.y = 2212;
+            worldCid.z = 0;
+            worldCid.worldItemId = 22334455;
+            Object recovered = MyZombieTweaksRuntime.recoverMissingWorldContainer("test miss", worldCid);
+            assertTrue("carried bag recovered for WorldObject packet",
+                recovered == carriedBag.getItemContainer());
+
+            System.out.println("ContainerID recovery tests PASSED (recovered="
+                + MyZombieTweaksRuntime.getContainerRecovered()
+                + ", remoteSuppressed=" + MyZombieTweaksRuntime.getRemoteContainerSuppressed() + ")");
+        } finally {
+            GameClient.client = prevClient;
+            IsoPlayer.numPlayers = prevNum;
+            IsoPlayer.players[0] = prevPlayer0;
+        }
+    }
+
     public static void main(String[] args) throws Exception {
-        // 1. Force verification of all 3 patched classes under -Xverify:all
+        // 1. Force verification of all 4 patched classes under -Xverify:all
         Class<?> bd = BodyDamage.class;
         Class<?> ic = ItemContainer.class;
         Class<?> ii = InventoryItem.class;
-        System.out.println("Loaded & verified classes: " + bd.getSimpleName() + ", " + ic.getSimpleName() + ", " + ii.getSimpleName());
+        Class<?> cid = ContainerID.class;
+        System.out.println("Loaded & verified classes: " + bd.getSimpleName() + ", "
+            + ic.getSimpleName() + ", " + ii.getSimpleName() + ", " + cid.getSimpleName());
 
         // 2. Build nested container tree: outer -> innerA (4300 items) + innerB (500 items)
         ItemContainer outer = new ItemContainer();
@@ -160,6 +266,9 @@ public final class TestMyZombieTweaksAgent {
 
         // 8. Verify InventoryItem.isFavouriteRecipeInput(null) / scriptItem == null doesn't crash
         assertTrue("null scriptItem returns false", !firstA.isFavouriteRecipeInput(null));
+
+        // 9. Verify ContainerID.findObject() recovery & remote suppression
+        testContainerIdRecovery();
 
         System.out.println("ALL TESTS PASSED!");
     }

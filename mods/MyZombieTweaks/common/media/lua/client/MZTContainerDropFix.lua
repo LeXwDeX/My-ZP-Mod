@@ -30,7 +30,7 @@ if isServer and isServer() and not (isClient and isClient()) then
 end
 
 MZTContainerDropFix = MZTContainerDropFix or {}
-MZTContainerDropFix.VERSION = "0.3.13"
+MZTContainerDropFix.VERSION = "0.3.14"
 
 local patchedClasses = setmetatable({}, { __mode = "k" })
 local loggedInstalled = false

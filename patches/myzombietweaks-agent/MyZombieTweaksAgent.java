@@ -10,8 +10,10 @@ import java.lang.classfile.MethodTransform;
 import java.lang.classfile.Opcode;
 import java.lang.classfile.TypeKind;
 import java.lang.classfile.instruction.ConstantInstruction;
+import java.lang.classfile.instruction.InvokeDynamicInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
@@ -26,8 +28,12 @@ public final class MyZombieTweaksAgent {
     private static final String CONTAINER = "zombie/inventory/ItemContainer";
     private static final String INVENTORY_ITEM = "zombie/inventory/InventoryItem";
     private static final String SCRIPT_ITEM = "zombie/scripting/objects/Item";
+    private static final String CONTAINER_ID = "zombie/network/fields/ContainerID";
+    private static final String DEBUG_TYPE = "zombie/debug/DebugType";
+    private static final String DEBUG_LOG = "zombie/debug/DebugLog";
 
     private static final ClassDesc CONTAINER_TYPE = ClassDesc.of("zombie.inventory.ItemContainer");
+    private static final ClassDesc CONTAINER_ID_TYPE = ClassDesc.of("zombie.network.fields.ContainerID");
     private static final ClassDesc INVENTORY_ITEM_TYPE = ClassDesc.of("zombie.inventory.InventoryItem");
     private static final ClassDesc SCRIPT_ITEM_TYPE = ClassDesc.of("zombie.scripting.objects.Item");
     private static final ClassDesc PLAYER_TYPE = ClassDesc.of("zombie.characters.IsoPlayer");
@@ -43,6 +49,10 @@ public final class MyZombieTweaksAgent {
     private static final MethodTypeDesc INT_BITS_TO_FLOAT_DESC = MethodTypeDesc.ofDescriptor("(I)F");
     private static final MethodTypeDesc TRY_FAV_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/Object;)I");
     private static final MethodTypeDesc STORE_FAV_DESC = MethodTypeDesc.ofDescriptor("(ZLjava/lang/Object;Ljava/lang/Object;)Z");
+    private static final MethodTypeDesc RECOVER_INV_CONTAINER_DESC = MethodTypeDesc.ofDescriptor(
+        "(Ljava/lang/Object;Ljava/lang/String;[Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;");
+    private static final MethodTypeDesc RECOVER_WORLD_CONTAINER_DESC = MethodTypeDesc.ofDescriptor(
+        "(Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;");
 
     private static final int MULTIPLIER = 12;
 
@@ -80,7 +90,8 @@ public final class MyZombieTweaksAgent {
         instrumentation.addTransformer(new Transformer(), true);
         for (Class<?> loaded : instrumentation.getAllLoadedClasses()) {
             String name = loaded.getName().replace('.', '/');
-            if (BODY_DAMAGE.equals(name) || CONTAINER.equals(name) || INVENTORY_ITEM.equals(name)) {
+            if (BODY_DAMAGE.equals(name) || CONTAINER.equals(name)
+                || INVENTORY_ITEM.equals(name) || CONTAINER_ID.equals(name)) {
                 try {
                     instrumentation.retransformClasses(loaded);
                 } catch (Exception error) {
@@ -93,6 +104,14 @@ public final class MyZombieTweaksAgent {
     private static boolean invokes(Instruction instruction, String owner, String name, String descriptor) {
         return instruction instanceof InvokeInstruction call
             && call.opcode() == Opcode.INVOKEVIRTUAL
+            && call.owner().asInternalName().equals(owner)
+            && call.name().equalsString(name)
+            && call.type().equalsString(descriptor);
+    }
+
+    private static boolean invokesStatic(Instruction instruction, String owner, String name, String descriptor) {
+        return instruction instanceof InvokeInstruction call
+            && call.opcode() == Opcode.INVOKESTATIC
             && call.owner().asInternalName().equals(owner)
             && call.name().equalsString(name)
             && call.type().equalsString(descriptor);
@@ -349,6 +368,82 @@ public final class MyZombieTweaksAgent {
         }
     }
 
+    private static final class ContainerIdFindObjectTransform implements CodeTransform {
+        private final int[] invMatches;
+        private final int[] worldMatches;
+        private boolean sawInvContainerMsg;
+        private Instruction previous;
+
+        private ContainerIdFindObjectTransform(int[] invMatches, int[] worldMatches) {
+            this.invMatches = invMatches;
+            this.worldMatches = worldMatches;
+        }
+
+        private static boolean isWorldItemMissConcat(Instruction instruction) {
+            if (!(instruction instanceof InvokeDynamicInstruction indy)) {
+                return false;
+            }
+            for (ConstantDesc arg : indy.bootstrapArgs()) {
+                if (arg instanceof String s && s.contains("can't find world item with id=")) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            if (element instanceof Instruction instruction) {
+                if (instruction instanceof ConstantInstruction c
+                    && c.constantValue() instanceof String s
+                    && s.contains("can't find inventory container with id=")) {
+                    sawInvContainerMsg = true;
+                }
+                if (sawInvContainerMsg
+                    && invokes(instruction, DEBUG_TYPE, "error", "(Ljava/lang/String;[Ljava/lang/Object;)V")) {
+                    sawInvContainerMsg = false;
+                    var fallback = code.newLabel();
+                    code.aload(0)
+                        .invokestatic(RUNTIME_TYPE, "recoverMissingInventoryContainer", RECOVER_INV_CONTAINER_DESC)
+                        .dup()
+                        .ifnull(fallback)
+                        .checkcast(CONTAINER_TYPE)
+                        .aload(0)
+                        .swap()
+                        .putfield(CONTAINER_ID_TYPE, "container", CONTAINER_TYPE)
+                        .return_()
+                        .labelBinding(fallback)
+                        .pop();
+                    invMatches[0]++;
+                    previous = instruction;
+                    return;
+                }
+                if (invokesStatic(instruction, DEBUG_LOG, "log", "(Ljava/lang/String;)V")
+                    && isWorldItemMissConcat(previous)) {
+                    var miss = code.newLabel();
+                    var done = code.newLabel();
+                    code.aload(0)
+                        .invokestatic(RUNTIME_TYPE, "recoverMissingWorldContainer", RECOVER_WORLD_CONTAINER_DESC)
+                        .dup()
+                        .ifnull(miss)
+                        .checkcast(CONTAINER_TYPE)
+                        .aload(0)
+                        .swap()
+                        .putfield(CONTAINER_ID_TYPE, "container", CONTAINER_TYPE)
+                        .goto_(done)
+                        .labelBinding(miss)
+                        .pop()
+                        .labelBinding(done);
+                    worldMatches[0]++;
+                    previous = instruction;
+                    return;
+                }
+                previous = instruction;
+            }
+            code.with(element);
+        }
+    }
+
     private static final class Transformer implements ClassFileTransformer {
         private static ClassFile classFileFor(ClassLoader loader) {
             if (loader != null) {
@@ -369,6 +464,9 @@ public final class MyZombieTweaksAgent {
             }
             if (INVENTORY_ITEM.equals(className)) {
                 return transformInventoryItem(loader, bytes);
+            }
+            if (CONTAINER_ID.equals(className)) {
+                return transformContainerId(loader, bytes);
             }
             return null;
         }
@@ -485,6 +583,35 @@ public final class MyZombieTweaksAgent {
                 return patched;
             } catch (RuntimeException error) {
                 System.err.println("[MyZombieTweaks] Could not patch InventoryItem: " + error);
+                return null;
+            }
+        }
+
+        private byte[] transformContainerId(ClassLoader loader, byte[] bytes) {
+            try {
+                ClassFile classFile = classFileFor(loader);
+                ClassModel target = classFile.parse(bytes);
+                int[] invMatches = {0};
+                int[] worldMatches = {0};
+                byte[] patched = classFile.transformClass(target, (builder, element) -> {
+                    if (element instanceof MethodModel method
+                        && method.methodName().equalsString("findObject")
+                        && method.methodType().equalsString("()V")) {
+                        builder.transformMethod(method, MethodTransform.transformingCode(
+                            CodeTransform.ofStateful(() -> new ContainerIdFindObjectTransform(invMatches, worldMatches))));
+                    } else {
+                        builder.with(element);
+                    }
+                });
+                if (invMatches[0] != 1 || worldMatches[0] != 1) {
+                    System.err.println("[MyZombieTweaks] Unexpected ContainerID.findObject matches: inv="
+                        + invMatches[0] + " world=" + worldMatches[0]);
+                    return null;
+                }
+                System.out.println("[MyZombieTweaks] Patched ContainerID.findObject: client bag fallback + remote player error suppression");
+                return patched;
+            } catch (RuntimeException error) {
+                System.err.println("[MyZombieTweaks] Could not patch ContainerID: " + error);
                 return null;
             }
         }

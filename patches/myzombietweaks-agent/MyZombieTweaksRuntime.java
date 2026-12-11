@@ -4,6 +4,7 @@ import java.lang.invoke.MethodType;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class MyZombieTweaksRuntime {
@@ -29,21 +30,54 @@ public final class MyZombieTweaksRuntime {
     private static final AtomicLong INVALIDATIONS = new AtomicLong();
     private static final AtomicLong FAV_HITS = new AtomicLong();
     private static final AtomicLong FAV_MISSES = new AtomicLong();
+    private static final AtomicLong CONTAINER_RECOVERED = new AtomicLong();
+    private static final AtomicLong REMOTE_CONTAINER_SUPPRESSED = new AtomicLong();
 
     private static volatile boolean reflectionInit;
     private static volatile MethodHandle mhContainingItem;
     private static volatile MethodHandle mhItemContainer;
+
+    private static volatile boolean cidReflectionInit;
+    private static volatile boolean cidReflectionReady;
+    private static Field fGameClientClient;
+    private static Field fCidPlayer;
+    private static Field fCidWorldItemId;
+    private static Field fCidX;
+    private static Field fCidY;
+    private static Field fCidZ;
+    private static Method mConnGetPlayer;
+    private static Method mPlayerIsLocal;
+    private static Method mPlayerGetSquare;
+    private static Method mPlayerGetInventory;
+    private static Field fIsoPlayerPlayers;
+    private static Field fIsoWorldInstance;
+    private static Field fIsoWorldCurrentCell;
+    private static Method mCellGetGridSquare;
+    private static Method mSquareGetX;
+    private static Method mSquareGetY;
+    private static Method mSquareGetZ;
+    private static Method mSquareGetWorldObjects;
+    private static Method mWorldObjGetItem;
+    private static Method mItemGetId;
+    private static Class<?> clsInventoryContainer;
+    private static Method mInvContainerGetContainer;
+    private static Method mContainerGetItemRec;
+    private static Method mDebugTypeError;
+    private static Method mDebugLogLog;
 
     static {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             long ch = CONTENTS_HITS.get(), cm = CONTENTS_MISSES.get();
             long kh = CAPACITY_HITS.get(), km = CAPACITY_MISSES.get();
             long fh = FAV_HITS.get(), fm = FAV_MISSES.get();
-            if (ch + cm + kh + km + fh + fm > 0L) {
+            long rec = CONTAINER_RECOVERED.get(), sup = REMOTE_CONTAINER_SUPPRESSED.get();
+            if (ch + cm + kh + km + fh + fm + rec + sup > 0L) {
                 System.out.println("[MyZombieTweaks] cache stats: contents=" + ch + "/" + (ch + cm)
                     + " capacity=" + kh + "/" + (kh + km)
                     + " favRecipe=" + fh + "/" + (fh + fm)
-                    + " invalidations=" + INVALIDATIONS.get());
+                    + " invalidations=" + INVALIDATIONS.get()
+                    + " containerRecovered=" + rec
+                    + " remoteSuppressed=" + sup);
             }
         }, "MZT-CacheStats"));
     }
@@ -78,6 +112,8 @@ public final class MyZombieTweaksRuntime {
     public static long getInvalidations() { return INVALIDATIONS.get(); }
     public static long getFavHits() { return FAV_HITS.get(); }
     public static long getFavMisses() { return FAV_MISSES.get(); }
+    public static long getContainerRecovered() { return CONTAINER_RECOVERED.get(); }
+    public static long getRemoteContainerSuppressed() { return REMOTE_CONTAINER_SUPPRESSED.get(); }
 
     private static final class ContainerEntry {
         final WeakReference<Object> ref;
@@ -358,5 +394,242 @@ public final class MyZombieTweaksRuntime {
             FAV_WAY1[idx] = fresh;
         }
         return value;
+    }
+
+    private static void ensureContainerIdReflection(Object containerId) {
+        if (cidReflectionInit) {
+            return;
+        }
+        synchronized (MyZombieTweaksRuntime.class) {
+            if (cidReflectionInit) {
+                return;
+            }
+            try {
+                Class<?> cidCls = containerId.getClass();
+                ClassLoader cl = cidCls.getClassLoader();
+                Class<?> gameClientCls = Class.forName("zombie.network.GameClient", false, cl);
+                Class<?> isoPlayerCls = Class.forName("zombie.characters.IsoPlayer", false, cl);
+                Class<?> isoWorldCls = Class.forName("zombie.iso.IsoWorld", false, cl);
+                Class<?> isoCellCls = Class.forName("zombie.iso.IsoCell", false, cl);
+                Class<?> isoSquareCls = Class.forName("zombie.iso.IsoGridSquare", false, cl);
+                Class<?> worldObjCls = Class.forName("zombie.iso.objects.IsoWorldInventoryObject", false, cl);
+                Class<?> invItemCls = Class.forName("zombie.inventory.InventoryItem", false, cl);
+                Class<?> invContainerCls = Class.forName("zombie.inventory.types.InventoryContainer", false, cl);
+                Class<?> itemContainerCls = Class.forName("zombie.inventory.ItemContainer", false, cl);
+                Class<?> debugTypeCls = Class.forName("zombie.debug.DebugType", false, cl);
+                Class<?> debugLogCls = Class.forName("zombie.debug.DebugLog", false, cl);
+
+                fGameClientClient = gameClientCls.getField("client");
+                fCidPlayer = cidCls.getField("player");
+                fCidWorldItemId = cidCls.getField("worldItemId");
+                fCidX = cidCls.getField("x");
+                fCidY = cidCls.getField("y");
+                fCidZ = cidCls.getField("z");
+                mConnGetPlayer = fCidPlayer.getType().getMethod("getPlayer");
+                mPlayerIsLocal = isoPlayerCls.getMethod("isLocalPlayer");
+                mPlayerGetSquare = isoPlayerCls.getMethod("getCurrentSquare");
+                mPlayerGetInventory = isoPlayerCls.getMethod("getInventory");
+                fIsoPlayerPlayers = isoPlayerCls.getField("players");
+                fIsoWorldInstance = isoWorldCls.getField("instance");
+                fIsoWorldCurrentCell = isoWorldCls.getField("currentCell");
+                mCellGetGridSquare = isoCellCls.getMethod("getGridSquare", int.class, int.class, int.class);
+                mSquareGetX = isoSquareCls.getMethod("getX");
+                mSquareGetY = isoSquareCls.getMethod("getY");
+                mSquareGetZ = isoSquareCls.getMethod("getZ");
+                mSquareGetWorldObjects = isoSquareCls.getMethod("getWorldObjects");
+                mWorldObjGetItem = worldObjCls.getMethod("getItem");
+                mItemGetId = invItemCls.getMethod("getID");
+                clsInventoryContainer = invContainerCls;
+                mInvContainerGetContainer = invContainerCls.getMethod("getItemContainer");
+                mContainerGetItemRec = itemContainerCls.getMethod("getItemWithIDRecursiv", int.class);
+                mDebugTypeError = debugTypeCls.getMethod("error", String.class, Object[].class);
+                mDebugLogLog = debugLogCls.getMethod("log", String.class);
+                cidReflectionReady = true;
+            } catch (Throwable ignored) {
+                cidReflectionReady = false;
+            } finally {
+                cidReflectionInit = true;
+            }
+        }
+    }
+
+    private static void invokeDebugTypeError(Object debugType, String fmt, Object[] args) {
+        if (debugType == null) {
+            return;
+        }
+        try {
+            Method m = mDebugTypeError;
+            if (m == null) {
+                m = debugType.getClass().getMethod("error", String.class, Object[].class);
+            }
+            m.invoke(debugType, fmt, args);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void invokeDebugLog(String msg) {
+        try {
+            Method m = mDebugLogLog;
+            if (m != null) {
+                m.invoke(null, msg);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static Object findWorldBagOnSquare(Object sq, int targetId) throws Throwable {
+        if (sq == null) {
+            return null;
+        }
+        List<?> worldObjects = (List<?>) mSquareGetWorldObjects.invoke(sq);
+        if (worldObjects == null) {
+            return null;
+        }
+        for (int i = 0; i < worldObjects.size(); i++) {
+            Object wo = worldObjects.get(i);
+            if (wo == null) {
+                continue;
+            }
+            Object item = mWorldObjGetItem.invoke(wo);
+            if (item == null || !clsInventoryContainer.isInstance(item)) {
+                continue;
+            }
+            Object bagContainer = mInvContainerGetContainer.invoke(item);
+            if (bagContainer == null) {
+                continue;
+            }
+            if (((Integer) mItemGetId.invoke(item)).intValue() == targetId) {
+                return bagContainer;
+            }
+            Object nested = mContainerGetItemRec.invoke(bagContainer, targetId);
+            if (nested != null && clsInventoryContainer.isInstance(nested)) {
+                return mInvContainerGetContainer.invoke(nested);
+            }
+        }
+        return null;
+    }
+
+    private static Object currentCell() {
+        try {
+            Object world = fIsoWorldInstance.get(null);
+            return world != null ? fIsoWorldCurrentCell.get(world) : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    // Center square first (no cell lookup needed), then the ring around it.
+    private static Object findWorldBagNear(Object centerSq, int cx, int cy, int cz, int radius, int targetId) throws Throwable {
+        Object found = findWorldBagOnSquare(centerSq, targetId);
+        if (found != null) {
+            return found;
+        }
+        Object cell = currentCell();
+        if (cell == null) {
+            return null;
+        }
+        for (int dy = -radius; dy <= radius; dy++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                if (centerSq != null && dx == 0 && dy == 0) {
+                    continue;
+                }
+                found = findWorldBagOnSquare(mCellGetGridSquare.invoke(cell, cx + dx, cy + dy, cz), targetId);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    public static Object recoverMissingInventoryContainer(Object debugType, String fmt, Object[] args, Object containerId) {
+        if (containerId == null) {
+            invokeDebugTypeError(debugType, fmt, args);
+            return null;
+        }
+        ensureContainerIdReflection(containerId);
+        if (!cidReflectionReady) {
+            invokeDebugTypeError(debugType, fmt, args);
+            return null;
+        }
+        try {
+            if (!fGameClientClient.getBoolean(null)) {
+                invokeDebugTypeError(debugType, fmt, args);
+                return null;
+            }
+            Object connPlayer = fCidPlayer.get(containerId);
+            Object isoPlayer = connPlayer != null ? mConnGetPlayer.invoke(connPlayer) : null;
+            if (isoPlayer == null || !((Boolean) mPlayerIsLocal.invoke(isoPlayer)).booleanValue()) {
+                REMOTE_CONTAINER_SUPPRESSED.incrementAndGet();
+                return null;
+            }
+            int worldItemId = fCidWorldItemId.getInt(containerId);
+            Object sq = mPlayerGetSquare.invoke(isoPlayer);
+            if (sq != null) {
+                int px = ((Integer) mSquareGetX.invoke(sq)).intValue();
+                int py = ((Integer) mSquareGetY.invoke(sq)).intValue();
+                int pz = ((Integer) mSquareGetZ.invoke(sq)).intValue();
+                Object recovered = findWorldBagNear(sq, px, py, pz, 2, worldItemId);
+                if (recovered != null) {
+                    CONTAINER_RECOVERED.incrementAndGet();
+                    return recovered;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        invokeDebugTypeError(debugType, fmt, args);
+        return null;
+    }
+
+    public static Object recoverMissingWorldContainer(String msg, Object containerId) {
+        if (containerId == null) {
+            invokeDebugLog(msg);
+            return null;
+        }
+        ensureContainerIdReflection(containerId);
+        if (!cidReflectionReady) {
+            invokeDebugLog(msg);
+            return null;
+        }
+        try {
+            if (!fGameClientClient.getBoolean(null)) {
+                invokeDebugLog(msg);
+                return null;
+            }
+            int worldItemId = fCidWorldItemId.getInt(containerId);
+            Object[] players = (Object[]) fIsoPlayerPlayers.get(null);
+            if (players != null) {
+                for (Object p : players) {
+                    if (p == null) {
+                        continue;
+                    }
+                    Object inv = mPlayerGetInventory.invoke(p);
+                    if (inv == null) {
+                        continue;
+                    }
+                    Object found = mContainerGetItemRec.invoke(inv, worldItemId);
+                    if (found != null && clsInventoryContainer.isInstance(found)) {
+                        Object recovered = mInvContainerGetContainer.invoke(found);
+                        if (recovered != null) {
+                            CONTAINER_RECOVERED.incrementAndGet();
+                            return recovered;
+                        }
+                    }
+                }
+            }
+            {
+                int x = fCidX.getInt(containerId);
+                int y = fCidY.getInt(containerId);
+                int z = fCidZ.getByte(containerId);
+                Object recovered = findWorldBagNear(null, x, y, z, 1, worldItemId);
+                if (recovered != null) {
+                    CONTAINER_RECOVERED.incrementAndGet();
+                    return recovered;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        invokeDebugLog(msg);
+        return null;
     }
 }

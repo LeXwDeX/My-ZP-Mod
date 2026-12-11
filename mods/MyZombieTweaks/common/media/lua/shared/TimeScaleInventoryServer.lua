@@ -11,6 +11,7 @@ local BATCH_SIZE = 16
 -- decode triggers a bounded scan only; the budget keeps a pathological or
 -- ghost container from stalling the server tick.
 local SEARCH_RADIUS = 12
+local SHALLOW_RADIUS = 2
 local MAX_CONTAINER_DEPTH = 4
 local VISIT_BUDGET = 6000
 local UNRESOLVED_TTL_MS = 5000
@@ -131,6 +132,13 @@ local function requestedItems(raw)
     return ids
 end
 
+local function isFloorDest(encoding)
+    if encoding == "floor" then
+        return true
+    end
+    return type(encoding) == "string" and encoding:sub(1, 6) == "floor:"
+end
+
 -- ---------------------------------------------------------------------------
 -- Bounded container search
 -- ---------------------------------------------------------------------------
@@ -192,6 +200,133 @@ local function containerForItem(container, itemId)
     return nil
 end
 
+local function searchContainerShallow(container, itemId)
+    if not container then
+        return nil
+    end
+    local direct = containerForItem(container, itemId)
+    if direct then
+        return direct
+    end
+    local ok, item = pcall(function() return container:getItemById(itemId) end)
+    if ok and item then
+        return item
+    end
+    return nil
+end
+
+local function searchObjectContainersShallow(object, itemId)
+    if not object then
+        return nil
+    end
+    local okCount, count = pcall(function() return object:getContainerCount() end)
+    if okCount and count and count > 0 then
+        for ci = 0, count - 1 do
+            local okContainer, container = pcall(function() return object:getContainerByIndex(ci) end)
+            if okContainer and container then
+                local found = searchContainerShallow(container, itemId)
+                if found then
+                    return found
+                end
+            end
+        end
+    end
+    local okSingle, single = pcall(function() return object:getContainer() end)
+    if okSingle and single then
+        return searchContainerShallow(single, itemId)
+    end
+    return nil
+end
+
+local function searchSquareShallow(square, itemId)
+    if square.getWorldObjects then
+        local okWorld, worldObjects = pcall(function() return square:getWorldObjects() end)
+        if okWorld and worldObjects then
+            for i = 0, worldObjects:size() - 1 do
+                local wo = worldObjects:get(i)
+                if wo and wo.getItem then
+                    local okItem, worldItem = pcall(function() return wo:getItem() end)
+                    if okItem and worldItem and worldItem:getID() == itemId then
+                        return worldItem
+                    end
+                end
+            end
+        end
+    end
+
+    local okObjects, objects = pcall(function() return square:getObjects() end)
+    if okObjects and objects then
+        for i = 0, objects:size() - 1 do
+            local object = objects:get(i)
+            if object then
+                local okFound, found = pcall(function() return searchObjectContainersShallow(object, itemId) end)
+                if okFound and found then
+                    return found
+                end
+                if instanceof and instanceof(object, "IsoWorldInventoryObject") and object.getItem then
+                    local okItem, worldItem = pcall(function() return object:getItem() end)
+                    if okItem and worldItem and worldItem:getID() == itemId then
+                        return worldItem
+                    end
+                end
+            end
+        end
+    end
+
+    if square.getFloorContainer then
+        local floor = square:getFloorContainer()
+        if floor then
+            local found = searchContainerShallow(floor, itemId)
+            if found then
+                return found
+            end
+        end
+    end
+
+    local moving = square.getMovingObjects and square:getMovingObjects() or nil
+    if moving then
+        for i = 0, moving:size() - 1 do
+            local object = moving:get(i)
+            if object then
+                local okFound, found = pcall(function() return searchObjectContainersShallow(object, itemId) end)
+                if okFound and found then
+                    return found
+                end
+                if object.getPartCount then
+                    local okParts, partCount = pcall(function() return object:getPartCount() end)
+                    if okParts and partCount and partCount > 0 then
+                        for pi = 0, partCount - 1 do
+                            local okPart, part = pcall(function() return object:getPartByIndex(pi) end)
+                            if okPart and part then
+                                local okContainer, container = pcall(function() return part:getItemContainer() end)
+                                if okContainer and container then
+                                    local foundPart = searchContainerShallow(container, itemId)
+                                    if foundPart then
+                                        return foundPart
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if square.getStaticMovingObjects then
+        local statics = square:getStaticMovingObjects()
+        if statics then
+            for i = 0, statics:size() - 1 do
+                local okFound, found = pcall(function() return searchObjectContainersShallow(statics:get(i), itemId) end)
+                if okFound and found then
+                    return found
+                end
+            end
+        end
+    end
+    return nil
+end
+
 local function searchObjectContainers(ctx, object, itemId)
     if not object then
         return nil
@@ -227,6 +362,36 @@ local function searchObjectContainers(ctx, object, itemId)
 end
 
 local function searchSquare(ctx, square, itemId)
+    if square.getWorldObjects then
+        local okWorld, worldObjects = pcall(function() return square:getWorldObjects() end)
+        if okWorld and worldObjects then
+            for i = 0, worldObjects:size() - 1 do
+                local wo = worldObjects:get(i)
+                if wo and wo.getItem then
+                    local okItem, worldItem = pcall(function() return wo:getItem() end)
+                    if okItem and worldItem then
+                        if worldItem:getID() == itemId then
+                            return worldItem
+                        end
+                        local okCat, category = pcall(function() return worldItem:getCategory() end)
+                        if okCat and category == "Container" then
+                            local okInv, inv = pcall(function() return worldItem:getInventory() end)
+                            if okInv and inv then
+                                local found = itemByIdDeep(ctx, inv, itemId, 0)
+                                if found then
+                                    return found
+                                end
+                            end
+                        end
+                    end
+                end
+                if ctx.budget <= 0 then
+                    return nil
+                end
+            end
+        end
+    end
+
     local okObjects, objects = pcall(function() return square:getObjects() end)
     if not okObjects or not objects then
         return nil
@@ -238,7 +403,7 @@ local function searchSquare(ctx, square, itemId)
             if okFound and found then
                 return found
             end
-            if instanceof(object, "IsoWorldInventoryObject") and object.getItem then
+            if instanceof and instanceof(object, "IsoWorldInventoryObject") and object.getItem then
                 local okItem, worldItem = pcall(function() return object:getItem() end)
                 if okItem and worldItem then
                     if worldItem:getID() == itemId then
@@ -275,7 +440,7 @@ local function searchSquare(ctx, square, itemId)
         end
     end
 
-    local moving = square:getMovingObjects()
+    local moving = square.getMovingObjects and square:getMovingObjects() or nil
     if moving then
         for i = 0, moving:size() - 1 do
             local object = moving:get(i)
@@ -330,31 +495,63 @@ end
 
 -- Find an item container by item id in the player inventory or in any
 -- container within SEARCH_RADIUS squares, recursing into nested bags.
+-- Phase 1 checks top-level player inventory and nearby squares (SHALLOW_RADIUS)
+-- without recursing into huge bags, so a 4,000-item carried backpack cannot
+-- exhaust the budget before a nearby floor/shelf bag is found.
 local function findBag(player, bagId)
-    local ctx = newSearch(player)
-    local found = itemByIdDeep(ctx, player:getInventory(), bagId, 0)
+    local playerInv = player:getInventory()
+    if playerInv then
+        local okDirect, direct = pcall(function() return playerInv:getItemById(bagId) end)
+        if okDirect and direct then
+            return direct
+        end
+    end
+
+    local square = player:getCurrentSquare()
+    local cell = getCell()
+    if square and cell then
+        local px, py, pz = square:getX(), square:getY(), square:getZ()
+        for radius = 0, SHALLOW_RADIUS do
+            for dy = -radius, radius do
+                for dx = -radius, radius do
+                    if math.max(math.abs(dx), math.abs(dy)) == radius then
+                        local sq = cell:getGridSquare(px + dx, py + dy, pz)
+                        if sq then
+                            local found = searchSquareShallow(sq, bagId)
+                            if found then
+                                return found
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- Phase 2: separate budgets for player nested bags vs world containers so
+    -- a huge carried bag cannot starve nearby world container lookups.
+    local playerCtx = newSearch(player)
+    local found = itemByIdDeep(playerCtx, playerInv, bagId, 0)
     if found then
         return found
     end
-    if not ctx.square or not ctx.cell then
+    if not square or not cell then
         return nil
     end
-    local px, py, pz = ctx.square:getX(), ctx.square:getY(), ctx.square:getZ()
-    -- Spiral outwards: the container being dragged onto is almost always on the
-    -- player's own square or the next ring, so it must be scanned before large
-    -- nearby shelves can exhaust the visit budget.
+    local worldCtx = newSearch(player)
+    local px, py, pz = square:getX(), square:getY(), square:getZ()
     for radius = 0, SEARCH_RADIUS do
         for dy = -radius, radius do
             for dx = -radius, radius do
                 if math.max(math.abs(dx), math.abs(dy)) == radius then
-                    local square = ctx.cell:getGridSquare(px + dx, py + dy, pz)
-                    if square then
-                        found = searchSquare(ctx, square, bagId)
+                    local sq = cell:getGridSquare(px + dx, py + dy, pz)
+                    if sq then
+                        found = searchSquare(worldCtx, sq, bagId)
                         if found then
                             return found
                         end
                     end
-                    if ctx.budget <= 0 then
+                    if worldCtx.budget <= 0 then
                         return nil
                     end
                 end
@@ -401,7 +598,7 @@ end
 -- Returns container, handled:
 --   container != nil, true  -> resolved, keep going
 --   nil, true               -> encoding is ours but the container is missing
---   nil, false              -> not our encoding (floor/veh/obj), pass to YAII
+--   nil, false              -> not our encoding (floor/obj), pass to YAII
 local function resolveContainer(player, encoding)
     if encoding == nil or encoding == "" or encoding == "inv" then
         return player:getInventory(), true
@@ -461,10 +658,94 @@ local function resolveContainer(player, encoding)
     return nil, true
 end
 
+local function resolveFloorDropSquare(player, encoding)
+    local current = player:getCurrentSquare()
+    if not current then
+        return nil
+    end
+    if type(encoding) == "string" then
+        local x, y, z = encoding:match("^floor:(%-?%d+):(%-?%d+):(%-?%d+)$")
+        if x then
+            x, y, z = tonumber(x), tonumber(y), tonumber(z)
+            if z == current:getZ()
+                and math.abs(x - current:getX()) <= 1
+                and math.abs(y - current:getY()) <= 1 then
+                local cell = getCell()
+                local target = cell and cell:getGridSquare(x, y, z) or nil
+                if target then
+                    if not ISTransferAction or not ISTransferAction.canDropOnFloor then
+                        return target
+                    end
+                    local okDrop, canDrop = pcall(function()
+                        return ISTransferAction:canDropOnFloor(target, player)
+                    end)
+                    if okDrop and canDrop then
+                        return target
+                    end
+                end
+            end
+        end
+    end
+    return current
+end
+
+-- Drop items strictly from src to floor. Unlike YAII's fallback, never look up
+-- nearby world items when an ID is missing from src and never re-drop an item
+-- that already has a world object (which duplicated floor items with identical IDs).
+local function dropItemsToFloor(player, src, dropSquare, ids)
+    local items = {}
+    local missingIds = {}
+    local movedItems = {}
+    for itemId in pairs(ids) do
+        local okItem, item = pcall(function() return src:getItemById(itemId) end)
+        if okItem and item then
+            local okContained, contained = pcall(function() return src:contains(item) end)
+            if not okContained or contained then
+                local hasWorld = false
+                if item.getWorldItem then
+                    local okWorld, worldItem = pcall(function() return item:getWorldItem() end)
+                    hasWorld = okWorld and worldItem ~= nil
+                end
+                local isFav = false
+                if item.isFavorite then
+                    local okFav, fav = pcall(function() return item:isFavorite() end)
+                    isFav = okFav and fav == true
+                end
+                if not hasWorld and not isFav then
+                    items[#items + 1] = item
+                end
+            else
+                missingIds[#missingIds + 1] = itemId
+            end
+        else
+            missingIds[#missingIds + 1] = itemId
+        end
+    end
+    if #items == 0 then
+        return 0, movedItems, missingIds
+    end
+
+    local floorContainer = ItemContainer.new("floor", dropSquare, nil)
+    local moved = 0
+    for _, item in ipairs(items) do
+        local ok, err = pcall(function()
+            ISTransferAction:transferItem(player, item, src, floorContainer, dropSquare)
+        end)
+        if not ok then
+            logLimited("floor-drop-failed", "floor drop failed for item " .. tostring(item:getID()) .. ": " .. tostring(err))
+            break
+        end
+        moved = moved + 1
+        movedItems[#movedItems + 1] = item
+    end
+    return moved, movedItems, missingIds
+end
+
 -- Two phases: validate every item first, then move. A failure mid-way must not
 -- leave the batch half applied.
 local function moveItems(player, src, dest, ids)
     local items = {}
+    local missingIds = {}
     local movedItems = {}
     for itemId in pairs(ids) do
         local okItem, item = pcall(function() return src:getItemById(itemId) end)
@@ -472,11 +753,15 @@ local function moveItems(player, src, dest, ids)
             local okContained, contained = pcall(function() return src:contains(item) end)
             if not okContained or contained then
                 items[#items + 1] = item
+            else
+                missingIds[#missingIds + 1] = itemId
             end
+        else
+            missingIds[#missingIds + 1] = itemId
         end
     end
     if #items == 0 then
-        return 0
+        return 0, movedItems, missingIds
     end
 
     local valid = {}
@@ -488,7 +773,7 @@ local function moveItems(player, src, dest, ids)
         end
     end
     if #valid == 0 then
-        return 0
+        return 0, movedItems, missingIds
     end
 
     local moved = 0
@@ -533,7 +818,7 @@ local function moveItems(player, src, dest, ids)
         moved = moved + 1
         movedItems[#movedItems + 1] = item
     end
-    return moved, movedItems
+    return moved, movedItems, missingIds
 end
 
 local function resyncPlayers(player, removedBags, force, movedContainers)
@@ -614,6 +899,48 @@ local function repairWorldSource(player, source, ids, removals)
             .. tostring(player:getUsername()) .. " source=" .. source)
 end
 
+local function appendRemovedBagIds(removedBags, bagId, idsToAdd)
+    if not bagId or not idsToAdd or #idsToAdd == 0 then
+        return
+    end
+    local entry = nil
+    for _, existing in ipairs(removedBags) do
+        if existing.bagId == bagId then
+            entry = existing
+            break
+        end
+    end
+    if not entry then
+        entry = { bagId = bagId, ids = {} }
+        removedBags[#removedBags + 1] = entry
+    end
+    local seen = {}
+    for _, id in ipairs(entry.ids) do
+        seen[id] = true
+    end
+    for _, id in ipairs(idsToAdd) do
+        if not seen[id] then
+            seen[id] = true
+            entry.ids[#entry.ids + 1] = id
+        end
+    end
+end
+
+local function recordMovedContainers(movedItems, movedContainers)
+    for _, item in ipairs(movedItems or {}) do
+        local okCat, category = pcall(function() return item:getCategory() end)
+        if okCat and category == "Container" then
+            local id = item:getID()
+            if id then
+                movedContainers[#movedContainers + 1] = id
+            end
+        end
+    end
+    if #movedContainers > 0 then
+        logLimited("moved-containers", "bag resync requested for " .. tostring(#movedContainers) .. " moved container(s)")
+    end
+end
+
 local function handleBatch(handler, module, command, player, args)
     if module ~= "YAIITransfer" or command ~= "batch" or not player or not args then
         return handler(module, command, player, args)
@@ -643,54 +970,87 @@ local function handleBatch(handler, module, command, player, args)
     end
 
     local uncertain = false
+    local delegated = false
     local movedContainers = {}
+    local srcBagId = type(args.src) == "string" and tonumber(args.src:match("^bag:(%d+)$")) or nil
+    local srcResolved = nil
+    local missingFromSrc = nil
+
     local ok, err = pcall(function()
+        local requested = 0
+        for _ in pairs(ids) do
+            requested = requested + 1
+        end
+
+        if isFloorDest(args.dest)
+            and ISTransferAction and ISTransferAction.transferItem
+            and ItemContainer and ItemContainer.new then
+            local src, srcOurs = resolveContainer(player, args.src)
+            if not srcOurs then
+                delegated = true
+                return handler(module, command, player, args)
+            end
+            if not src then
+                uncertain = true
+                delegated = true
+                return handler(module, command, player, args)
+            end
+            srcResolved = src
+            local dropSquare = resolveFloorDropSquare(player, args.dest)
+            if not dropSquare then
+                uncertain = true
+                return true
+            end
+            local moved, movedItems, missing = dropItemsToFloor(player, src, dropSquare, ids)
+            missingFromSrc = missing
+            if moved < requested then
+                uncertain = true
+            end
+            recordMovedContainers(movedItems, movedContainers)
+            return true
+        end
+
         local dest, destOurs = resolveContainer(player, args.dest)
         if not destOurs then
-            -- Floor / world-object destinations stay with YAII.
+            -- Other world-object destinations stay with YAII.
+            delegated = true
             return handler(module, command, player, args)
         end
         if not dest then
             -- Our bounded search missed it; let YAII try its own resolution
             -- instead of dropping the batch.
             uncertain = true
+            delegated = true
             return handler(module, command, player, args)
         end
 
         local src, srcOurs = resolveContainer(player, args.src)
         if not srcOurs then
+            delegated = true
             return handler(module, command, player, args)
         end
         if not src then
             uncertain = true
+            delegated = true
             return handler(module, command, player, args)
         end
 
-        local requested = 0
-        for _ in pairs(ids) do
-            requested = requested + 1
-        end
-        local moved, movedItems = moveItems(player, src, dest, ids)
+        srcResolved = src
+        local moved, movedItems, missing = moveItems(player, src, dest, ids)
+        missingFromSrc = missing
         if moved < requested then
             uncertain = true
         end
-        for _, item in ipairs(movedItems or {}) do
-            local okCat, category = pcall(function() return item:getCategory() end)
-            if okCat and category == "Container" then
-                local id = item:getID()
-                if id then
-                    movedContainers[#movedContainers + 1] = id
-                end
-            end
-        end
-        if #movedContainers > 0 then
-            logLimited("moved-containers", "bag resync requested for " .. tostring(#movedContainers) .. " moved container(s)")
-        end
+        recordMovedContainers(movedItems, movedContainers)
         return true
     end)
     sendRemoveItemFromContainer = removeOne
     sendAddItemToContainer = addOne
     if not ok then
+        uncertain = true
+    elseif delegated and #removals == 0 and #additions == 0 then
+        -- YAII skipped every requested item (stale floor item / same=true /
+        -- not_found); force clients to rebuild their panes.
         uncertain = true
     end
 
@@ -717,7 +1077,20 @@ local function handleBatch(handler, module, command, player, args)
             for _, item in ipairs(group.items) do
                 bagIds[#bagIds + 1] = item:getID()
             end
-            removedBags[#removedBags + 1] = { bagId = bagItem:getID(), ids = bagIds }
+            appendRemovedBagIds(removedBags, bagItem:getID(), bagIds)
+        end
+    end
+    if srcBagId and srcResolved and missingFromSrc and #missingFromSrc > 0 then
+        local okBag, bagItem = pcall(function()
+            return srcResolved.getContainingItem and srcResolved:getContainingItem() or nil
+        end)
+        if okBag and bagItem and bagItem:getID() == srcBagId then
+            local staleIds = {}
+            local limit = math.min(#missingFromSrc, MZTWorldContainerSync.MAX_ITEMS)
+            for i = 1, limit do
+                staleIds[i] = missingFromSrc[i]
+            end
+            appendRemovedBagIds(removedBags, srcBagId, staleIds)
         end
     end
     resyncPlayers(player, removedBags, uncertain, movedContainers)
