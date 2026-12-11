@@ -1,0 +1,492 @@
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassHierarchyResolver;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.CodeBuilder;
+import java.lang.classfile.CodeElement;
+import java.lang.classfile.CodeTransform;
+import java.lang.classfile.Instruction;
+import java.lang.classfile.MethodModel;
+import java.lang.classfile.MethodTransform;
+import java.lang.classfile.Opcode;
+import java.lang.classfile.TypeKind;
+import java.lang.classfile.instruction.ConstantInstruction;
+import java.lang.classfile.instruction.InvokeInstruction;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.MethodTypeDesc;
+import java.lang.instrument.ClassFileTransformer;
+import java.lang.instrument.Instrumentation;
+import java.security.ProtectionDomain;
+import java.util.Set;
+
+public final class MyZombieTweaksAgent {
+    private static final String BODY_DAMAGE = "zombie/characters/BodyDamage/BodyDamage";
+    private static final String CHARACTER = "zombie/characters/IsoGameCharacter";
+    private static final String DEAD_BODY = "zombie/iso/objects/IsoDeadBody";
+    private static final String PLAYER = "zombie/characters/IsoPlayer";
+    private static final String CONTAINER = "zombie/inventory/ItemContainer";
+    private static final String INVENTORY_ITEM = "zombie/inventory/InventoryItem";
+    private static final String SCRIPT_ITEM = "zombie/scripting/objects/Item";
+
+    private static final ClassDesc CONTAINER_TYPE = ClassDesc.of("zombie.inventory.ItemContainer");
+    private static final ClassDesc INVENTORY_ITEM_TYPE = ClassDesc.of("zombie.inventory.InventoryItem");
+    private static final ClassDesc SCRIPT_ITEM_TYPE = ClassDesc.of("zombie.scripting.objects.Item");
+    private static final ClassDesc PLAYER_TYPE = ClassDesc.of("zombie.characters.IsoPlayer");
+    private static final ClassDesc OBJECT_TYPE = ClassDesc.of("zombie.iso.IsoObject");
+    private static final ClassDesc ARRAYLIST_TYPE = ClassDesc.of("java.util.ArrayList");
+    private static final ClassDesc FLOAT_TYPE = ClassDesc.of("java.lang.Float");
+    private static final ClassDesc RUNTIME_TYPE = ClassDesc.of("MyZombieTweaksRuntime");
+
+    private static final MethodTypeDesc SIZE_DESC = MethodTypeDesc.ofDescriptor("()I");
+    private static final MethodTypeDesc BEGIN_WEIGHT_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;I)J");
+    private static final MethodTypeDesc STORE_WEIGHT_DESC = MethodTypeDesc.ofDescriptor("(FLjava/lang/Object;IJ)F");
+    private static final MethodTypeDesc INVALIDATE_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)V");
+    private static final MethodTypeDesc INT_BITS_TO_FLOAT_DESC = MethodTypeDesc.ofDescriptor("(I)F");
+    private static final MethodTypeDesc TRY_FAV_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/Object;)I");
+    private static final MethodTypeDesc STORE_FAV_DESC = MethodTypeDesc.ofDescriptor("(ZLjava/lang/Object;Ljava/lang/Object;)Z");
+
+    private static final int MULTIPLIER = 12;
+
+    private static final Set<String> CONTAINER_MUTATORS = Set.of(
+        "AddItem(Lzombie/inventory/InventoryItem;)Lzombie/inventory/InventoryItem;",
+        "AddItem(Ljava/lang/String;)Lzombie/inventory/InventoryItem;",
+        "AddItem(Ljava/lang/String;F)Z",
+        "AddItem(Ljava/lang/String;FZ)Z",
+        "AddItemBlind(Lzombie/inventory/InventoryItem;)Lzombie/inventory/InventoryItem;",
+        "Remove(Lzombie/inventory/InventoryItem;)V",
+        "DoRemoveItem(Lzombie/inventory/InventoryItem;)V",
+        "Remove(Ljava/lang/String;)V",
+        "Remove(Lzombie/scripting/objects/ItemType;)Lzombie/inventory/InventoryItem;",
+        "RemoveAll(Ljava/lang/String;I)Ljava/util/ArrayList;",
+        "RemoveOneOf(Ljava/lang/String;Z)Lzombie/inventory/InventoryItem;",
+        "clear()V",
+        "removeAllItems()V",
+        "emptyIt()V",
+        "setItems(Ljava/util/ArrayList;)V",
+        "dumpContentsInSquare(Lzombie/iso/IsoGridSquare;)V",
+        "setWeightReduction(I)V",
+        "load(Ljava/nio/ByteBuffer;I)Ljava/util/ArrayList;"
+    );
+
+    private static final Set<String> ITEM_WEIGHT_MUTATORS = Set.of(
+        "setActualWeight(F)V",
+        "setWeight(F)V",
+        "setEquipParent(Lzombie/characters/IsoGameCharacter;Z)V"
+    );
+
+    private MyZombieTweaksAgent() {
+    }
+
+    public static void premain(String args, Instrumentation instrumentation) {
+        instrumentation.addTransformer(new Transformer(), true);
+        for (Class<?> loaded : instrumentation.getAllLoadedClasses()) {
+            String name = loaded.getName().replace('.', '/');
+            if (BODY_DAMAGE.equals(name) || CONTAINER.equals(name) || INVENTORY_ITEM.equals(name)) {
+                try {
+                    instrumentation.retransformClasses(loaded);
+                } catch (Exception error) {
+                    System.err.println("[MyZombieTweaks] Could not retransform " + name + ": " + error);
+                }
+            }
+        }
+    }
+
+    private static boolean invokes(Instruction instruction, String owner, String name, String descriptor) {
+        return instruction instanceof InvokeInstruction call
+            && call.opcode() == Opcode.INVOKEVIRTUAL
+            && call.owner().asInternalName().equals(owner)
+            && call.name().equalsString(name)
+            && call.type().equalsString(descriptor);
+    }
+
+    private static boolean isReturnOpcode(Opcode op) {
+        return op == Opcode.RETURN || op == Opcode.ARETURN || op == Opcode.IRETURN
+            || op == Opcode.FRETURN || op == Opcode.LRETURN || op == Opcode.DRETURN;
+    }
+
+    private static final class PlayerWeightTransform implements CodeTransform {
+        private final int[] matches;
+        private Instruction previous;
+        private Instruction secondPrevious;
+        private Instruction thirdPrevious;
+
+        private PlayerWeightTransform(int[] matches) {
+            this.matches = matches;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            if (element instanceof Instruction instruction) {
+                if (invokes(instruction, CHARACTER, "setMaxWeight", "(I)V")
+                    && previous != null && previous.opcode() == Opcode.F2I
+                    && secondPrevious != null && secondPrevious.opcode() == Opcode.FMUL
+                    && invokes(thirdPrevious, PLAYER, "getMaxWeightDelta", "()F")) {
+                    code.ldc(MULTIPLIER).imul();
+                    matches[0]++;
+                }
+                thirdPrevious = secondPrevious;
+                secondPrevious = previous;
+                previous = instruction;
+            }
+            code.with(element);
+        }
+    }
+
+    private static final class PlayerCapacityTransform implements CodeTransform {
+        private final int[] matches;
+        private Instruction previous;
+        private Instruction secondPrevious;
+
+        private PlayerCapacityTransform(int[] matches) {
+            this.matches = matches;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            if (element instanceof Instruction instruction) {
+                if (instruction.opcode() == Opcode.IRETURN
+                    && previous instanceof InvokeInstruction call
+                    && call.opcode() == Opcode.INVOKESTATIC
+                    && call.owner().asInternalName().equals("java/lang/Math")
+                    && call.name().equalsString("min")
+                    && call.type().equalsString("(II)I")
+                    && secondPrevious instanceof ConstantInstruction cap
+                    && Integer.valueOf(100).equals(cap.constantValue())) {
+                    var unchanged = code.newLabel();
+                    code.aload(0)
+                        .getfield(CONTAINER_TYPE, "parent", OBJECT_TYPE)
+                        .instanceOf(PLAYER_TYPE)
+                        .ifeq(unchanged)
+                        .aload(0)
+                        .getfield(CONTAINER_TYPE, "parent", OBJECT_TYPE)
+                        .checkcast(PLAYER_TYPE)
+                        .invokevirtual(PLAYER_TYPE, "getMaxWeight", MethodTypeDesc.ofDescriptor("()I"))
+                        .invokestatic(ClassDesc.of("java.lang.Math"), "max", MethodTypeDesc.ofDescriptor("(II)I"))
+                        .labelBinding(unchanged);
+                    matches[0]++;
+                }
+                secondPrevious = previous;
+                previous = instruction;
+            }
+            code.with(element);
+        }
+    }
+
+    private static final class ContentsWeightCacheTransform implements CodeTransform {
+        private final int[] matches;
+        private int tokenSlot = -1;
+
+        private ContentsWeightCacheTransform(int[] matches) {
+            this.matches = matches;
+        }
+
+        @Override
+        public void atStart(CodeBuilder code) {
+            tokenSlot = code.allocateLocal(TypeKind.LONG);
+            var miss = code.newLabel();
+            code.aload(0)
+                .aload(0)
+                .getfield(CONTAINER_TYPE, "items", ARRAYLIST_TYPE)
+                .invokevirtual(ARRAYLIST_TYPE, "size", SIZE_DESC)
+                .invokestatic(RUNTIME_TYPE, "beginContentsWeight", BEGIN_WEIGHT_DESC)
+                .dup2()
+                .lstore(tokenSlot)
+                .lconst_0()
+                .lcmp()
+                .iflt(miss)
+                .lload(tokenSlot)
+                .l2i()
+                .invokestatic(FLOAT_TYPE, "intBitsToFloat", INT_BITS_TO_FLOAT_DESC)
+                .freturn()
+                .labelBinding(miss);
+            matches[0]++;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            if (element instanceof Instruction instruction && instruction.opcode() == Opcode.FRETURN) {
+                code.aload(0)
+                    .aload(0)
+                    .getfield(CONTAINER_TYPE, "items", ARRAYLIST_TYPE)
+                    .invokevirtual(ARRAYLIST_TYPE, "size", SIZE_DESC)
+                    .lload(tokenSlot)
+                    .invokestatic(RUNTIME_TYPE, "storeContentsWeight", STORE_WEIGHT_DESC);
+            }
+            code.with(element);
+        }
+    }
+
+    private static final class CapacityWeightCacheTransform implements CodeTransform {
+        private final int[] matches;
+        private int tokenSlot = -1;
+
+        private CapacityWeightCacheTransform(int[] matches) {
+            this.matches = matches;
+        }
+
+        @Override
+        public void atStart(CodeBuilder code) {
+            tokenSlot = code.allocateLocal(TypeKind.LONG);
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            if (element instanceof Instruction instruction
+                && (invokes(instruction, CHARACTER, "getInventoryWeight", "()F")
+                    || invokes(instruction, DEAD_BODY, "getInventoryWeight", "()F"))) {
+                var miss = code.newLabel();
+                code.aload(0)
+                    .aload(0)
+                    .getfield(CONTAINER_TYPE, "items", ARRAYLIST_TYPE)
+                    .invokevirtual(ARRAYLIST_TYPE, "size", SIZE_DESC)
+                    .invokestatic(RUNTIME_TYPE, "beginCapacityWeight", BEGIN_WEIGHT_DESC)
+                    .dup2()
+                    .lstore(tokenSlot)
+                    .lconst_0()
+                    .lcmp()
+                    .iflt(miss)
+                    .pop()
+                    .lload(tokenSlot)
+                    .l2i()
+                    .invokestatic(FLOAT_TYPE, "intBitsToFloat", INT_BITS_TO_FLOAT_DESC)
+                    .freturn()
+                    .labelBinding(miss);
+                code.with(element);
+                code.aload(0)
+                    .aload(0)
+                    .getfield(CONTAINER_TYPE, "items", ARRAYLIST_TYPE)
+                    .invokevirtual(ARRAYLIST_TYPE, "size", SIZE_DESC)
+                    .lload(tokenSlot)
+                    .invokestatic(RUNTIME_TYPE, "storeCapacityWeight", STORE_WEIGHT_DESC);
+                matches[0]++;
+                return;
+            }
+            code.with(element);
+        }
+    }
+
+    private static final class ContainerInvalidateTransform implements CodeTransform {
+        private final int[] matches;
+        private boolean counted;
+
+        private ContainerInvalidateTransform(int[] matches) {
+            this.matches = matches;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            if (element instanceof Instruction instruction && isReturnOpcode(instruction.opcode())) {
+                code.aload(0)
+                    .invokestatic(RUNTIME_TYPE, "invalidateContainer", INVALIDATE_DESC);
+                if (!counted) {
+                    matches[0]++;
+                    counted = true;
+                }
+            }
+            code.with(element);
+        }
+    }
+
+    private static final class ItemContainerInvalidateTransform implements CodeTransform {
+        private final int[] matches;
+        private boolean counted;
+
+        private ItemContainerInvalidateTransform(int[] matches) {
+            this.matches = matches;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            if (element instanceof Instruction instruction && isReturnOpcode(instruction.opcode())) {
+                code.aload(0)
+                    .getfield(INVENTORY_ITEM_TYPE, "container", CONTAINER_TYPE)
+                    .invokestatic(RUNTIME_TYPE, "invalidateContainer", INVALIDATE_DESC);
+                if (!counted) {
+                    matches[0]++;
+                    counted = true;
+                }
+            }
+            code.with(element);
+        }
+    }
+
+    private static final class FavRecipeCacheTransform implements CodeTransform {
+        private final int[] matches;
+        private int hitSlot = -1;
+
+        private FavRecipeCacheTransform(int[] matches) {
+            this.matches = matches;
+        }
+
+        @Override
+        public void atStart(CodeBuilder code) {
+            hitSlot = code.allocateLocal(TypeKind.INT);
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            if (element instanceof Instruction instruction
+                && invokes(instruction, SCRIPT_ITEM, "isFavouriteRecipeInput", "(Lzombie/characters/IsoPlayer;)Z")) {
+                var miss = code.newLabel();
+                code.dup2()
+                    .invokestatic(RUNTIME_TYPE, "tryGetFavRecipe", TRY_FAV_DESC)
+                    .dup()
+                    .iflt(miss)
+                    .istore(hitSlot)
+                    .pop2()
+                    .iload(hitSlot)
+                    .ireturn()
+                    .labelBinding(miss)
+                    .pop();
+                code.with(element);
+                code.aload(0)
+                    .getfield(INVENTORY_ITEM_TYPE, "scriptItem", SCRIPT_ITEM_TYPE)
+                    .aload(1)
+                    .invokestatic(RUNTIME_TYPE, "storeFavRecipe", STORE_FAV_DESC);
+                matches[0]++;
+                return;
+            }
+            code.with(element);
+        }
+    }
+
+    private static final class Transformer implements ClassFileTransformer {
+        private static ClassFile classFileFor(ClassLoader loader) {
+            if (loader != null) {
+                return ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
+                    ClassHierarchyResolver.ofClassLoading(loader)));
+            }
+            return ClassFile.of();
+        }
+
+        @Override
+        public byte[] transform(Module module, ClassLoader loader, String className,
+                                Class<?> redefined, ProtectionDomain domain, byte[] bytes) {
+            if (BODY_DAMAGE.equals(className)) {
+                return transformBodyDamage(loader, bytes);
+            }
+            if (CONTAINER.equals(className)) {
+                return transformContainer(loader, bytes);
+            }
+            if (INVENTORY_ITEM.equals(className)) {
+                return transformInventoryItem(loader, bytes);
+            }
+            return null;
+        }
+
+        private byte[] transformBodyDamage(ClassLoader loader, byte[] bytes) {
+            try {
+                ClassFile classFile = classFileFor(loader);
+                ClassModel target = classFile.parse(bytes);
+                int[] matches = {0};
+                byte[] patched = classFile.transformClass(target, (builder, element) -> {
+                    if (element instanceof MethodModel method
+                        && method.methodName().equalsString("UpdateStrength")
+                        && method.methodType().equalsString("()V")) {
+                        builder.transformMethod(method, MethodTransform.transformingCode(
+                            CodeTransform.ofStateful(() -> new PlayerWeightTransform(matches))));
+                    } else {
+                        builder.with(element);
+                    }
+                });
+                if (matches[0] != 1) {
+                    System.err.println("[MyZombieTweaks] Expected 1 match in BodyDamage.UpdateStrength, found " + matches[0]);
+                    return null;
+                }
+                System.out.println("[MyZombieTweaks] Patched BodyDamage.UpdateStrength: player carry x" + MULTIPLIER);
+                return patched;
+            } catch (RuntimeException error) {
+                System.err.println("[MyZombieTweaks] Could not patch BodyDamage: " + error);
+                return null;
+            }
+        }
+
+        private byte[] transformContainer(ClassLoader loader, byte[] bytes) {
+            try {
+                ClassFile classFile = classFileFor(loader);
+                ClassModel target = classFile.parse(bytes);
+                int[] capMatches = {0};
+                int[] contentsMatches = {0};
+                int[] capWeightMatches = {0};
+                int[] mutatorMatches = {0};
+                byte[] patched = classFile.transformClass(target, (builder, element) -> {
+                    if (element instanceof MethodModel method) {
+                        String name = method.methodName().stringValue();
+                        String desc = method.methodType().stringValue();
+                        String sig = name + desc;
+                        if ("getCapacity".equals(name) && "()I".equals(desc)) {
+                            builder.transformMethod(method, MethodTransform.transformingCode(
+                                CodeTransform.ofStateful(() -> new PlayerCapacityTransform(capMatches))));
+                        } else if ("getContentsWeight".equals(name) && "()F".equals(desc)) {
+                            builder.transformMethod(method, MethodTransform.transformingCode(
+                                CodeTransform.ofStateful(() -> new ContentsWeightCacheTransform(contentsMatches))));
+                        } else if ("getCapacityWeight".equals(name) && "()F".equals(desc)) {
+                            builder.transformMethod(method, MethodTransform.transformingCode(
+                                CodeTransform.ofStateful(() -> new CapacityWeightCacheTransform(capWeightMatches))));
+                        } else if (CONTAINER_MUTATORS.contains(sig)) {
+                            builder.transformMethod(method, MethodTransform.transformingCode(
+                                CodeTransform.ofStateful(() -> new ContainerInvalidateTransform(mutatorMatches))));
+                        } else {
+                            builder.with(element);
+                        }
+                    } else {
+                        builder.with(element);
+                    }
+                });
+                if (capMatches[0] != 1 || contentsMatches[0] != 1 || capWeightMatches[0] != 2) {
+                    System.err.println("[MyZombieTweaks] Unexpected ItemContainer matches: cap=" + capMatches[0]
+                        + " contents=" + contentsMatches[0]
+                        + " capWeight=" + capWeightMatches[0]
+                        + " mutators=" + mutatorMatches[0]);
+                    return null;
+                }
+                System.out.println("[MyZombieTweaks] Patched ItemContainer.getCapacity: player pickups use carry threshold");
+                System.out.println("[MyZombieTweaks] Patched ItemContainer: weight cache (ttl="
+                    + MyZombieTweaksRuntime.getWeightTtlMs() + "ms, capHooks=" + capWeightMatches[0]
+                    + ", mutatorHooks=" + mutatorMatches[0] + ")");
+                return patched;
+            } catch (RuntimeException error) {
+                System.err.println("[MyZombieTweaks] Could not patch ItemContainer: " + error);
+                return null;
+            }
+        }
+
+        private byte[] transformInventoryItem(ClassLoader loader, byte[] bytes) {
+            try {
+                ClassFile classFile = classFileFor(loader);
+                ClassModel target = classFile.parse(bytes);
+                int[] mutatorMatches = {0};
+                int[] favMatches = {0};
+                byte[] patched = classFile.transformClass(target, (builder, element) -> {
+                    if (element instanceof MethodModel method) {
+                        String name = method.methodName().stringValue();
+                        String desc = method.methodType().stringValue();
+                        String sig = name + desc;
+                        if (ITEM_WEIGHT_MUTATORS.contains(sig)) {
+                            builder.transformMethod(method, MethodTransform.transformingCode(
+                                CodeTransform.ofStateful(() -> new ItemContainerInvalidateTransform(mutatorMatches))));
+                        } else if ("isFavouriteRecipeInput".equals(name) && "(Lzombie/characters/IsoPlayer;)Z".equals(desc)) {
+                            builder.transformMethod(method, MethodTransform.transformingCode(
+                                CodeTransform.ofStateful(() -> new FavRecipeCacheTransform(favMatches))));
+                        } else {
+                            builder.with(element);
+                        }
+                    } else {
+                        builder.with(element);
+                    }
+                });
+                if (favMatches[0] != 1 || mutatorMatches[0] != ITEM_WEIGHT_MUTATORS.size()) {
+                    System.err.println("[MyZombieTweaks] Unexpected InventoryItem matches: fav=" + favMatches[0]
+                        + " mutators=" + mutatorMatches[0]);
+                    return null;
+                }
+                System.out.println("[MyZombieTweaks] Patched InventoryItem: weight invalidation ("
+                    + mutatorMatches[0] + " hooks) + fav-recipe cache (ttl="
+                    + MyZombieTweaksRuntime.getFavTtlMs() + "ms)");
+                return patched;
+            } catch (RuntimeException error) {
+                System.err.println("[MyZombieTweaks] Could not patch InventoryItem: " + error);
+                return null;
+            }
+        }
+    }
+}

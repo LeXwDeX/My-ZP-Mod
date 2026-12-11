@@ -7,7 +7,7 @@
 新会话先按共享根 AGENTS.md 核对 Agent 所在 Windows 电脑的主机名。优先读取 [Environment]::MachineName，读取失败时用 $env:COMPUTERNAME。只有完整主机名与 LEX-GAMING🐱 匹配（忽略大小写）才是主要维护角色。主机名不明或结果冲突时按客户端处理。SSH 目标主机名用于识别服务器。
 
 - 只维护一个自定义 MOD，ID 为 MyZombieTweaks。功能补丁和汉化归在这里；工坊原模组仍由 Steam 提供。
-- 根共享目录是 Windows 的 `\\nas2\Public\僵尸毁灭工程共享`。外部 Agent 或普通客户端进共享目录后只读根 AGENTS.md 和模组发布 AGENTS.md，按「客户机同步内容」清单同步当前唯一最新版 MOD、负重补丁、`default.txt` 及已安装 `PZ_Optimization` 客户端的 `pzopt\options.ini`（核对 Steam 启动参数参考），无需访问仓库、SSH 或测试服。
+- 根共享目录是 Windows 的 `\\nas2\Public\僵尸毁灭工程共享`。外部 Agent 或普通客户端进共享目录后只读根 AGENTS.md 和模组发布 AGENTS.md，按「客户机同步内容」清单同步当前唯一最新版 Lua MOD（`MyZombieTweaks_lua`）、Java 补丁（`MyZombieTweaks_jar/MyZombieTweaks.jar`）、`default.txt` 及已安装 `PZ_Optimization` 客户端的 `pzopt\options.ini`（核对 Steam 启动参数参考），无需访问仓库、SSH 或测试服。
 - 宿主机维护 Agent 可自主准备、启动、测试和关闭 /DATA/AppData/ProjectZomboid_test。测试服是临时验证环境，可能长期未操作而陈旧；每次使用前必须以正式服当前环境和配置为基线同步，结束后停止测试服。正式服按共享根 AGENTS.md 维护，有玩家在线时需要确认。
 - 开始开发、打包或部署前核对仓库上游、本机和服务端版本。用户当轮授权和环境写入权限仍适用。
 
@@ -148,7 +148,7 @@ PZ 翻译按 Mods 顺序加载，**后加载覆盖先加载**。分析时必须�
 
 - 一次只做一个可验证的变更；不顺手重构、不批量改无关文件。
 - 凡改变交付给客户端的文件，包括纯翻译修订，均提升 mod.info 的 modversion。正式 ZIP 与该版本一致，变更记录写入 CHANGELOG。
-- 共享区始终只维护**最新 1 个正式版本**（`模组发布/MyZombieTweaks` 与唯一同版 `模组发布/发布包/MyZombieTweaks-<版本>.zip`，发布新版本时当场清理旧版 ZIP）；Git 保存完整历史用于整版回滚。
+- 共享区始终只维护**最新 1 个正式版本**（`模组发布/MyZombieTweaks_lua`、`模组发布/MyZombieTweaks_jar/MyZombieTweaks.jar` 与唯一同版 `模组发布/发布包/MyZombieTweaks-<版本>.zip`，发布新版本时当场清理旧版 ZIP）；Git 保存完整历史用于整版回滚。
 
 ### 2.6 兼容优先
 
@@ -453,7 +453,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 用 `mods/MyZombieTweaks/` 打包主 MOD；`patches/` 下的负重、营养等服务端补丁作为同一个 MyZombieTweaks 交付包的内部组件，不再创建第二个 MOD ID，也不在 `Mods`/`WorkshopItems` 中单列。
 - 不要只发改动文件；客户端需要完整目录。
 - 计算字节数和 SHA-256，写进交付消息。
-- 正式服验收通过后，**必须当场同步**共享 `模组发布/MyZombieTweaks` 并打包唯一同版本归档 `模组发布/发布包/MyZombieTweaks-<版本>.zip`（同时删除旧版 ZIP，只保留这 1 个最新版，不维护独立测试包），并核对逐文件哈希与 `Install-MyZombieTweaks.ps1` 校验一致。
+- 正式服验收通过后，**必须当场同步**共享 `模组发布/MyZombieTweaks_lua` 与 `模组发布/MyZombieTweaks_jar` 并打包唯一同版本归档 `模组发布/发布包/MyZombieTweaks-<版本>.zip`（同时删除旧版 ZIP，只保留这 1 个最新版，不维护独立测试包），并核对逐文件哈希与 `Install-MyZombieTweaks.ps1` 校验一致。
 
 ### 7.3 服务端同步
 
@@ -523,7 +523,8 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 0.2.7：修复 `shared/WaterPipesRefresh.lua` 的注册时机。WaterPipes 只在 `client/WPObjectHandlers.lua` 里创建 `OnBuildActionPerform` / `OnMoveablesActionComplete` 事件；本 MOD 原先在共享 Lua 阶段就 `Add`，此时 `OnBuildActionPerform` 为 `nil`，自动登记从未安装。客户端改在 `OnGameStart` 延迟注册；服务端在 `OnServerStarted` 补建 `OnMoveablesActionComplete` 并处理 `mode == "place"`，直接调用 `WPServer.Commands.BarrelAdd` + `TransmitWPModData()`。
 - 0.2.8：CarryWeightAgent 1.0.0（Java agent，不是 MOD）将原版结算后的玩家负重阈值乘 1.5；该倍率后来被 0.2.9 的 12 倍取代，仅保留历史。
 - 0.2.9：CarryWeightAgent 1.1.0（Java agent，不是 MOD）将玩家负重阈值乘 12，并放宽玩家主物品栏的拾取容量；42.22.2 测试服验证了力量/特质结算与 216/217 边界，正式服已部署。该 agent 随 MyZombieTweaks 交付，不单独发布，也不列入 `Mods`/`WorkshopItems`。
-- **MOD 与 Java agent 区分**：PZ `Mods`/`WorkshopItems` 中的自研项只有 `MyZombieTweaks`；`CarryWeightAgent`、`NutritionScaleAgent`、`FoodRotAgent`、`ZombieBuddy`、`PZOServerEngine` 是 JVM agent/服务端补丁，不是 MOD，不写入 `Mods`/`WorkshopItems`。测试服按正式服实际部署加载。
+- 2026-12-12：`CarryWeightAgent.jar`（1.1.0）更名升级为 `MyZombieTweaks.jar`（1.2.0，位于 `patches/myzombietweaks-agent/`），保留负重 ×12 与拾取容量，新增容器树状重量缓存与配方收藏星标缓存；共享发布目录拆分为 `MyZombieTweaks_lua/` 与 `MyZombieTweaks_jar/`。
+- **MOD 与 Java agent 区分**：PZ `Mods`/`WorkshopItems` 中的自研项只有 `MyZombieTweaks`；`MyZombieTweaks.jar`（原 `CarryWeightAgent`）、`NutritionScaleAgent`、`FoodRotAgent`、`ZombieBuddy`、`PZOServerEngine` 是 JVM agent/服务端补丁，不是 MOD，不写入 `Mods`/`WorkshopItems`。测试服按正式服实际部署加载。
 - 0.2.10：新增 `shared/MZTWorldContainerSync.lua` 和 `worldContainerPrune`；YAII 联机转移后由服务端核对精确源容器，把客户端仍残留的失效物品 ID 发给发起者，客户端仅移除对应条目并重绘拾取面板。Lua 回归用例覆盖混合批次、拒绝转移、容器定位、重试限频和客户端重绘。
 - 0.2.11：合并 Zombita Craftable Vehicle Armor 的 342 条简体中文翻译（275 IG_UI、3 ItemName、1 Recipes、63 Sandbox）；原版 Zombita 仍由工坊提供。正式服已部署 0.2.11。
 - 0.2.12：新增客户端 `MZTInventoryBatchFix.lua` 与共享 `MZTInventoryBatchSplit.lua`。YAII 单批 `itemIds` 超过 24000 字节或 128 个 ID 时按顺序分片发送，规避 B42 `ByteBufferReader.getUTF` 有符号 short 上限（32767）导致服务端 `NegativeArraySizeException`；不修改 YAII、物品或容器数据。Lua 5.1 用例验证 3840 个 ID / 42239 字节分成 30 片且顺序完整。
@@ -642,5 +643,5 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - [ ] SHA-256/字节数
 - [ ] 服务端两处已同步并读回
 - [ ] 是否重启已说明
-- [ ] 共享 `模组发布/MyZombieTweaks` 与唯一最新版 `发布包/MyZombieTweaks-<版本>.zip` 已当场同步打包并清理旧版 ZIP
+- [ ] 共享 `模组发布/MyZombieTweaks_lua`、`模组发布/MyZombieTweaks_jar` 与唯一最新版 `发布包/MyZombieTweaks-<版本>.zip` 已当场同步打包并清理旧版 ZIP
 - [ ] 残余风险和用户验证步骤已写

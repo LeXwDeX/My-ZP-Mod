@@ -1,5 +1,0 @@
-Manifest-Version: 1.0
-Premain-Class: CarryWeightAgent
-Can-Retransform-Classes: true
-Implementation-Title: MyZombieTweaks CarryWeightAgent
-Implementation-Version: 1.1.0

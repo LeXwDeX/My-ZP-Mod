@@ -1,5 +1,12 @@
 # Changelog
 
+## MyZombieTweaks.jar 1.2.0（2026-12-12，Lua MOD 保持 0.3.13）
+
+- 将原 `CarryWeightAgent.jar`（1.1.0）更名升级为 `MyZombieTweaks.jar`（1.2.0，源码迁至 `patches/myzombietweaks-agent/`），保留人物负重 ×12 与主物品栏拾取容量补丁。
+- 新增容器树状重量缓存（`ItemContainer.getContentsWeight` / `getCapacityWeight`，18 个容器写钩子 + 3 个 `InventoryItem` 写钩子沿父容器链冒泡失效 + `items.size()` 校验 + `300 ms` TTL 兜底），解决超大背包/嵌套背包在物品栏重绘时每帧全量递归算重导致的掉帧卡顿；单测 4,800 件嵌套树 576 次查询由 49.4 ms 降至 0.57 ms。
+- 新增 `InventoryItem.isFavouriteRecipeInput(IsoPlayer)` 缓存（按 `(scriptItem, player)` 缓存 `500 ms`，不修改 `pzopt` 覆盖的 `Item` 类），消除物品栏可见行绘制时的反复 `ScriptManager` 查找。
+- 共享发布目录拆分为 `MyZombieTweaks_lua/` 与 `MyZombieTweaks_jar/` 两个目录，同步更新安装脚本、唯一最新 ZIP 结构及文档；Lua MOD 仍为 `0.3.13`，不改变服务端 Lua 校验和。
+
 ## 0.3.13（2026-12-10）
 
 - 新增仅客户端补丁 `MZTContainerDropFix.lua` 与回归测试 `tests/container_drop_fix.lua`，修复客户端启用保留绘制 UI 缓存（如 `xD3I/PZ_Optimization` 开启 `uiRetained`/`uiRetainedChildren`/`uiRetainedMods` 且关闭 `uiVerify`）时，拖动物品到背包/容器图标不显示 hint 且松手转移无效的问题。

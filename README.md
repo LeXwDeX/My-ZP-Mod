@@ -8,7 +8,7 @@
 
 ## 发布与安装
 
-项目只维护 MyZombieTweaks。Windows 客户端从共享目录的安装入口更新当前正式版，无需安装独立 ZombitaArmorCN。旧正式 ZIP 最多保留三个版本（含当前版）。
+项目只维护 MyZombieTweaks。Windows 客户端从共享目录的安装入口更新当前正式版，无需安装独立 ZombitaArmorCN。共享目录拆分为 `MyZombieTweaks_lua/`（Lua MOD）与 `MyZombieTweaks_jar/`（Java 补丁 `MyZombieTweaks.jar`），并始终只保留 1 个最新正式 ZIP。
 
 ## 功能总览
 
@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | 数值缩放 | 参考日比例：火源燃料、食物治疗计时器；专用服营养补丁 | `server/TimeScaleFire.lua`、`client/TimeScaleStats.lua`、`patches/nutrition-scale/` |
 | 数值微调 | 饥饿/口渴基础增量 ÷5；车辆电瓶 3 倍充电；WaterPipes 水泵消耗按发电机比例缩放 | `shared/TimeScaleGlobals.lua`、`server/TimeScaleVehicleBattery.lua`、`server/TimeScaleWaterPumpFix.lua` |
-| 负重 | MyZombieTweaks 负重补丁（CarryWeightAgent Java agent，不是 MOD）将玩家负重阈值 ×12，并放宽玩家主物品栏的拾取容量 | 随 MyZombieTweaks 交付 |
+| Java 补丁 | `MyZombieTweaks.jar`（原 `CarryWeightAgent` 升级更名，不是 MOD）：玩家负重阈值 ×12 与拾取容量放宽、容器树状重量缓存（写时冒泡标脏 + 300ms TTL 兜底）、物品栏配方收藏星标缓存 | `patches/myzombietweaks-agent/`，随共享 `MyZombieTweaks_jar/` 交付 |
 | 战斗/弹药 | 枪械免弹匣、有限散弹池、总弹药 HUD；近战范围/群攻/硬直增强；枪械磨损 ×3、近战 ×4；消音器无磨损 | `shared/MZTCombatTuning.lua`、`client/MZTCombatTuningClient.lua`、`client/MZTAmmoHUD.lua`、`server/MZTCombatTuningServer.lua` |
 | 汉化补丁 | 物品/配方/流体/UI/右键菜单、What It Does、Zombita 车辆装甲、Project Cook 熟食、杂志书籍、鱼/采集物/报纸、可移动物件 | `shared/Translate/*`、`client/WhatItDoesCN.lua`、`shared/TimeScale*Fix.lua` |
 | UI 修复 | 服装面板破洞红色、补丁黄色；库存拖拽后刷新；容器移入后备箱后背包内容刷新；动物拖车右键移除；消音器拆除位置兼容；CSN 普通物品假耐久隐藏；WaterPipes 水槽右键刷新；Project Cook 微波炉/炉具开关兼容 | `client/GarmentHoleRed.lua`、`client/TimeScaleInventoryFix.lua`、`client/AnimalTrailerFix.lua`、`client/SimpleSuppressorsFix.lua`、`server/CSNConditionFix.lua`、`shared/WaterPipesRefresh.lua`、`client/ProjectCookMicrowaveFix.lua` |
