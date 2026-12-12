@@ -77,7 +77,7 @@ if [ -f "$ROOT/server/manifest.json" ]; then
     bad "server/build.sh 失败：$(tail -5 /tmp/mzt-server-build.log | tr '\n' ' ')"
   fi
   pybad=0; shbad=0
-  while IFS= read -r f; do python3 -m py_compile "$f" 2>/dev/null || { pybad=$((pybad+1)); bad "py_compile 失败：${f#$ROOT/}"; }; done < <(find "$ROOT/server/scripts" -name '*.py' | sort)
+  while IFS= read -r f; do python3 -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1], "exec")' "$f" 2>/dev/null || { pybad=$((pybad+1)); bad "Python 语法失败：${f#$ROOT/}"; }; done < <(find "$ROOT/server/scripts" -name '*.py' | sort)
   while IFS= read -r f; do bash -n "$f" 2>/dev/null || { shbad=$((shbad+1)); bad "bash -n 失败：${f#$ROOT/}"; }; done < <(find "$ROOT/server/scripts" -name '*.sh' | sort)
   say "服务端脚本：Python/Bash 语法检查完成"
 else

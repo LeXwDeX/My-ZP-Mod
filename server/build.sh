@@ -53,6 +53,9 @@ for entry in "${AGENTS[@]}"; do
 done
 
 cp "$ROOT/server/manifest.json" "$DIST/deploy/server-manifest.json"
+mkdir -p "$DIST/scripts"
+find "$ROOT/server/scripts" -maxdepth 1 -type f -exec cp {} "$DIST/scripts/" \;
+chmod +x "$DIST"/scripts/*.sh "$DIST"/scripts/*.py 2>/dev/null || true
 
 python3 - "$DIST" "$ROOT/server/manifest.json" <<'PY'
 import hashlib, json, pathlib, sys
@@ -71,6 +74,6 @@ if bad:
 print("manifest 哈希核对：通过")
 PY
 
-( cd "$DIST" && sha256sum deploy/* > SHA256SUMS )
+( cd "$DIST" && sha256sum deploy/* > SHA256SUMS && sha256sum scripts/* >> SHA256SUMS )
 echo "bundle: $DIST"
 ls -l "$DIST/deploy"

@@ -28,7 +28,7 @@ if cfg["MemorySwap"] not in (0, cfg["Memory"]):
     raise SystemExit("unexpected swap limit: %s" % cfg["MemorySwap"])
 PY
 
-python3 - <<'PY'
+PYTHONPATH=deploy python3 - <<'PY'
 import re, subprocess
 import lib
 ini = lib.ini()

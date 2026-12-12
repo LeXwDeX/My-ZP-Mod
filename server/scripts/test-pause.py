@@ -50,6 +50,20 @@ def snapshot(label):
     return year, month, day, hour
 
 
+def ensure_world():
+    """A freshly generated world has no map_t.bin until the first save."""
+    if world.exists():
+        return
+    print("first save (%s): %s" % (lib.server_name(), rcon("save")), flush=True)
+    deadline = time.monotonic() + 120
+    while not world.exists():
+        if time.monotonic() >= deadline:
+            raise RuntimeError("World clock file missing after first save: %s" % world)
+        time.sleep(1)
+    time.sleep(1)
+
+
+ensure_world()
 check_option(True)
 a = snapshot("paused A")
 time.sleep(45)
