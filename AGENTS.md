@@ -6,7 +6,7 @@
 
 新会话先按共享根 AGENTS.md 核对 Agent 所在 Windows 电脑的主机名。优先读取 [Environment]::MachineName，读取失败时用 $env:COMPUTERNAME。只有完整主机名与 LEX-GAMING🐱 匹配（忽略大小写）才是主要维护角色。主机名不明或结果冲突时按客户端处理。SSH 目标主机名用于识别服务器。
 
-- 开发在 Dev-110（`root@192.168.33.110:/srv/My-ZP-Mod`）：`git clone` → 改代码 → `bash tools/verify.sh` → commit/push → `bash tools/package.sh` 出 ZIP。
+- 开发在 Dev-110（`root@192.168.33.110:/srv/My-ZP-Mod`）：`git clone` → 改代码 → `bash tools/verify.sh` → **`code-review` skill 强制门禁**（Standards / Spec 两轴；固定点=改动前 commit，spec=本次需求；修复 hard findings 并复验）→ commit/push → `bash tools/package.sh` 出 ZIP。未过 review 不得出包、不得发布。
 - 只维护一个自定义 MOD，ID 为 MyZombieTweaks。功能补丁和汉化归在这里；工坊原模组仍由 Steam 提供。
 - 根共享目录是 Windows 的 `\\nas2\Public\僵尸毁灭工程共享`。外部 Agent 或普通客户端进共享目录后只读根 AGENTS.md 和模组发布 AGENTS.md，按「客户机同步内容」清单同步当前唯一最新版 Lua MOD（`MyZombieTweaks_lua`）、Java 补丁（`MyZombieTweaks_jar/MyZombieTweaks.jar`）、`default.txt` 及已安装 `PZ_Optimization` 客户端的 `pzopt\options.ini`（核对 Steam 启动参数参考），无需访问仓库、SSH 或测试服。
 - 测试服 `/DATA/AppData/ProjectZomboid_test` **永远从正式服整站重建**：不做增量同步、不保留旧改动，不管它当前是什么状态、甚至是否存在。全自动脚本 `server/scripts/rebuild-test.sh` 负责停旧→归档→复制基线→生成测试配置→按 manifest 重写 vmArgs→起服→验收→停服→删除测试根。测试服启停无需审批；正式服按共享根 AGENTS.md 维护，有玩家在线时需要确认。
@@ -336,7 +336,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ## 5. CODE_REVIEW
 
-**每次编码任务结束、交付前必须执行。** 没有 CODE_REVIEW 段，不得发 zip 或说“完成”。
+**每次编码任务结束、交付前必须执行。** 审查入口统一为 `code-review` skill（`~/.agents/skills/code-review`，两轴 Standards / Spec）；本章各节是该项目追加的静态检查与验收清单，不替代 skill 的两轴结论。没有两轴报告与本章检查的真实命令输出，不得发 zip 或说“完成”。
 
 ### 5.1 范围
 
