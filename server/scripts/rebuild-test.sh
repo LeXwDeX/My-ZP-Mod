@@ -13,6 +13,7 @@
 #   --yes             actually do it (default: dry-run summary)
 #   --bundle DIR      server bundle (deploy/*.jar + server-manifest.json + scripts)
 #   --keep            leave the test server running after acceptance
+#   --keep-root       stop but keep the test root (debug only)
 #   --skip-acceptance skip acceptance (debug only)
 set -euo pipefail
 
@@ -26,12 +27,14 @@ TEST_RCON_PORT=27016
 
 APPLY=0
 KEEP=0
+KEEP_ROOT=0
 SKIP_ACCEPTANCE=0
 BUNDLE=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --yes) APPLY=1; shift ;;
     --keep) KEEP=1; shift ;;
+    --keep-root) KEEP_ROOT=1; shift ;;
     --skip-acceptance) SKIP_ACCEPTANCE=1; shift ;;
     --bundle) BUNDLE="${2:?}"; shift 2 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -161,8 +164,15 @@ if [[ $SKIP_ACCEPTANCE -eq 0 ]]; then
 fi
 
 if [[ $KEEP -eq 0 ]]; then
-  PZ_ROOT="$TEST" bash deploy/stop.sh
-  echo "test server rebuilt, validated and stopped"
+  if [[ $KEEP_ROOT -eq 0 ]]; then
+    ( cd "$TEST" && docker compose down --remove-orphans ) || true
+    cd /
+    rm -rf "$TEST"
+    echo "test server rebuilt, validated, stopped and removed (cleanup complete)"
+  else
+    PZ_ROOT="$TEST" bash deploy/stop.sh
+    echo "test server rebuilt, validated and stopped (root kept: $TEST)"
+  fi
 else
   echo "test server rebuilt and left running"
 fi
