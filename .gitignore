@@ -3,3 +3,4 @@ build/
 *.patched.class
 .DS_Store
 Thumbs.db
+dist/

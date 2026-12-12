@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "pz_build": "42.22.2",
+  "jvm": {
+    "xms": "4g",
+    "xmx": "8g",
+    "user_home": "/steam"
+  },
+  "agents": [
+    {
+      "name": "PZOServerEngine",
+      "version": "3.0",
+      "jar": "PZOServerEngine.jar",
+      "location": "server",
+      "inject": "vmargs",
+      "arg": "PZOServerEngine.jar",
+      "args": null,
+      "order": 10,
+      "origin": "third-party",
+      "sha256": "ea895e545b8dad0f956bfae36c44dcf5594239f1c98613e13f0133242d653ef6"
+    },
+    {
+      "name": "ZombieBuddy",
+      "version": "2.3.4",
+      "jar": "ZombieBuddy.jar",
+      "location": "deploy",
+      "inject": "vmargs",
+      "arg": "/deploy/ZombieBuddy.jar",
+      "args": "policy=deny-new",
+      "order": 20,
+      "origin": "workshop:3619862853",
+      "sha256": "eb79b9876332010733a8e0d7ce4fe0377846059a9e28859029e2a0fb449f6cf2"
+    },
+    {
+      "name": "GeneratorWearAgent",
+      "version": "1.0.0",
+      "jar": "GeneratorWearAgent.jar",
+      "location": "deploy",
+      "inject": "java_tool_options",
+      "arg": "/deploy/GeneratorWearAgent.jar",
+      "args": null,
+      "order": 30,
+      "origin": "patches/generator-wear",
+      "sha256": "f0bd2e74c4806d947f7b115f7aa84f461baba7f63cd572b88199d0fd24ead1e8"
+    },
+    {
+      "name": "FoodRotAgent",
+      "version": "1.0.0",
+      "jar": "FoodRotAgent.jar",
+      "location": "deploy",
+      "inject": "vmargs",
+      "arg": "/deploy/FoodRotAgent.jar",
+      "args": null,
+      "order": 40,
+      "origin": "patches/food-rot",
+      "sha256": "b5d2a90b1229cbf37e6465b6d3e9866cd45ca7a076655d119ef52a9c133fe67c"
+    },
+    {
+      "name": "NutritionScaleAgent",
+      "version": "1.0.2",
+      "jar": "NutritionScaleAgent.jar",
+      "location": "deploy",
+      "inject": "vmargs",
+      "arg": "/deploy/NutritionScaleAgent.jar",
+      "args": null,
+      "order": 50,
+      "origin": "patches/nutrition-scale",
+      "sha256": "6c979d526c2825c7b5c983721e20efb4c37f19f9654bf2b8899480ea04b46081",
+      "reproducible": false,
+      "note": "仓库源码已超前于线上 1.0.2 jar（新增 tsc.calorieScale），未验证前继续部署 1.0.2"
+    },
+    {
+      "name": "MyZombieTweaks",
+      "version": "1.2.1",
+      "jar": "MyZombieTweaks.jar",
+      "location": "deploy",
+      "inject": "vmargs",
+      "arg": "/deploy/MyZombieTweaks.jar",
+      "args": null,
+      "order": 60,
+      "origin": "patches/myzombietweaks-agent",
+      "sha256": "25d566eadc386e83945fcf5dee90450648ac67bbefb0707b06fae5806903e315"
+    }
+  ],
+  "system_properties": {
+    "tsc.nutritionScale": "0.05",
+    "tsc.calorieScale": "0.15"
+  },
+  "managed_script_env": "deploy/java-tool-options.env"
+}

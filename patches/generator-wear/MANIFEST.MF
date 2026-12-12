@@ -1,0 +1,6 @@
+Manifest-Version: 1.0
+Premain-Class: GeneratorWearAgent
+Can-Retransform-Classes: true
+Implementation-Title: GeneratorWearAgent
+Implementation-Version: 1.0.0
+
