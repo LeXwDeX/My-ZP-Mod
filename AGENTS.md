@@ -149,6 +149,7 @@ PZ 翻译按 Mods 顺序加载，**后加载覆盖先加载**。分析时必须�
 
 - 一次只做一个可验证的变更；不顺手重构、不批量改无关文件。
 - 凡改变交付给客户端的文件，包括纯翻译修订，均提升 mod.info 的 modversion。正式 ZIP 与该版本一致，变更记录写入 CHANGELOG。
+- 非发布的演练/测试构建不得产出与正式版本同名的 ZIP：包名必须带 `-sim` 或 `-draft` 后缀（`tools/package.sh --label sim`），且不得写入 NAS、`模组发布/发布包/` 或任何服务端目录。
 - 共享区始终只维护**最新 1 个正式版本**（`模组发布/MyZombieTweaks_lua`、`模组发布/MyZombieTweaks_jar/MyZombieTweaks.jar` 与唯一同版 `模组发布/发布包/MyZombieTweaks-<版本>.zip`，发布新版本时当场清理旧版 ZIP）；Git 保存完整历史用于整版回滚。
 
 ### 2.6 兼容优先
@@ -328,7 +329,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ### 4.4 版本和变更记录
 
-- 凡改变交付给客户端的文件，包括纯翻译修订，均提升 mod.info 的 modversion。正式 ZIP 与该版本一致，变更记录写入 CHANGELOG。
+- 凡改变交付给客户端的文件，包括纯翻译修订，均提升 mod.info 的 modversion。正式 ZIP 与该版本一致，变更记录写入 CHANGELOG。非发布演练按 §2.5 的 `-sim`/`-draft` 规则执行，不产生正式版本号与同名包。
 - 每次变更写 CHANGELOG：日期、版本、问题、根因、改动、验证、残余风险。
 - 提交信息用一句话说清“改了什么”，不写“fix bug”这种空话。
 
@@ -384,15 +385,18 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 贴出实际命令和结果，不只写“通过”。
 - 不能验证的（例如客户端 UI 没启动）明确写“未验证”，并给出用户验证步骤/诊断文件。
 - 评审发现的问题必须先修；确实不修的，列为残余风险并说明原因。
+- 违反本章或 §2.5/§4.4 等明文规则的属于 **hard finding**，不得由执行 Agent 自行降级为残余风险。确需豁免时，在打包或部署前停止，写明冲突条款与影响，由用户裁决；未裁决前 gate 为 BLOCKED，不得出包、不得发布。
 
 ### 5.7 CODE_REVIEW 输出模板
 
 ```text
 ## CODE_REVIEW
+- 固定点：<改动前 commit SHA>
 - 范围：<改了哪些文件/功能>
 - 检查：<命令 + 结果，如 luac5.1 -p、json.tool、key 覆盖>
 - 修复：<评审中发现并修掉的问题>
 - 残余风险：<未验证/已知限制>
+- Gate：PASS / BLOCKED（BLOCKED 不得打包或发布）
 - 交付：<版本、包路径、SHA-256、部署/重启状态>
 ```
 
