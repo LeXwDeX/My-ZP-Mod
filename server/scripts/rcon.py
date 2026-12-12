@@ -6,6 +6,7 @@ import socket
 import struct
 import subprocess
 import sys
+import time
 
 import lib
 
@@ -18,7 +19,18 @@ info = json.loads(subprocess.check_output(["docker", "inspect", container], text
 networks = info["NetworkSettings"]["Networks"].values()
 address = next(iter(networks))["IPAddress"]
 
-with socket.create_connection((address, int(options["RCONPort"])), timeout=5) as connection:
+# RCON starts a few seconds after "SERVER STARTED"; retry instead of failing.
+deadline = time.time() + 60
+while True:
+    try:
+        connection = socket.create_connection((address, int(options["RCONPort"])), timeout=5)
+        break
+    except OSError:
+        if time.time() >= deadline:
+            raise
+        time.sleep(1)
+
+with connection:
     with connection.makefile("rb") as incoming:
         def send(request_id, packet_type, body):
             payload = struct.pack("<ii", request_id, packet_type) + body.encode() + b"\0\0"
