@@ -4,13 +4,14 @@
 
 ## 工作入口与权限
 
-新会话先按共享根 AGENTS.md 核对 Agent 所在 Windows 电脑的主机名。优先读取 [Environment]::MachineName，读取失败时用 $env:COMPUTERNAME。只有完整主机名与 LEX-GAMING🐱 匹配（忽略大小写）才是主要维护角色。主机名不明或结果冲突时按客户端处理。SSH 目标主机名用于识别服务器。
+新会话先判断 Agent 所在机器：Windows 主机读取 `[Environment]::MachineName`（失败用 `$env:COMPUTERNAME`），只有完整匹配 `LEX-GAMING🐱` 才是维护主机；无法识别按客户端。Pi Hermes（Linux，本机或 SSH 进入）是**发布执行**角色，不得按 Windows 客户端处理。SSH 目标主机名用于识别服务器。
 
-- 开发在 Dev-110（`root@192.168.33.110:/srv/My-ZP-Mod`）：`git clone` → 改代码 → `bash tools/verify.sh` → **`code-review` skill 强制门禁**（Standards / Spec 两轴；固定点=改动前 commit，spec=本次需求；修复 hard findings 并复验）→ commit/push → `bash tools/package.sh` 出 ZIP。未过 review 不得出包、不得发布。
+- 开发在 Dev-110（`root@192.168.33.110:/srv/My-ZP-Mod`）：`git clone` → 改代码 → `bash tools/verify.sh` → **`code-review` skill 强制门禁**（Standards / Spec 两轴；固定点=改动前 commit，spec=本次需求；修复 hard findings 并复验）→ 版本/CHANGELOG → commit/push → `bash tools/package.sh` 出 ZIP。未过 review 不得出包、不得发布。
+- **发布执行（Pi Hermes）**：可通过 SSH 在 Dev-110 执行上述构建/审查/commit/push；运行测试服、正式服部署/验收/回滚。正式服 0 人时按 §7.7 自动发布；>0 人时只准备 `发布候选/`，不碰 live 三处。源码改动仍在 Dev-110。
 - 只维护一个自定义 MOD，ID 为 MyZombieTweaks。功能补丁和汉化归在这里；工坊原模组仍由 Steam 提供。
 - 根共享目录是 Windows 的 `\\nas2\Public\僵尸毁灭工程共享`。外部 Agent 或普通客户端进共享目录后只读根 AGENTS.md 和模组发布 AGENTS.md，按「客户机同步内容」清单同步当前唯一最新版 Lua MOD（`MyZombieTweaks_lua`）、Java 补丁（`MyZombieTweaks_jar/MyZombieTweaks.jar`）、`default.txt` 及已安装 `PZ_Optimization` 客户端的 `pzopt\options.ini`（核对 Steam 启动参数参考），无需访问仓库、SSH 或测试服。
-- 测试服 `/DATA/AppData/ProjectZomboid_test` **永远从正式服整站重建**：不做增量同步、不保留旧改动，不管它当前是什么状态、甚至是否存在。全自动脚本 `server/scripts/rebuild-test.sh` 负责停旧→归档→复制基线→生成测试配置→按 manifest 重写 vmArgs→起服→验收→停服→删除测试根。测试服启停无需审批；正式服按共享根 AGENTS.md 维护，有玩家在线时需要确认。
-- 开始开发、打包或部署前核对仓库上游、本机和服务端版本。用户当轮授权和环境写入权限仍适用。
+- 测试服 `/DATA/AppData/ProjectZomboid_test` **永远从正式服整站重建**：不做增量同步、不保留旧改动。全自动脚本 `server/scripts/rebuild-test.sh` 负责停旧→归档→复制基线→生成测试配置→按 manifest 重写 vmArgs→起服→验收→停服→删除测试根；候选 ZIP 解到临时目录后以 `--mod-dir` 注入。测试服启停无需审批；正式服按 §7.7 执行。
+- 开始开发、打包或部署前核对仓库上游、本机和服务端版本。用户当轮授权和环境写入权限仍适用；但 §7.7 的 0 人自动发布是写入本文件的 standing authorization。
 
 ---
 
@@ -23,7 +24,7 @@
 5. **自定义翻译 key 必须带类别前缀。** `ContextMenu_`、`IGUI_` 等；无前缀 key 会被 `Translator` 静默忽略。
 6. **改完必须 CODE_REVIEW。** 没有真实命令输出和 CODE_REVIEW 段，不得说“完成”或发客户端包。
 7. **交付必须版本化。** 版本号、CHANGELOG、zip、SHA-256、部署位置、是否重启，一个都不能少。
-8. **不擅自重启。** 测试服可自主启停。正式服部署获授权且无人在线时先保存、备份再重启，有玩家在线时先确认。
+8. **不擅自重启。** 测试服可自主启停。正式服部署获授权且无人在线时先保存、备份再重启；§7.7 的 0 人自动发布是 standing authorization。有玩家在线时不得自动重启。
 9. **客户端和服务端同版本。** 服务端 Lua 改动后旧客户端会 `Lua/script checksums do not match`；客户端必须整包替换。
 10. **没有证据不报完成。** 文件存在、命令返回、日志行、截图、SHA 都是证据；不能拿“应该可以”代替验证。
 
@@ -148,8 +149,9 @@ PZ 翻译按 Mods 顺序加载，**后加载覆盖先加载**。分析时必须�
 ### 2.5 最小改动，可回滚
 
 - 一次只做一个可验证的变更；不顺手重构、不批量改无关文件。
-- 凡改变交付给客户端的文件，包括纯翻译修订，均提升 mod.info 的 modversion。正式 ZIP 与该版本一致，变更记录写入 CHANGELOG。
+- 凡改变交付给客户端的文件，包括纯翻译修订，均提升 mod.info 的 modversion。正式 ZIP 与该版本一致，变更记录写入 CHANGELOG。`先修 bug`、`版本先放下` 不豁免版本门禁；除非用户当轮明确说“不发布”，否则必须完成版本与 CHANGELOG 才算交付。
 - 非发布的演练/测试构建不得产出与正式版本同名的 ZIP：包名必须带 `-sim` 或 `-draft` 后缀（`tools/package.sh --label sim`），且不得写入 NAS、`模组发布/发布包/` 或任何服务端目录。
+- `STAGING_ONLY` 的候选是真实待发布版本，可写入 `模组发布/发布候选/`，但**不得**替换 live `MyZombieTweaks_lua`、`MyZombieTweaks_jar` 或 `发布包/`；只有正式服验收通过后才允许晋升 live。
 - 共享区始终只维护**最新 1 个正式版本**（`模组发布/MyZombieTweaks_lua`、`模组发布/MyZombieTweaks_jar/MyZombieTweaks.jar` 与唯一同版 `模组发布/发布包/MyZombieTweaks-<版本>.zip`，发布新版本时当场清理旧版 ZIP）；Git 保存完整历史用于整版回滚。
 
 ### 2.6 兼容优先
@@ -167,8 +169,9 @@ PZ 翻译按 Mods 顺序加载，**后加载覆盖先加载**。分析时必须�
 ### 2.8 重启是高风险操作
 
 - 涉及正式服的停服、保存或配置变更，先按共享根 AGENTS.md 核对权限、现场配置和在线人数。
-- 用户说“不要重启”时，只同步文件，不重启，并明确报告“未重启”。
-- 用户说“重启and更新”时，才进入重启流程：确认 0 人 → `save` → 备份 → 重启 → 验证日志/RCON。
+- **0 人自动发布（§7.7）是 standing authorization**：确认 0 人 → `save` → 备份 → 重启 → 验证；使用固定原话取重启令牌，不需要用户当轮再说一次。
+- 用户明确说“不要重启”时，只同步文件，不重启，并明确报告“未重启”；该指令优先于自动发布。
+- 其他情况只有用户说“重启and更新”才进入重启流程：确认 0 人 → `save` → 备份 → 重启 → 验证日志/RCON。
 
 ---
 
@@ -330,6 +333,8 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ### 4.4 版本和变更记录
 
 - 凡改变交付给客户端的文件，包括纯翻译修订，均提升 mod.info 的 modversion。正式 ZIP 与该版本一致，变更记录写入 CHANGELOG。非发布演练按 §2.5 的 `-sim`/`-draft` 规则执行，不产生正式版本号与同名包。
+- 版本/CHANGELOG 是 review 的 hard finding，不得由执行 Agent 以“先修 bug”“版本先放下”为由押后；行为修复按 patch 递增（`0.3.x` → `0.3.x+1`），没有用户当轮“不发布”豁免时必须补齐后再 commit。
+- 自动发布由流程按 §7.7 完成：预检 0 人 → review/verify → 补版本/CHANGELOG → commit/push → 打包 → 测试服 → 正式服 → NAS。
 - 每次变更写 CHANGELOG：日期、版本、问题、根因、改动、验证、残余风险。
 - 提交信息用一句话说清“改了什么”，不写“fix bug”这种空话。
 
@@ -386,6 +391,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 不能验证的（例如客户端 UI 没启动）明确写“未验证”，并给出用户验证步骤/诊断文件。
 - 评审发现的问题必须先修；确实不修的，列为残余风险并说明原因。
 - 违反本章或 §2.5/§4.4 等明文规则的属于 **hard finding**，不得由执行 Agent 自行降级为残余风险。确需豁免时，在打包或部署前停止，写明冲突条款与影响，由用户裁决；未裁决前 gate 为 BLOCKED，不得出包、不得发布。
+- `BLOCKED` 是异常出口，不属于正常两结果；`AUTO_RELEASE` 也不得绕过 hard finding、备份失败、RCON 失败或验收失败。只有 Gate=PASS 才能继续。
 
 ### 5.7 CODE_REVIEW 输出模板
 
@@ -445,20 +451,21 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ## 7. 交付
 
-发布顺序固定为：**预检 → save/停服 → 回滚点 → 部署自有 MOD → 启动时更新公共 MOD → 启动 → 验收 → 当场同步共享目录并打包唯一最新版 ZIP（清理旧 ZIP）→ 本机安装校验**。授权与入口见共享根 AGENTS.md。
+发布顺序固定为：**预检（含正式服 RCON 人数）→ review/verify → 版本/CHANGELOG → commit/push → 候选 ZIP → 测试服候选验收 → 分支（0 人自动发布 / >0 人仅候选）→ 清理与交付**。正常路径只有两个出口；hard gate 失败是 `BLOCKED` 异常出口。
 
 ### 7.1 版本
 
-- 行为变更升 `mod.info` 的 `modversion`；客户端包名带版本和修订号。
-- 分支候选版在测试服验证（测试服先按正式服当前环境/配置同步），当前对客户端唯一生效的版本由正式发布的 `mod.info` 指定；共享区只维护这 1 个最新正式版本。
-- 交付前读回 `mod.info`，确认版本和包名一致。
+- 行为变更升 `mod.info` 的 `modversion`；客户端包名带版本和修订号。`先修 bug`、`版本先放下` 不豁免；没有用户当轮“不发布”指令时必须补齐版本与 CHANGELOG 后再 commit。
+- 行为修复按 patch 递增（`0.3.x` → `0.3.x+1`）；大版本/次版本只有用户明确要求时才跳。
+- 候选版在测试服验证；当前对客户端唯一生效的版本由正式发布的 `mod.info` 指定；共享区只维护这 1 个最新正式版本。
+- 交付前读回 `mod.info`，确认版本、包名、CHANGELOG 三者一致。
 
-### 7.2 构建客户端包
+### 7.2 构建候选包与测试
 
 - 用 `mods/MyZombieTweaks/` 打包主 MOD；`patches/` 下的负重、营养等服务端补丁作为同一个 MyZombieTweaks 交付包的内部组件，不再创建第二个 MOD ID，也不在 `Mods`/`WorkshopItems` 中单列。
 - 不要只发改动文件；客户端需要完整目录。
-- 计算字节数和 SHA-256，写进交付消息。
-- 正式服验收通过后，**必须当场同步**共享 `模组发布/MyZombieTweaks_lua` 与 `模组发布/MyZombieTweaks_jar` 并打包唯一同版本归档 `模组发布/发布包/MyZombieTweaks-<版本>.zip`（同时删除旧版 ZIP，只保留这 1 个最新版，不维护独立测试包），并核对逐文件哈希与 `Install-MyZombieTweaks.ps1` 校验一致。
+- `tools/package.sh` 出候选 ZIP 后，计算字节数和 SHA-256，写进交付消息；候选 ZIP 必须先解到临时目录，再以 `rebuild-test.sh --mod-dir <临时>/mods/MyZombieTweaks` 进测试服。
+- 有玩家时只把候选 Lua/jar/ZIP 写入 `模组发布/发布候选/`；正式服验收通过前不得写 live `MyZombieTweaks_lua`、`MyZombieTweaks_jar`、`发布包/`。
 
 ### 7.3 服务端同步
 
@@ -467,31 +474,52 @@ local text = getText("ContextMenu_VHSQueue_Start")
   - `/DATA/AppData/ProjectZomboid/steam/Zomboid/mods/MyZombieTweaks`
 - 文件属主保持 `pzserver:pzserver`（`999:982`）。
 - 同步后读回关键文件，确认内容/版本正确；不能只看 `scp` 返回 0。
-- 旧版备份目录放在 /DATA/Backup/ProjectZomboid/ 下，**不能留在 mods 扫描目录里**。PZ 会扫描到同 ID 的 `MyZombieTweaks.old-*`，可能启动时加载旧版本（0.1.39 部署后曾复现 0.1.37 被加载）。
+- 旧版备份目录放在 `/DATA/Backup/ProjectZomboid/` 下，**不能留在 mods 扫描目录里**。PZ 会扫描到同 ID 的 `MyZombieTweaks.old-*`，可能启动时加载旧版本（0.1.39 部署后曾复现 0.1.37 被加载）。
 - 服务端 Lua 改动后，客户端必须整包替换；否则 `Lua/script checksums do not match`。
 
-### 7.4 启停与验证
+### 7.4 启停与验收
 
-- 测试服由维护 Agent 自主启动、验证和停止。**测试服默认是陈旧的**：可能数周或数月未操作，MOD、Java agent、JVM 参数、ini、SandboxVars 和工坊清单都可能落后；禁止把测试服现状当作正式服事实。
-- 每次使用测试服前，先只读回读正式服的 `MyZombie.ini`、`MyZombie_SandboxVars.lua`、`ProjectZomboid64.json`、`/deploy` 和两处 `MyZombieTweaks`，以正式服为唯一基线；先同步测试服，再开始测试。
-- 同步至少覆盖：`Mods`/`WorkshopItems` 及顺序、本地 MOD 文件、Java agent 与 JVM 参数、服务端 ini 和 SandboxVars。测试专用值可以临时覆盖，但必须记录并在测试后恢复/停止。
-- 测试结果只证明该候选改动；正式服版本和配置仍以正式服现场为准。
-- 正式发布获授权且无人在线时，保存、备份后重启。有人在线时先确认。用户要求不重启时保持现有进程。
-- 核验本轮容器 StartedAt 对应的启动日志、RCON、MOD 顺序、两处 mod.info 及所需工坊最新清单。配置校验区分启动新增默认值与原值变更。
-- 正式服通过验证后才切换共享目录中的唯一当前版本；客户端入口按该版本整体替换。
+- 测试服由发布执行角色自主启动、验证和停止。**测试服默认是陈旧的**：可能数周或数月未操作，MOD、Java agent、JVM 参数、ini、SandboxVars 和工坊清单都可能落后；禁止把测试服现状当作正式服事实。
+- 每次使用测试服前，先只读回读正式服的 `MyZombie.ini`、`MyZombie_SandboxVars.lua`、`ProjectZomboid64.json`、`/deploy` 和两处 `MyZombieTweaks`，以正式服为唯一基线；再按候选 ZIP 重建测试服。
+- 测试必须显示候选版本、`ACCEPTANCE PASSED`、0 Lua Error/checksum；测试根随后删除。测试结果只证明该候选改动。
+- 正式服 0 人时按 §7.7 自动 save/备份/部署/重启；>0 人时只做候选，不部署、不重启。用户明确要求不重启时保持现有进程。
+- 核验本轮容器 StartedAt 对应的启动日志、RCON、MOD 顺序、两处 `mod.info` 及所需工坊最新清单。失败立即从备份回滚并报 `BLOCKED`。
 
 ### 7.5 交付消息必须包含
 
+- 发布模式：`AUTO_RELEASE` / `STAGING_ONLY` / `BLOCKED`
 - 改了什么、为什么改
 - CODE_REVIEW 结果
 - 客户端包路径 + SHA-256 + 字节数
-- 服务端两处是否已同步
+- 服务端两处是否已同步；NAS live 三处是否已更新
 - 是否重启；当前在线人数
 - 残余风险和用户验证步骤
 
 ### 7.6 版本说明
 
 - `CHANGELOG.md`：版本、改动与验证结果（不另建独立运维日志文件或日志提示词；密钥不写入任何文件）。
+
+### 7.7 0 人自动发布 / 有玩家待命（standing authorization）
+
+发布开始与每次重启前都必须用 RCON `players` 读取正式服人数；不是 0 人不得进入自动发布。
+
+**`AUTO_RELEASE`（正式服 0 人）**
+1. 预检：记录正式服当前 `modversion`、在线人数、备份路径；确认工作副本干净且上游最新。
+2. 在 Dev-110 执行 review → verify → 版本/CHANGELOG → commit/push → `tools/package.sh`；review 未过或 verify 非 `VERIFY_OK` 立即 `BLOCKED`。
+3. 候选 ZIP 解到临时目录，测试服 `--mod-dir` 验收；必须候选版本、`ACCEPTANCE PASSED`、0 Lua Error/checksum。
+4. RCON 再确认 0 人 → `save` → 完整备份到 `/DATA/Backup/ProjectZomboid/manual-mzt-<版本>-<UTC>/`（`MyZombie.ini`、`MyZombie_SandboxVars.lua`、`MyZombie.db`、`world-MyZombie.tar`、两处旧 MOD）。
+5. 从候选 ZIP 同步正式服两处 MOD（属主 `pzserver:pzserver`），回读 `mod.info` 与哈希；使用固定原话 `AGENTS: 正式服 0 人在线自动发布授权` 取重启令牌，再单独执行 `systemctl restart projectzomboid`。
+6. 五条验收：`SERVER STARTED`、`loadMods`、0 checksum、`server tuning active (<版本>)`、两处 `modversion`；任一失败立即从备份回滚并报 `BLOCKED`。
+7. 验收通过后原子更新 NAS live 三处，`pz_publish.py check` 全绿，`pz_publish.py publish --prune` 只留最新 1 个正式 ZIP；清空 `发布候选/`，报告“只剩用户运行 `安装或更新MyZombieTweaks.cmd`”。
+
+**`STAGING_ONLY`（正式服 >0 人）**
+- 只把候选 Lua/jar/ZIP 写入 `模组发布/发布候选/`，逐文件 SHA-256 + `mod.info` 回读；live 三处和正式服进程都不动。
+- 报告 `WAITING_EMPTY`，列出候选路径、版本、哈希；不声称已完成客户端安装内容。
+- 期间人数归零可重新预检并转入 `AUTO_RELEASE`；人数增加则保持 staging。
+
+**`BLOCKED`**
+- review hard finding、版本/CHANGELOG 未补、备份/RCON/验收失败、人数读数不可信：停止并报告，不得用自动发布绕过。
+- standing authorization 只授权 0 人时的正常发布路径，不授权跳过任何 hard gate。
 
 ---
 
@@ -505,13 +533,14 @@ local text = getText("ContextMenu_VHSQueue_Start")
 |---|---|
 | 上游仓库 | git@github.com:LeXwDeX/My-ZP-Mod.git |
 | 维护主机 | LEX-GAMING🐱 |
-| 服务端 SSH | lex@192.168.50.200 |
+| 发布执行 | Pi Hermes（本机 Linux，SSH 到 Dev-110/服务端） |
+| 服务端 SSH | lex@10.0.1.200 |
 | 正式服根 | /DATA/AppData/ProjectZomboid |
 | 测试服根 | /DATA/AppData/ProjectZomboid_test |
 | 测试服定位 | 临时验证环境，可能长期未操作而陈旧；每次使用以正式服当前环境和配置为基线 |
 | 自研 MOD 目录 A | data/mods/MyZombieTweaks，相对于对应服务端根 |
 | 自研 MOD 目录 B | steam/Zomboid/mods/MyZombieTweaks，相对于对应服务端根 |
-| RCON 脚本 | 对应服务器目录下的 deploy/rcon.py |
+| RCON 脚本 | 对应服务器目录下的 `deploy/rcon.py`；临时 bundle 为 `/tmp/server-bundle/scripts/rcon.py` |
 | 发布与客户端操作 | 共享根 AGENTS.md 与模组发布 AGENTS.md |
 
 ### 8.2 功能沿革
@@ -604,7 +633,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ### 9.5 重启纪律
 
-- 用户说“你不要重启”时，只同步文件，服务端保持运行；用户说“重启and更新”后才重启。
+- 用户说“你不要重启”时，只同步文件，服务端保持运行；§7.7 的 0 人自动发布是 standing authorization；其他情况用户说“重启and更新”后才重启。
 - 重启前必须确认 0 人在线并 `save`；重启后验证 `SERVER STARTED`、`loadMods`、0 ERROR、RCON。
 - 教训：**“部署完成”不等于“已重启”**，报告中必须分开写。
 
@@ -643,10 +672,12 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ### 交付前
 
-- [ ] 版本号/CHANGELOG/git commit
-- [ ] 客户端 zip 根目录正确
+- [ ] 发布模式已判定：`AUTO_RELEASE`（0 人）/ `STAGING_ONLY`（>0 人）/ `BLOCKED`
+- [ ] 版本号/CHANGELOG/git commit/push
+- [ ] `code-review` 两轴已过，hard findings 已修，`verify.sh` 为 `VERIFY_OK`
+- [ ] 客户端 zip 根目录正确，测试服以候选 ZIP 的 `--mod-dir` 验收
 - [ ] SHA-256/字节数
-- [ ] 服务端两处已同步并读回
-- [ ] 是否重启已说明
-- [ ] 共享 `模组发布/MyZombieTweaks_lua`、`模组发布/MyZombieTweaks_jar` 与唯一最新版 `发布包/MyZombieTweaks-<版本>.zip` 已当场同步打包并清理旧版 ZIP
+- [ ] 0 人：服务端两处已同步并读回；>0 人：只写 `发布候选/`，live 三处未动
+- [ ] 是否重启已说明；0 人自动重启使用 standing authorization 且五条验收通过
+- [ ] 0 人：共享 `模组发布/MyZombieTweaks_lua`、`模组发布/MyZombieTweaks_jar` 与唯一最新版 `发布包/MyZombieTweaks-<版本>.zip` 已当场同步并清理旧版 ZIP；>0 人：报告 `WAITING_EMPTY`
 - [ ] 残余风险和用户验证步骤已写

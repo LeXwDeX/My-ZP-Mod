@@ -2,7 +2,7 @@
 
 来源仓库：`git@github-my-zp-mod:LeXwDeX/My-ZP-Mod.git`（SSH 别名走 `/root/.ssh/id_ed25519_my_zp_mod`）
 工作副本：`/srv/My-ZP-Mod`（完整历史，非 shallow）
-兼容软链：`/home/suntao/projects/My-ZP-Mod -> /srv/My-ZP-Mod`（部分历史测试脚本写死了 Pi 的旧绝对路径）
+兼容软链（Dev-110）：`/home/suntao/projects/My-ZP-Mod -> /srv/My-ZP-Mod`、`/srv/mzt-tools -> /srv/My-ZP-Mod/tools`（部分历史测试脚本写死了旧绝对路径）
 
 ## 工具链（已装、已实测）
 
@@ -19,7 +19,7 @@ Lua 规则（仓库 AGENTS.md §4.2）：目标环境 Lua 5.1；每个改动的 
 
 | 脚本 | 作用 |
 |---|---|
-| `verify.sh` | 交付前闸门：工作区/origin 同步、`luac5.1 -p` 全部 Lua、裸 `next()` 扫描、JSON 校验、`git diff --check`、Java 源码重编后与仓库 jar 逐 class 比对、12 个 Lua 测试用例 |
+| `verify.sh` | 交付前闸门：工作区/origin 同步、`luac5.1 -p` 全部 Lua、裸 `next()` 扫描、JSON 校验、`git diff --check`、Java 源码重编后与仓库 jar 逐 class 比对、13 个 Lua 测试用例 |
 | `build-jar.sh` | 只重编 jar 并比对；`--write` 才覆盖仓库 jar（改版本请同步改 `MANIFEST.MF`） |
 | `package.sh` | 生成 `dist/MyZombieTweaks-<版本>.zip`，结构固定 `mods/MyZombieTweaks/**` + `MyZombieTweaks_jar/MyZombieTweaks.jar`，输出字节数/SHA-256/文件数；`--label sim` 生成 `MyZombieTweaks-<版本>-sim.zip`，仅用于非发布演练，禁止写入 NAS、发布包或正式服 |
 | `../server/build.sh` | 服务端 agents：逐个重编比对入库 jar，按 `server/manifest.json` 校验 SHA-256，产出 `dist/server-bundle/` |
