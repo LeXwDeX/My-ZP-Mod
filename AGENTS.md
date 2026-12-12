@@ -26,7 +26,7 @@
 7. **交付必须版本化。** 版本号、CHANGELOG、zip、SHA-256、部署位置、是否重启，一个都不能少。
 8. **不擅自重启。** 测试服可自主启停。正式服部署获授权且无人在线时先保存、备份再重启；§7.7 的 0 人自动发布是 standing authorization。有玩家在线时不得自动重启。
 9. **客户端和服务端同版本。** 服务端 Lua 改动后旧客户端会 `Lua/script checksums do not match`；客户端必须整包替换。
-10. **没有证据不报完成。** 文件存在、命令返回、日志行、截图、SHA 都是证据；不能拿“应该可以”代替验证。
+10. **没有回读不算完成。** 文件存在、命令返回、日志行、截图、SHA 都是证据；任何文件写入/同步后必须回读目标并核对内容、版本或哈希，不能拿“应该可以”代替验证。
 
 > UI 任务额外受 **4.2.1 UI 尺寸预演** 约束：先算父窗口/字体/行高/页脚/最长文本，再做界面；不能先摆上去再靠截图补。
 
@@ -521,7 +521,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
    ```
 5. 从候选 ZIP 同步正式服两处 MOD（属主 `pzserver:pzserver`），回读 `mod.info` 与哈希；使用固定原话 `AGENTS: 正式服 0 人在线自动发布授权` 取重启令牌，再单独执行 `sudo systemctl restart projectzomboid`。
 6. 五条验收：`SERVER STARTED`、日志出现 `mod "MyZombieTweaks"` 覆盖项、0 checksum、`server tuning active (<版本>)`、两处 `modversion`；任一失败立即从备份回滚并报 `BLOCKED`。
-7. 验收通过后同步 NAS live 三处（目录用 `mv live live.old-<UTC>` → `mv staging live`，不要用 `rename` 覆盖非空目录；旧 ZIP 先移走），`pz_publish.py check` 全绿，`pz_publish.py publish --prune` 只留最新 1 个正式 ZIP；清空 `发布候选/`，报告“只剩用户运行 `安装或更新MyZombieTweaks.cmd`”。
+7. 验收通过后同步 NAS live 三处（目录用 `mv live live.old-<UTC>` → `mv staging live`，不要用 `rename` 覆盖非空目录；旧 ZIP 先移走），`pz_publish.py check` 全绿，`pz_publish.py publish --prune` 只留最新 1 个正式 ZIP；清空 `发布候选/`，报告“只剩用户运行 `安装或更新MyZombieTweaks.cmd`”。发布完成后回读 `配置备份/mod加载顺序.txt`：`MyZombieTweaks` 唯一且末尾、`PZOptimizationChinese` 不在；安装后再回读本机 `default.txt` 验证同一组不变量。
 
 **`STAGING_ONLY`（正式服 >0 人）**
 - 只把候选 Lua/jar/ZIP 写入 `模组发布/发布候选/`，逐文件 SHA-256 + `mod.info` 回读；live 三处和正式服进程都不动。
@@ -531,6 +531,12 @@ local text = getText("ContextMenu_VHSQueue_Start")
 **`BLOCKED`**
 - review hard finding、版本/CHANGELOG 未补、备份/RCON/验收失败、人数读数不可信：停止并报告，不得用自动发布绕过。
 - standing authorization 只授权 0 人时的正常发布路径，不授权跳过任何 hard gate。
+
+### 7.8 漏项复盘（强制）
+
+- 任何漏同步、漏检查或“以为已经处理”的项，先回读实际目标确认症状，再同时修 **共享源 → 安装脚本 → 本机/服务端目标**；只改目标或只补文字说明不算修复。
+- 能给脚本加断言的，必须加可执行断言或回归测试；例如 `default.txt` 必须只含一个 `MyZombieTweaks` 且位于末尾，`PZOptimizationChinese` 等仅服务端项不得出现，内容需与 `配置备份/mod加载顺序.txt` 一致。
+- 复盘记录至少包含：症状、根因、修复点、回读命令与输出、未覆盖边界。不能以“已处理”替代证据。
 
 ---
 
