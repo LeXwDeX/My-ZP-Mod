@@ -1,4 +1,4 @@
--- Regression tests for 0.3.14 floor-drop deduplication, open floor-bag
+-- Regression tests for 0.3.15 floor-drop deduplication, open floor-bag
 -- resolution, 2-phase findBag around 4,300-item bags, and YAII no-op resync.
 -- Simulate Kahlua where global next() does not exist.
 local _orig_next = _G.next

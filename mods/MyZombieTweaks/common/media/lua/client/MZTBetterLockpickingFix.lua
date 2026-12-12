@@ -11,7 +11,7 @@ if isServer and isServer() then
     return
 end
 
-local FIX_VERSION = "0.3.14"
+local FIX_VERSION = "0.3.15"
 local CMD_MODULE = "MZTBetterLockpicking"
 
 local WINDOW_WIDTH = 340
