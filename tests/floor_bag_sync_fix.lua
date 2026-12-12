@@ -92,14 +92,18 @@ local function makeContainer(kind, containingItem)
     function c:AddItem(item)
         self.items[item:getID()] = item
         self.itemList[#self.itemList + 1] = item
+        return item
     end
     function c:DoAddItemBlind(item) self:AddItem(item) end
     function c:DoRemoveItem(item)
-        self.items[item:getID()] = nil
         for i = #self.itemList, 1, -1 do
             if self.itemList[i] == item then
                 table.remove(self.itemList, i)
-                break
+                self.items[item:getID()] = nil
+                if self.itemIndex then
+                    self.itemIndex[item:getID()] = nil
+                end
+                return
             end
         end
     end
@@ -259,6 +263,18 @@ assert(healResync.force == true, "partial/zero move must set force=true")
 assert(healResync.removedBags and #healResync.removedBags == 1, "stale bag ID must be reported for client removal")
 assert(healResync.removedBags[1].bagId == 1135969575 and healResync.removedBags[1].ids[1] == 925956768)
 
+-- Test 2b: Unknown bag + floor destination must NOT reach YAII, which would
+-- find the already-dropped item on the floor and duplicate it.
+dispatch("YAIITransfer", "batch", player, {
+    src = "bag:999999999",
+    dest = "floor:12026:2212:0",
+    itemIds = "925956768",
+})
+assert(yaiiCalls == 0, "unresolved bag -> floor must not delegate to YAII")
+assert(#floorDrops == 1, "unresolved bag must not duplicate the floor item")
+assert(#serverCommands == 3, "unresolved bag must force a client resync")
+assert(serverCommands[3].args.force == true, "unresolved bag resync must set force=true")
+
 -- Test 3: Favorite item must NOT be dropped to floor
 local favItem = makeItem(925956769, "Misc", nil)
 favItem.favorite = true
@@ -305,20 +321,26 @@ Events = {
 floorBagInv:AddItem(propaneTank)
 assert(floorBagInv:getItemById(925956768) == propaneTank)
 local beforeDirty = floorBagInv.dirtyCount
+local bagPaneRefreshes = 0
 
 local lootPage = {
     visible = true,
-    inventoryPane = { inventory = floorBagInv, refreshContainer = function() end },
+    inventoryPane = {
+        inventory = floorBagInv,
+        refreshContainer = function() bagPaneRefreshes = bagPaneRefreshes + 1 end,
+    },
     backpacks = { { inventory = floorBagInv } },
     getIsVisible = function(self) return self.visible end,
-    refreshBackpacks = function() end,
+    refreshCount = 0,
+    refreshBackpacks = function(self) self.refreshCount = self.refreshCount + 1 end,
 }
 local invPage = {
     visible = true,
     inventoryPane = { inventory = playerInv, refreshContainer = function() end },
     backpacks = {},
     getIsVisible = function(self) return self.visible end,
-    refreshBackpacks = function() end,
+    refreshCount = 0,
+    refreshBackpacks = function(self) self.refreshCount = self.refreshCount + 1 end,
 }
 function getPlayerLoot() return lootPage end
 function getPlayerInventory() return invPage end
@@ -333,7 +355,25 @@ clientRecv("MyZombieTweaks", "containerResync", {
     removedBags = { { bagId = 1135969575, ids = { 925956768 } } },
 })
 assert(floorBagInv:getItemById(925956768) == nil, "open floor bag must remove ghost item")
+assert(bagPaneRefreshes == 1, "open bag pane must re-enumerate its item list")
 assert(floorBagInv.dirtyCount == beforeDirty + 1, "applyRemovedBags must call setDrawDirty(true)")
+assert(tickCb == nil, "bags-only resync must not schedule a full pane rebuild")
+assert(lootPage.refreshCount == 0 and invPage.refreshCount == 0,
+    "bags-only resync must not call refreshBackpacks")
+
+-- H3 regression: if the in-place pane refresh throws, the ghost must still be
+-- healed by falling back to the settled full rebuild instead of returning early.
+floorBagInv:AddItem(propaneTank)
+lootPage.inventoryPane.inventory = floorBagInv
+lootPage.inventoryPane.refreshContainer = function() error("forced refresh failure") end
+tickCb = nil
+clientRecv("MyZombieTweaks", "containerResync", {
+    playerId = 7,
+    force = false,
+    removedBags = { { bagId = 1135969575, ids = { 925956768 } } },
+})
+assert(floorBagInv:getItemById(925956768) == nil, "failed pane refresh must still remove ghost")
+assert(tickCb ~= nil, "failed pane refresh must fall back to full rebuild")
 
 -- Also verify world-object fallback when the floor bag is NOT even open in loot pane!
 floorBagInv:AddItem(propaneTank)
@@ -353,6 +393,28 @@ local beforeSync = floorBagInv.syncCount
 tickCb()
 assert(floorBagInv.syncCount == beforeSync + 1, "requestBagSync must also find floor bag via worldObjects")
 
-print("FLOOR_BAG_SYNC_FIX_TEST_OK: floor drop dedup, ghost heal, 2-phase findBag, open/world floor bag resolve, YAII noop force")
+-- H3 nested-item regression: getItemById is recursive, but DoRemoveItem only
+-- removes a direct child. A recursive hit must not be reported as removed.
+local originalGetById = floorBagInv.getItemById
+local nested = makeItem(925956771, "Misc", nil)
+floorBagInv.nested = nested
+floorBagInv.getItemById = function(self, id)
+    if id == 925956771 then
+        return nested
+    end
+    return originalGetById(self, id)
+end
+lootPage.inventoryPane.inventory = makeContainer("floor", nil)
+local beforeNestedDirty = floorBagInv.dirtyCount
+clientRecv("MyZombieTweaks", "containerResync", {
+    playerId = 7,
+    force = false,
+    removedBags = { { bagId = 1135969575, ids = { 925956771 } } },
+})
+assert(floorBagInv.nested == nested, "nested item must not be falsely removed")
+assert(floorBagInv.dirtyCount == beforeNestedDirty,
+    "non-direct removal must not be reported as healed")
+
+print("FLOOR_BAG_SYNC_FIX_TEST_OK: floor drop dedup, ghost heal, 2-phase findBag, open/world floor bag resolve, nested no-op guard, YAII noop force")
 
 _G.next = _orig_next

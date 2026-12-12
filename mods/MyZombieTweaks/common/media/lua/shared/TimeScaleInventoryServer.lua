@@ -7,6 +7,10 @@ require "MZTWorldContainerSync"
 
 local MODULE = "MyZombieTweaks"
 local BATCH_SIZE = 16
+-- Building an id index costs two Java calls per container item. For very small
+-- batches a single getItemById scan is cheaper; use the index only when it
+-- amortizes.
+local ITEM_INDEX_THRESHOLD = 8
 -- Search limits for the fallback resolver. A bag destination that YAII cannot
 -- decode triggers a bounded scan only; the budget keeps a pathological or
 -- ghost container from stalling the server tick.
@@ -82,6 +86,7 @@ local function queuePacket(groups, container, item)
 end
 
 local function sendPackets(groups, sendOne, sendMany)
+    local failed = 0
     for _, group in ipairs(groups) do
         local items = group.items
         for first = 1, #items, BATCH_SIZE do
@@ -102,12 +107,14 @@ local function sendPackets(groups, sendOne, sendMany)
                 for i = first, last do
                     local ok, err = pcall(sendOne, group.container, items[i])
                     if not ok then
+                        failed = failed + 1
                         print("[MyZombieTweaks:Inventory] item packet failed: " .. tostring(err))
                     end
                 end
             end
         end
     end
+    return failed
 end
 
 local function requestedItems(raw)
@@ -184,6 +191,79 @@ local function itemByIdDeep(ctx, container, itemId, depth)
         end
     end
     return nil
+end
+
+-- Batch paths must not call the Java O(n) getItemById/contains once per
+-- requested item: a 4,300-item bag times a 489-item batch is millions of
+-- element comparisons. Index direct children once; IDs the index did not see
+-- still use the existing getItemById lookup so nested/edge cases keep working.
+local function buildItemIndex(container)
+    local index = {}
+    if not container or not container.getItems then
+        return index
+    end
+    local okItems, items = pcall(function() return container:getItems() end)
+    if not okItems or not items then
+        return index
+    end
+    local count = items:size()
+    for i = 0, count - 1 do
+        local item = items:get(i)
+        if item and item.getID then
+            local okId, id = pcall(function() return item:getID() end)
+            if okId and id and index[id] == nil then
+                index[id] = item
+            end
+        end
+    end
+    return index
+end
+
+local function findDirectItem(src, index, itemId)
+    local item = index and index[itemId] or nil
+    if item then
+        return item, true
+    end
+    local okItem, found = pcall(function() return src:getItemById(itemId) end)
+    if okItem and found then
+        return found, false
+    end
+    return nil, false
+end
+
+local function indexForBatch(container, ids)
+    local count = 0
+    for _ in pairs(ids) do
+        count = count + 1
+    end
+    if count < ITEM_INDEX_THRESHOLD then
+        return nil
+    end
+    return buildItemIndex(container)
+end
+
+-- DoRemoveItem returns void. Compare the item count instead of calling the
+-- O(n) contains() after every removal; fall back to contains() only when the
+-- container cannot report a size.
+local function removeSourceItem(src, item)
+    local before = nil
+    local okItems, items = pcall(function() return src:getItems() end)
+    if okItems and items then
+        before = items:size()
+    end
+    src:DoRemoveItem(item)
+    if before then
+        local okAfter, afterItems = pcall(function() return src:getItems() end)
+        if okAfter and afterItems then
+            if afterItems:size() >= before then
+                error("source did not release item")
+            end
+        elseif src:contains(item) then
+            error("source did not release item")
+        end
+    elseif src:contains(item) then
+        error("source did not release item")
+    end
 end
 
 -- A vehicle part container (and some object containers) is itself the "bag":
@@ -696,26 +776,27 @@ local function dropItemsToFloor(player, src, dropSquare, ids)
     local items = {}
     local missingIds = {}
     local movedItems = {}
+    local index = indexForBatch(src, ids)
     for itemId in pairs(ids) do
-        local okItem, item = pcall(function() return src:getItemById(itemId) end)
-        if okItem and item then
-            local okContained, contained = pcall(function() return src:contains(item) end)
-            if not okContained or contained then
-                local hasWorld = false
-                if item.getWorldItem then
-                    local okWorld, worldItem = pcall(function() return item:getWorldItem() end)
-                    hasWorld = okWorld and worldItem ~= nil
-                end
-                local isFav = false
-                if item.isFavorite then
-                    local okFav, fav = pcall(function() return item:isFavorite() end)
-                    isFav = okFav and fav == true
-                end
-                if not hasWorld and not isFav then
-                    items[#items + 1] = item
-                end
-            else
-                missingIds[#missingIds + 1] = itemId
+        local item, direct = findDirectItem(src, index, itemId)
+        local contained = true
+        if item and not direct then
+            local okContained, value = pcall(function() return src:contains(item) end)
+            contained = (not okContained) or (value and true) or false
+        end
+        if item and contained then
+            local hasWorld = false
+            if item.getWorldItem then
+                local okWorld, worldItem = pcall(function() return item:getWorldItem() end)
+                hasWorld = okWorld and worldItem ~= nil
+            end
+            local isFav = false
+            if item.isFavorite then
+                local okFav, fav = pcall(function() return item:isFavorite() end)
+                isFav = okFav and fav == true
+            end
+            if not hasWorld and not isFav then
+                items[#items + 1] = item
             end
         else
             missingIds[#missingIds + 1] = itemId
@@ -747,21 +828,22 @@ local function moveItems(player, src, dest, ids)
     local items = {}
     local missingIds = {}
     local movedItems = {}
+    local index = indexForBatch(src, ids)
     for itemId in pairs(ids) do
-        local okItem, item = pcall(function() return src:getItemById(itemId) end)
-        if okItem and item then
-            local okContained, contained = pcall(function() return src:contains(item) end)
-            if not okContained or contained then
-                items[#items + 1] = item
-            else
-                missingIds[#missingIds + 1] = itemId
-            end
+        local item, direct = findDirectItem(src, index, itemId)
+        local contained = true
+        if item and not direct then
+            local okContained, value = pcall(function() return src:contains(item) end)
+            contained = (not okContained) or (value and true) or false
+        end
+        if item and contained then
+            items[#items + 1] = item
         else
             missingIds[#missingIds + 1] = itemId
         end
     end
     if #items == 0 then
-        return 0, movedItems, missingIds
+        return 0, movedItems, missingIds, false
     end
 
     local valid = {}
@@ -773,25 +855,40 @@ local function moveItems(player, src, dest, ids)
         end
     end
     if #valid == 0 then
-        return 0, movedItems, missingIds
+        return 0, movedItems, missingIds, false
     end
 
     local moved = 0
+    local merged = false
     for _, item in ipairs(valid) do
         local removed = false
         local added = false
         local ok, err = pcall(function()
-            src:DoRemoveItem(item)
-            if src:contains(item) then
-                error("source did not release item")
-            end
+            removeSourceItem(src, item)
             removed = true
             sendRemoveItemFromContainer(src, item)
-            local addOk, addErr = pcall(function() dest:AddItem(item) end)
+            local addOk, addResult = pcall(function() return dest:AddItem(item) end)
             if not addOk then
-                error(addErr)
+                error(addResult)
+            end
+            -- AddItem returns the item it accepted. A nil result means the
+            -- destination rejected it (null/illegal); a different object means
+            -- the destination already had this ID and did not accept this
+            -- object. Both must roll back instead of reporting a successful
+            -- move that deleted the source item.
+            if addResult == nil or addResult ~= item then
+                error("destination rejected item")
             end
             added = true
+            if item.getContainer then
+                local okContainer, actual = pcall(function() return item:getContainer() end)
+                if okContainer and actual ~= dest then
+                    -- Defensive: a custom container may report a different
+                    -- parent after accepting the item. Resync the destination
+                    -- pane rather than trusting the add packet.
+                    merged = true
+                end
+            end
             sendAddItemToContainer(dest, item)
             if player:getInventory() ~= dest then
                 ISTransferAction:removeItemOnCharacter(player, item)
@@ -802,14 +899,18 @@ local function moveItems(player, src, dest, ids)
             -- containers, full/forbidden destinations, stack edge cases).
             -- Put the item back before aborting so it cannot disappear.
             if removed and not added then
-                local restored = pcall(function()
+                local restoreOk, restoreResult = pcall(function()
                     if not src:contains(item) then
-                        src:AddItem(item)
+                        local back = src:AddItem(item)
+                        if back ~= item then
+                            return false
+                        end
                         sendAddItemToContainer(src, item)
                     end
+                    return true
                 end)
-                if not restored then
-                    logLimited("move-rollback", "failed to restore item " .. tostring(item:getID()))
+                if not restoreOk or restoreResult ~= true then
+                    logLimited("move-rollback-failed", "failed to restore item " .. tostring(item:getID()))
                 end
             end
             logLimited("move-failed", "move failed for item " .. tostring(item:getID()) .. ": " .. tostring(err))
@@ -818,10 +919,16 @@ local function moveItems(player, src, dest, ids)
         moved = moved + 1
         movedItems[#movedItems + 1] = item
     end
-    return moved, movedItems, missingIds
+    return moved, movedItems, missingIds, merged
 end
 
 local function resyncPlayers(player, removedBags, force, movedContainers)
+    -- Explicit add/remove packets already keep every visible pane correct for a
+    -- fully successful batch. Only resync when a bag needs a local ghost
+    -- removal, a container moved, or the server is unsure about the result.
+    if not force and #(removedBags or {}) == 0 and #(movedContainers or {}) == 0 then
+        return
+    end
     local players = getOnlinePlayers and getOnlinePlayers() or nil
     if not players then
         sendServerCommand(player, MODULE, "containerResync", { playerId = player:getOnlineID(), removedBags = removedBags, containers = movedContainers, force = force and true or false })
@@ -991,9 +1098,10 @@ local function handleBatch(handler, module, command, player, args)
                 return handler(module, command, player, args)
             end
             if not src then
+                -- Never delegate an unresolved bag: YAII would fall back to
+                -- finding the same item on the floor and drop it a second time.
                 uncertain = true
-                delegated = true
-                return handler(module, command, player, args)
+                return true
             end
             srcResolved = src
             local dropSquare = resolveFloorDropSquare(player, args.dest)
@@ -1004,6 +1112,10 @@ local function handleBatch(handler, module, command, player, args)
             local moved, movedItems, missing = dropItemsToFloor(player, src, dropSquare, ids)
             missingFromSrc = missing
             if moved < requested then
+                uncertain = true
+            elseif moved > 0 and not srcBagId then
+                -- Non-bag sources have no removedBags entry; a floor stack
+                -- merge can otherwise leave the destination pane stale.
                 uncertain = true
             end
             recordMovedContainers(movedItems, movedContainers)
@@ -1036,9 +1148,9 @@ local function handleBatch(handler, module, command, player, args)
         end
 
         srcResolved = src
-        local moved, movedItems, missing = moveItems(player, src, dest, ids)
+        local moved, movedItems, missing, merged = moveItems(player, src, dest, ids)
         missingFromSrc = missing
-        if moved < requested then
+        if moved < requested or merged then
             uncertain = true
         end
         recordMovedContainers(movedItems, movedContainers)
@@ -1056,12 +1168,22 @@ local function handleBatch(handler, module, command, player, args)
 
     -- Forward packets for completed moves even if a later item in the batch
     -- failed. Remove from the old container before adding to the new one.
-    sendPackets(removals, removeOne, sendRemoveItemsFromContainer)
-    sendPackets(additions, addOne, sendAddItemsToContainer)
+    local removeFailures = sendPackets(removals, removeOne, sendRemoveItemsFromContainer)
+    local addFailures = sendPackets(additions, addOne, sendAddItemsToContainer)
+    if removeFailures + addFailures > 0 then
+        uncertain = true
+    end
 
-    -- Always resync: stack merges and skipped/no-op batches send no packets for
-    -- the requested IDs, leaving every open loot pane with stale item IDs. The
-    -- actor and nearby players must rebuild their containers even when moved=0.
+    -- A successful move that produced no packets (for example a stack merge
+    -- consumed the requested item) still leaves the client list stale. Treat
+    -- that as uncertain so the pane is rebuilt.
+    if ok and not delegated and #removals == 0 and #additions == 0 then
+        uncertain = true
+    end
+
+    -- Resync when the server is unsure, when a bag container lost items, or
+    -- when a container moved. Fully successful batches with explicit packets
+    -- and no bag/container bookkeeping do not need a pane rebuild.
     -- Also report which bag containers lost items: GameServer drops remove
     -- packets for bag containers with no parent/world object, so clients need
     -- to delete those IDs from the matching bag themselves.

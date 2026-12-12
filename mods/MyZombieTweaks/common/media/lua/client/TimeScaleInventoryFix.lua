@@ -200,39 +200,6 @@ local function requestBagSync(playerNum, bagIds)
     end
 end
 
--- Server-side GameServer drops RemoveInventoryItemFromContainer packets when the
--- source is a bag with no parent/world object (vehicle trunk cooler, nested
--- bag, or ground bag in transition). The bag keeps a ghost item locally, so
--- every later drag uses a stale ID. Delete the moved IDs from the matching bag
--- on the client and mark it dirty before rebuilding the panes.
-local function applyRemovedBags(playerNum, removedBags)
-    if type(removedBags) ~= "table" then
-        return
-    end
-    for _, entry in ipairs(removedBags) do
-        local bagId = tonumber(entry.bagId) or entry.bagId
-        local inv = resolveBagContainer(playerNum, bagId)
-        if inv then
-            local removedAny = false
-            for _, id in ipairs(entry.ids or {}) do
-                local item = inv:getItemById(tonumber(id) or id)
-                if item then
-                    inv:DoRemoveItem(item)
-                    removedAny = true
-                end
-            end
-            if removedAny and inv.setDrawDirty then
-                pcall(function() inv:setDrawDirty(true) end)
-            end
-        end
-    end
-end
-
-local function matchesPlayer(playerNum, refresh)
-    local player = getSpecificPlayer(playerNum)
-    return player and player:getOnlineID() == refresh.playerId
-end
-
 -- ProximityInventory / CleanUI merge panes are synthetic containers. A normal
 -- single-item drag can be accepted by the server while the merge pane keeps
 -- the old row until the next full inventory rebuild. Refresh the panes after
@@ -245,6 +212,170 @@ local function usesSyntheticPane(playerNum)
     end
     local kind = inv:getType()
     return kind == "proxInv" or kind == "local"
+end
+
+local function refreshVisibleBagPane(playerNum, inv, bagId, includePlayerInventory)
+    local playerPage = getPlayerInventory and getPlayerInventory(playerNum) or nil
+    local lootPage = getPlayerLoot and getPlayerLoot(playerNum) or nil
+    local pages = {}
+    if playerPage then pages[#pages + 1] = playerPage end
+    if lootPage then pages[#pages + 1] = lootPage end
+    local refreshed = 0
+    local failed = false
+    for _, page in ipairs(pages) do
+        local pane = page and page.inventoryPane
+        local showsBag = pane and pane.inventory == inv
+        if not showsBag and pane and pane.inventory and bagId and containerMatchesBagId then
+            local okMatch, matches = pcall(function()
+                return containerMatchesBagId(pane.inventory, bagId)
+            end)
+            showsBag = okMatch and matches and true or false
+        end
+        local playerRowChanged = includePlayerInventory and page == playerPage
+        if pane and (showsBag or playerRowChanged) then
+            if pane.refreshContainer then
+                local ok = pcall(function() pane:refreshContainer() end)
+                if ok then
+                    refreshed = refreshed + 1
+                else
+                    failed = true
+                end
+            else
+                failed = true
+            end
+        end
+    end
+    return refreshed, failed
+end
+
+-- DoRemoveItem returns void and silently no-ops for an item that is not a
+-- direct child (getItemById is recursive). Treat "no size decrease" as a
+-- failed removal so the caller falls back to a full rebuild instead of
+-- reporting a ghost row as healed.
+local function removeDirectItem(container, item)
+    if not container or not item then
+        return false
+    end
+    local before = nil
+    local okItems, items = pcall(function() return container:getItems() end)
+    if okItems and items then
+        before = items:size()
+    end
+    local okRemove = pcall(function() container:DoRemoveItem(item) end)
+    if not okRemove then
+        return false
+    end
+    if before then
+        local okAfter, afterItems = pcall(function() return container:getItems() end)
+        if okAfter and afterItems then
+            return afterItems:size() < before
+        end
+    end
+    if item.getContainer then
+        local okContainer, actual = pcall(function() return item:getContainer() end)
+        if okContainer and actual and actual ~= container then
+            return false
+        end
+    end
+    if container.contains then
+        local okContains, contains = pcall(function() return container:contains(item) end)
+        if okContains then
+            return not contains
+        end
+    end
+    return false
+end
+
+-- Server-side GameServer drops RemoveInventoryItemFromContainer packets when the
+-- source is a bag with no parent/world object (vehicle trunk cooler, nested
+-- bag, or ground bag in transition). The bag keeps a ghost item locally, so
+-- every later drag uses a stale ID. Delete the moved IDs from the matching bag
+-- on the client and refresh only the pane currently showing that bag.
+local function applyRemovedBags(playerNum, removedBags)
+    if type(removedBags) ~= "table" then
+        return false, false
+    end
+    local removedAny = false
+    local unresolved = false
+    local resolved = {}
+    for _, entry in ipairs(removedBags) do
+        local bagId = tonumber(entry.bagId) or entry.bagId
+        local inv = resolveBagContainer(playerNum, bagId)
+        if not inv then
+            unresolved = true
+        else
+            resolved[#resolved + 1] = { inv = inv, bagId = bagId }
+            -- Build one direct-item index instead of a linear getItemById for
+            -- every ID in the batch. DoRemoveItem itself remains per item.
+            local index = {}
+            local okItems, items = pcall(function() return inv:getItems() end)
+            local indexed = okItems and items ~= nil
+            if indexed then
+                for i = 0, items:size() - 1 do
+                    local item = items:get(i)
+                    if item and item.getID then
+                        local okId, id = pcall(function() return item:getID() end)
+                        if okId and id and index[id] == nil then
+                            index[id] = item
+                        end
+                    end
+                end
+            end
+            for _, rawId in ipairs(entry.ids or {}) do
+                local id = tonumber(rawId) or rawId
+                local item = index[id]
+                -- The index handles the common case in one pass. Fall back only
+                -- for IDs missing from it: stale ghost IDs (and test doubles
+                -- whose getItems is incomplete) still need the old lookup.
+                if not item and inv.getItemById then
+                    local okItem, found = pcall(function() return inv:getItemById(id) end)
+                    if okItem then
+                        item = found
+                    else
+                        unresolved = true
+                    end
+                end
+                if item then
+                    if removeDirectItem(inv, item) then
+                        index[id] = nil
+                        removedAny = true
+                    else
+                        unresolved = true
+                    end
+                end
+            end
+            if removedAny and inv.setDrawDirty then
+                pcall(function() inv:setDrawDirty(true) end)
+            end
+        end
+    end
+    if removedAny then
+        -- The selected pane re-enumerates from the container; marking the
+        -- container dirty alone would leave an open bag drawing ghost rows.
+        local refreshedAny = false
+        for _, entry in ipairs(resolved) do
+            local refreshed, refreshFailed = refreshVisibleBagPane(
+                playerNum, entry.inv, entry.bagId, false)
+            if refreshed > 0 then
+                refreshedAny = true
+            end
+            if refreshFailed then
+                unresolved = true
+            end
+        end
+        if usesSyntheticPane(playerNum) and not refreshedAny then
+            -- ProximityInventory/CleanUI merge panes do not expose the bag
+            -- container directly; a zero refresh here means the synthetic
+            -- pane still holds stale rows.
+            unresolved = true
+        end
+    end
+    return removedAny, unresolved
+end
+
+local function matchesPlayer(playerNum, refresh)
+    local player = getSpecificPlayer(playerNum)
+    return player and player:getOnlineID() == refresh.playerId
 end
 
 local function isSyntheticContainer(container)
@@ -386,7 +517,16 @@ Events.OnServerCommand.Add(function(module, command, args)
     for playerNum = 0, getNumActivePlayers() - 1 do
         local player = getSpecificPlayer(playerNum)
         if player and player:getOnlineID() == args.playerId then
-            applyRemovedBags(playerNum, args.removedBags)
+            local removedAny, unresolved = applyRemovedBags(playerNum, args.removedBags)
+            if not args.force and not hasContainers and not unresolved then
+                -- The ghost IDs were removed from the matching bag and the
+                -- selected pane was refreshed in place. Do not rebuild every
+                -- backpack row after each successful batch; that full rebuild
+                -- was the frame-stutter source. If a bag could not be resolved,
+                -- fall through to the normal settled resend instead of
+                -- silently leaving the ghost behind.
+                return
+            end
             local refresh = pending[playerNum]
             if not refresh or refresh.playerId ~= args.playerId then
                 refresh = { playerId = args.playerId, force = args.force and true or false, first = true, deadline = tick + MAX_WAIT_TICKS }
