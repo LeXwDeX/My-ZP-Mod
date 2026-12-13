@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.20（2026-12-13）
+
+- 汉化用词：玩家看不懂的两个生硬音译改成直白叫法。
+  - “卡宾枪”（Carbine）→“**短步枪**”：153 条生效文本，含枪名（M1/M2/M4/MK18/L92 等）、弹药（`.30 卡宾枪子弹`）、弹匣、护木/枪托等配件、配方、提示、沙盒选项。同时处理了 `步枪卡宾枪`→`短步枪`、`短卡宾枪`→`短步枪`、落单的 `卡宾`→`短步枪`。英文原文里保留的 `.30 Carbine` 不动。
+  - “宾治 / 水果宾治 / 什果宾治”（Fruit Punch）→“**什锦果汁**”：27 条生效文本（含热带宾治、威利乐园宾治饮、各种整箱/纸箱/木箱变体）；`水果宾治果汁` 合并为 `什锦果汁`，避免“果汁果汁”。
+  - 做法：扫描 vanilla 与已启用 MOD 的最终生效 CN 文本（按 `mod加载顺序.txt` 后者覆盖前者，并以 MZT 自己的文件为准），对含这两个词的 key 在 MZT 的 `Translate/CN` 固定分类文件里写同名覆盖：`ItemName.json` +130、`Recipes.json` +25、`Tooltip.json` +16、`Sandbox.json` +18、`UI.json` +2、`ContextMenu.json` +3、`IG_UI.json` +2（其中 `IGUI_SNT_InsertHint` 是 MZT 自带，原地改）、`Fluids.json` +3。每条写入后 JSON 解析回读，断言不再含旧词。第三方工坊文件不改，对方更新后同名 key 仍由 MZT 覆盖。
+  - 未改：`水果趣饮`（VFX 食物包里的另一个 Fruit Punch 译名）、英文里的 `.30 Carbine`。
+- 测试：新增 `tests/term_overrides.lua`（MZT 的 CN 文件里不再出现旧词；关键物品/液体/菜单名为新叫法）。
+
 ## 0.3.19（2026-12-13）
 
 - 修复：客户端日志里反复出现 `Translator.reportMissingArgumentsFromPastAbuse`（`UnknownFormatConversionException` / `MissingFormatArgumentException`）。

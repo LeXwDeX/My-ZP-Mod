@@ -1,5 +1,8 @@
 {
   "Fluid_Name_SimpleSuppressors_EngineOil": "机油",
   "Fluid_Container_EngineOilBottle": "机油瓶",
-  "Fluid_Container_LargeBucket": "木桶（大）"
+  "Fluid_Container_LargeBucket": "木桶（大）",
+  "Fluid_Name_PIWWPunch": "什锦果汁能量饮",
+  "Fluid_Name_JuiceFruitpunch": "什锦果汁",
+  "Fluid_Container_PIPunchCan": "汽水罐 (什锦果汁能量饮)"
 }

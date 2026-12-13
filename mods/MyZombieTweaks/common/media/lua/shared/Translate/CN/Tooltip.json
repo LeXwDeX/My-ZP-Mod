@@ -35,5 +35,21 @@
     "Tooltip_UnifiedCarts_RollerBagPack": "带轮旅行包，拉把手收回，用肩带背在背上。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或侧提。",
     "Tooltip_UnifiedCarts_RollerBagGreenPack": "带轮旅行包，拉把手收回，用肩带背在背上。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或侧提。",
     "Tooltip_UnifiedCarts_RollerBagPurpleCarried": "带轮旅行包，拉把手收回，单手握侧把手提行。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或背携。",
-    "Tooltip_UnifiedCarts_RollerBagBlueCarried": "带轮旅行包，拉把手收回，单手握侧把手提行。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或背携。"
+    "Tooltip_UnifiedCarts_RollerBagBlueCarried": "带轮旅行包，拉把手收回，单手握侧把手提行。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或背携。",
+    "Tooltip_AR15": "5.56半自动短步枪",
+    "Tooltip_M9Bayo": "适用于 M16A2, 柯尔特M723, M870, M590, AR- 15, AR- 15短步枪, 和AR- 180.",
+    "Tooltip_HoneyBadger": "5.56可切换射击模式的短步枪, 集成式消音",
+    "Tooltip_CharliesAngel": "5.56可切换射击模式的短步枪<br>安息吧 <3",
+    "Tooltip_Recipe_Produce30Carbine": "使用子弹压床组装.30短步枪弹",
+    "Tooltip_M4Bayo": "适用于M1短步枪.",
+    "Tooltip_Recipe_Make30Carbine": "组装.30短步枪弹 (又名7.62x33mm) - 1942年",
+    "Tooltip_item_M4": "柯尔特 Model 779 — 1987 年被海军陆战队采用的 M16A2 短步枪型号. <br>非常稀有, 仅配发给需要轻型短步枪的特种部队使用. <br>与 M16A2 一样采用三发点射.",
+    "Tooltip_XA_XA_30CarbineBox": ".30短步枪弹 (整盒, 30发)",
+    "Tooltip_item_AKKS": "带有折叠枪托的卡拉什尼科夫自动短步枪.<br>由保加利亚授权生产的AKMS.<br>生产从60年代中期持续至苏联解体.",
+    "Tooltip_XA_XA_M1_Mag": "口径: .30短步枪 | 容量: 15 | 适配: 春田M1半自动步枪",
+    "Tooltip_SKS56": "7.62x39半自动短步枪",
+    "Tooltip_XA_XA_30CarbineCase": ".30短步枪弹 (整箱, 360发)",
+    "Tooltip_XA_XA_M1": "口径: .30短步枪 | 弹匣: 春田M1半自动步枪弹匣15发 (.30短步枪)",
+    "Tooltip_item_XM177E2": "一款配备 14.5 英寸枪管的 M16A1 短步枪. <br>虽然从未被美军正式列装, 但它仍被特种部队和美国陆军游骑兵所采用.",
+    "Tooltip_ColtCommando": "5.56可切换射击模式的短步枪"
 }

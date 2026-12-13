@@ -131,5 +131,7 @@
     "UI_PZOptZH_Label_voxelLightSkyDecayPct": "体素光照：日光进入室内的距离（%%）",
     "UI_PZOptZH_Why_uiVerify_cpu": "每个保留窗口的读取项（Lua 字段、游戏取值函数和鼠标状态）每帧都会重新检查，只立即重绘发生变化的窗口。例如 240 FPS 时，物品栏中包含 200 件物品的堆叠会占用 1.8%%–2.3%% 的帧时间。",
     "UI_PZOptZH_Why_voronoiFast_cores": "噪声占八个地图加载线程工作的89 %%。",
-    "UI_PZOptZH_Why_emitterParamSkip_cpu": "在路易斯维尔大军中，每僵尸的步伐材料行走和房间查找占游戏讨论的1.6 %%。"
+    "UI_PZOptZH_Why_emitterParamSkip_cpu": "在路易斯维尔大军中，每僵尸的步伐材料行走和房间查找占游戏讨论的1.6 %%。",
+    "UI_trait_specialops_loadoutcarbine": "装备配置: 短步枪",
+    "UI_trait_specialops_loadoutparatrooper_Desc": "开局携带短步枪套件、绳索、背包和空投区生存装备."
 }

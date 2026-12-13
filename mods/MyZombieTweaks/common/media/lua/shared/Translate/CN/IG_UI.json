@@ -538,7 +538,7 @@
   "IGUI_SNT_TakeWeapon": "取出武器",
   "IGUI_SNT_WeaponMissingLine": "武器缺失：%1（MOD 未加载）",
   "IGUI_SNT_InsertWeapon": "装入武器",
-  "IGUI_SNT_InsertHint": "请携带枪械 MOD 中的步枪、卡宾枪、机枪、狙击枪、霰弹枪或冲锋枪。也可以将其拖入炮塔的容器。",
+  "IGUI_SNT_InsertHint": "请携带枪械 MOD 中的步枪、短步枪、机枪、狙击枪、霰弹枪或冲锋枪。也可以将其拖入炮塔的容器。",
   "IGUI_SNT_WhyVanilla": "原版武器（请使用哨兵炮塔）",
   "IGUI_SNT_WhyPistol": "不支持手枪",
   "IGUI_SNT_WhyLauncher": "不支持发射器",
@@ -1724,5 +1724,6 @@
   "IGUI_SNT_PW_MenuGives": "%1 (%2)",
   "IGUI_SNT_PW_Stored": "%1 / %2 kWh",
   "IGUI_SNT_PW_KWh": "%1 kWh",
-  "IGUI_MZT_SNT_NoLineStart": "，。、；：！？）》」』】”’…"
+  "IGUI_MZT_SNT_NoLineStart": "，。、；：！？）》」』】”’…",
+  "IGUI_TWK_Class_AssaultCarbine": "突击短步枪"
 }
