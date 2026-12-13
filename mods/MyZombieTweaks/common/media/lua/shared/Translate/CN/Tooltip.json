@@ -19,5 +19,7 @@
     "Tooltip_UnifiedCarts_TravoisLoadDogMedium": "拖橇上的中型载物容器，由狗牵引。",
     "Tooltip_UnifiedCarts_TravoisLoadDogLarge": "拖橇上的大型载物容器，由狗牵引。",
     "Tooltip_UnifiedCarts_TravoisLoadDogBodyBag": "拖橇上的尸体袋载具，由狗牵引。",
-    "Tooltip_SimpleSuppressors_EngineOil": "1 升装机油。用「流体 > 转移流体」倒入兼容容器。"
+    "Tooltip_SimpleSuppressors_EngineOil": "1 升装机油。用「流体 > 转移流体」倒入兼容容器。",
+    "Tooltip_BetLockBobbyPin": "用于开锁的工具。需配合螺丝刀使用，并且必须先从开锁杂志中学会开锁技能。",
+    "Tooltip_BetLock_LockpickingMag": "学习开锁的杂志。学会后可以用发夹或撬棍撬开门、窗和车辆。"
 }

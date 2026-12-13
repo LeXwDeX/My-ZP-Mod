@@ -1284,5 +1284,8 @@
   "Base.BucketLargeWood": "木桶（大）",
   "Base.ZArmorWheelChain": "轮胎防滑链",
   "Base.ZArmorPiece": "车辆装甲",
-  "Base.ZArmorRackPiece": "车顶行李架"
+  "Base.ZArmorRackPiece": "车顶行李架",
+    "zReBL.BetLockBobbyPin": "发夹",
+    "zReBL.BetLockHandmadeBobbyPin": "自制发夹",
+    "zReBL.LockpickingMag": "开锁入门杂志"
 }

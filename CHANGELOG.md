@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.17（2026-12-13）
+
+- 汉化：补全 zRe Better Lockpicking（工坊 `3623784989`，mod id `zReBetterLockpickingb42mp`）的中文。
+  - 现象：背包里发夹显示成原始 ID `zReBL.BetLockBobbyPin`，悬停提示的说明行显示成 key `Tooltip_BetLockBobbyPin`。
+  - 根因：该 MOD 只带旧版 `Translate/*/*_CN.txt`（`ItemName_zReBL.X = ...` 写法），B42 只读 JSON，整套文本都没有加载，不止物品名；它自带的 CN 还把发夹译成了“锁器”。
+  - 修复：写入 `Translate/CN` 固定分类文件——`ItemName.json`（`zReBL.BetLockBobbyPin` 发夹、`zReBL.BetLockHandmadeBobbyPin` 自制发夹、`zReBL.LockpickingMag` 开锁入门杂志）、`Tooltip.json`（2 条）、`Recipes.json`（2 条制作发夹）、`UI.json`（33 条开锁界面/难度/警报/提示）、`IG_UI.json`（`IGUI_zreIsReinforced`、`IGUI_perks_Lockpicking`）。key 数量：ItemName 1286→1289、Tooltip 21→23、Recipes 66→68、UI 1→34、IG_UI 425→427，原有 key 未丢。
+  - 不含：`Base.AlarmMag`（原版与该 MOD 脚本里都没有这个物品，是遗留死 key）；CH/EN 未补（CH 此前也只有少量 key，玩家使用 CN）。
+
 ## 0.3.16（2026-12-13）
 
 - 新增运行时汉化层 `MZTL10n`（`shared/MZTL10n.lua` + `client/MZTL10nHook.lua`），并修复书本/杂志/漫画、可搬运物、成品餐的汉化“事后异步替换”：打开容器或联机内容到达时先显示英文名，要等下一次刷新才变中文。

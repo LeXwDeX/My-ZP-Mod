@@ -423,5 +423,7 @@
   "IGUI_ZArmor_ZArmorWindshield_LightSpiked": "带刺轻型前挡风玻璃装甲",
   "IGUI_ZArmor_ZArmorWindshield_LightSpikedRusted": "锈蚀带刺轻型前挡风玻璃装甲",
   "IGUI_ZArmor_ZArmorWindshield_Reinforced": "强化型前挡风玻璃装甲",
-  "IGUI_ZArmor_ZArmorWindshield_ReinforcedRusted": "锈蚀强化型前挡风玻璃装甲"
+  "IGUI_ZArmor_ZArmorWindshield_ReinforcedRusted": "锈蚀强化型前挡风玻璃装甲",
+  "IGUI_perks_Lockpicking": "开锁",
+  "IGUI_zreIsReinforced": "我做不到，这扇门被加固了！"
 }
