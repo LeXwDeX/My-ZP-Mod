@@ -1,4 +1,5 @@
-package.path = "/home/suntao/projects/My-ZP-Mod/mods/MyZombieTweaks/common/media/lua/shared/?.lua;" .. package.path
+local LUA_ROOT = arg[1] or "mods/MyZombieTweaks/common/media/lua"
+package.path = LUA_ROOT .. "/shared/?.lua;" .. package.path
 
 SandboxVars = { MyZombieTweaks = { CombatTuningEnabled = true } }
 Perks = { Reloading = 1 }
@@ -39,7 +40,7 @@ end
 function ISReloadWeaponAction.ejectSpentRounds(self) end
 function ISReloadWeaponAction.getDuration(self) return -1 end
 
-dofile("/home/suntao/projects/My-ZP-Mod/mods/MyZombieTweaks/common/media/lua/shared/MZTCombatTuning.lua")
+dofile(LUA_ROOT .. "/shared/MZTCombatTuning.lua")
 assert(MZT_RELOAD_TIMING_INSTALLED == true, "reload timing hook not installed")
 assert(MZT_RELOAD_XP_INSTALLED == true, "reload XP hook not installed")
 

@@ -39,4 +39,3 @@ bash /srv/mzt-tools/package.sh # 产出 dist/MyZombieTweaks-<版本>.zip
 
 - `git clone git@github.com:...` 会 publickey 失败——key 绑定在 `Host github-my-zp-mod`，必须用别名 URL。
 - `/opt/jdk25` 是 deb 解包，`conf/security/java.security` 原本是指向 `/etc/java-25-openjdk/...` 的悬空软链，已用实体文件替换；重新解包时要重做这一步。
-- `tests/container_overlay_listener.lua`、`tests/inventory_batch_fix.lua`、`tests/reload_timing_xp.lua` 写死了 `/home/suntao/projects/My-ZP-Mod/...`；`tests/world_container_sync.lua` 需要把 lua 根目录作为 `arg[1]` 传入。前者靠软链兼容，后者由 `verify.sh` 自动传参。上游修掉后这两条即可删除。

@@ -1,4 +1,5 @@
-package.path = "/home/suntao/projects/My-ZP-Mod/mods/MyZombieTweaks/common/media/lua/client/?.lua;" .. package.path
+local LUA_ROOT = arg[1] or "mods/MyZombieTweaks/common/media/lua"
+package.path = LUA_ROOT .. "/client/?.lua;" .. package.path
 
 local containerCallbacks = {}
 local refreshCallbacks = {}
@@ -42,7 +43,7 @@ ItemPicker = {
     end,
 }
 
-dofile("/home/suntao/projects/My-ZP-Mod/mods/MyZombieTweaks/common/media/lua/client/MZTContainerOverlayListener.lua")
+dofile(LUA_ROOT .. "/client/MZTContainerOverlayListener.lua")
 
 assert(#containerCallbacks == 1, "container listener not installed")
 assert(#refreshCallbacks == 1, "refresh listener not installed")

@@ -1,4 +1,5 @@
-package.path = "/home/suntao/projects/My-ZP-Mod/mods/MyZombieTweaks/common/media/lua/client/?.lua;/home/suntao/projects/My-ZP-Mod/mods/MyZombieTweaks/common/media/lua/shared/?.lua;" .. package.path
+local LUA_ROOT = arg[1] or "mods/MyZombieTweaks/common/media/lua"
+package.path = LUA_ROOT .. "/client/?.lua;" .. LUA_ROOT .. "/shared/?.lua;" .. package.path
 
 local calls = {}
 isClient = function() return true end
@@ -6,7 +7,7 @@ sendClientCommand = function(...)
     calls[#calls + 1] = { n = select("#", ...), ... }
 end
 
-dofile("/home/suntao/projects/My-ZP-Mod/mods/MyZombieTweaks/common/media/lua/client/MZTInventoryBatchFix.lua")
+dofile(LUA_ROOT .. "/client/MZTInventoryBatchFix.lua")
 assert(type(sendClientCommand) == "function", "wrapper not installed")
 
 -- The three-argument overload used by TimeScaleStats must stay three-argument.
