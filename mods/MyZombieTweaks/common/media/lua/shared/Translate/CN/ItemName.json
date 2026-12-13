@@ -1287,5 +1287,12 @@
   "Base.ZArmorRackPiece": "车顶行李架",
     "zReBL.BetLockBobbyPin": "发夹",
     "zReBL.BetLockHandmadeBobbyPin": "自制发夹",
-    "zReBL.LockpickingMag": "开锁入门杂志"
+    "zReBL.LockpickingMag": "开锁入门杂志",
+  "Base.SNT_UniversalTurret": "通用枪械炮塔",
+  "Base.SNT_DroneMG": "无人机（机枪）",
+  "Base.SNT_DroneTesla": "无人机（特斯拉）",
+  "Base.SNT_DroneBomb": "无人机（炸弹）",
+  "Base.SNT_DroneRepair": "无人机（维修）",
+  "Base.SNT_TeslaTowerKit": "特斯拉塔（已打包）",
+  "Base.SNT_DroneTowerKit": "无人机塔（已打包）"
 }

@@ -66,5 +66,12 @@
     "Make Denim Fabric Roll from Denim clothes": "用牛仔衣物制作蓝色牛仔布卷",
     "ZArmorCutHeavyChain": "剪制轮胎防滑链",
     "BetLockCreateBobbyPin": "制作发夹",
-    "BetLockCreateBobbyPin2": "制作发夹"
+    "BetLockCreateBobbyPin2": "制作发夹",
+    "SNT_CraftUniversalTurret": "建造废车场哨兵炮塔（通用枪械）",
+    "SNT_SpikeBarricade": "废铁尖刺路障",
+    "SNT_SpikeBarricadeDisplay": "废铁尖刺路障",
+    "SNT_CraftDroneMG": "建造无人机（机枪）",
+    "SNT_CraftDroneTesla": "建造无人机（特斯拉）",
+    "SNT_CraftDroneBomb": "建造无人机（炸弹）",
+    "SNT_CraftDroneRepair": "建造无人机（维修）"
 }

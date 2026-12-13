@@ -1,0 +1,523 @@
+-- MyZombieTweaks: Junkyard Sentinel Turrets & Defense Systems (SentinelTurrets) client compatibility fix.
+-- 1) The main window (SNSNetWindow) becomes drag-resizable (grow only: the Networks tab uses fixed layout);
+--    the other tab panels and the close button follow the window size; the last size is kept for the session.
+-- 2) Build tab: the list was drawing (and running B.check, which scans the whole inventory) for EVERY recipe
+--    on EVERY frame -> severe FPS drop. Row checks are now cached, budgeted per frame and skipped off-screen.
+-- 3) Build tab: font-aware row/detail layout (no overlap with big fonts) and a wrap that also breaks CJK text
+--    (upstream wraps only at spaces, so Chinese descriptions ran out of the panel).
+-- Chinese text lives in Translate/CN/IG_UI.json (IGUI_MZT_SNT_*); no Chinese in this file.
+
+if isServer and isServer() then
+    return
+end
+
+local FIX_VERSION = "0.3.18"
+
+local M = _G.MZTSentinelTurretsFix or {}
+_G.MZTSentinelTurretsFix = M
+M.VERSION = FIX_VERSION
+
+local floor, max, min = math.floor, math.max, math.min
+
+local CHECK_TTL_MS = 1500
+local CHECK_BUDGET = 2
+local WRAP_CACHE_MAX = 300
+local LIST_W_MIN, LIST_W_MAX = 300, 440
+local PANEL_BOTTOM = 54
+
+local function T(k, ...)
+    return getText(k, ...)
+end
+
+local function fontH(font)
+    local tm = getTextManager()
+    return tm:getFontHeight(font)
+end
+
+local function measure(font, text)
+    return getTextManager():MeasureStringX(font, text)
+end
+
+-- ---------------------------------------------------------------------------
+-- text helpers
+-- ---------------------------------------------------------------------------
+local wrapCache, wrapCount = {}, 0
+local noStart = nil
+
+local function noStartSet()
+    if noStart then
+        return noStart
+    end
+    noStart = {}
+    local list = T("IGUI_MZT_SNT_NoLineStart")
+    if type(list) == "string" and list ~= "IGUI_MZT_SNT_NoLineStart" then
+        for i = 1, #list do
+            noStart[list:sub(i, i)] = true
+        end
+    end
+    return noStart
+end
+
+-- units: an ASCII word stays whole, every other character (CJK) is its own unit
+local function splitUnits(text)
+    local units = {}
+    local word, spaceBefore = nil, false
+    local function flush()
+        if word then
+            units[#units + 1] = { s = word, sp = spaceBefore }
+            word, spaceBefore = nil, false
+        end
+    end
+    for i = 1, #text do
+        local c = text:sub(i, i)
+        if c:find("^%s") then
+            flush()
+            spaceBefore = true
+        elseif c:find("^[%w%p]") then
+            word = (word or "") .. c
+        else
+            flush()
+            units[#units + 1] = { s = c, sp = spaceBefore }
+            spaceBefore = false
+        end
+    end
+    flush()
+    return units
+end
+
+function M.wrap(font, text, w)
+    text = tostring(text)
+    local key = tostring(font) .. "|" .. tostring(w) .. "|" .. text
+    local hit = wrapCache[key]
+    if hit then
+        return hit
+    end
+    local lines, cur = {}, ""
+    local ns = noStartSet()
+    for _, u in ipairs(splitUnits(text)) do
+        local try = cur
+        if cur ~= "" and u.sp then
+            try = try .. " "
+        end
+        try = try .. u.s
+        if cur ~= "" and measure(font, try) > w and not ns[u.s] then
+            lines[#lines + 1] = cur
+            cur = u.s
+        else
+            cur = try
+        end
+    end
+    if cur ~= "" then
+        lines[#lines + 1] = cur
+    end
+    if wrapCount >= WRAP_CACHE_MAX then
+        wrapCache, wrapCount = {}, 0
+    end
+    wrapCache[key] = lines
+    wrapCount = wrapCount + 1
+    return lines
+end
+
+function M.fit(font, text, w)
+    text = tostring(text)
+    if measure(font, text) <= w then
+        return text
+    end
+    while #text > 1 and measure(font, text .. "..") > w do
+        text = text:sub(1, #text - 1)
+    end
+    return text .. ".."
+end
+
+-- ---------------------------------------------------------------------------
+-- Build tab
+-- ---------------------------------------------------------------------------
+local GREEN, RED, GREY = { 0.45, 0.9, 0.45 }, { 0.95, 0.35, 0.3 }, { 0.6, 0.6, 0.6 }
+
+local checkCache, budget = {}, CHECK_BUDGET
+
+local function canBuild(B, rec)
+    local now = getTimestampMs()
+    local e = checkCache[rec]
+    if e and now - e.t < CHECK_TTL_MS then
+        return e.ok
+    end
+    if budget <= 0 then
+        return e and e.ok or false
+    end
+    budget = budget - 1
+    local pl = getSpecificPlayer(0)
+    local ok = pl ~= nil and B.check(pl, rec).ok == true
+    checkCache[rec] = { ok = ok, t = now }
+    return ok
+end
+
+local kidCache, kidCount = {}, -1
+
+local function hasKids(B, rec)
+    if kidCount ~= #B.RECIPES then
+        kidCache, kidCount = {}, #B.RECIPES
+    end
+    local v = kidCache[rec.id]
+    if v == nil then
+        v = #B.childrenOf(rec.id) > 0
+        kidCache[rec.id] = v
+    end
+    return v
+end
+
+local function metrics()
+    local fS, fM = fontH(UIFont.Small), fontH(UIFont.Medium)
+    local m = {
+        fS = fS,
+        fM = fM,
+        lh = fS + 3,
+        headH = max(26, fS + 12),
+    }
+    m.rowH = max(56, 5 + fM + 3 + fS + 7)
+    return m
+end
+
+local function listWidth(panelWidth)
+    return max(LIST_W_MIN, min(LIST_W_MAX, floor(panelWidth * 0.3)))
+end
+
+local function textures(rec)
+    rec.tex = rec.tex or (rec.icon and getTexture(rec.icon)) or false
+    return rec.tex or nil
+end
+
+local function makeDrawRow(B)
+    return function(list, y, item, alt)
+        local rec = item.item
+        local w = list:getWidth()
+        local L = metrics()
+        if rec.header then
+            local hgt = L.headH
+            list:drawRect(0, y, w, hgt, 0.95, 0.16, 0.14, 0.1)
+            list:drawText(item.text or "", 10, y + floor((hgt - L.fS) / 2), 0.95, 0.75, 0.35, 1, UIFont.Small)
+            return y + hgt
+        end
+        local hgt = L.rowH
+        local sy = list:getYScroll()
+        if y + hgt < -sy or y > -sy + list:getHeight() then
+            return y + hgt
+        end
+        local can = canBuild(B, rec)
+        if list.items[list.selected] == item then
+            list:drawRect(0, y, w, hgt, 0.85, 0.36, 0.28, 0.12)
+            list:drawRectBorder(0, y, w, hgt, 1, 0.85, 0.65, 0.25)
+        elseif alt then
+            list:drawRect(0, y, w, hgt, 0.35, 0.16, 0.16, 0.16)
+        end
+        local ix = rec.parent and 26 or 0
+        if rec.parent then
+            list:drawRect(14, y, 2, hgt, 0.8, 0.85, 0.65, 0.25)
+        end
+        local iy = y + floor((hgt - 44) / 2)
+        list:drawRectBorder(6 + ix, iy, 44, 44, 1, 0.4, 0.4, 0.4)
+        local tex = textures(rec)
+        if tex then
+            list:drawTextureScaled(tex, 8 + ix, iy + 2, 40, 40, 1, 1, 1, 1)
+        end
+        local kids = hasKids(B, rec)
+        local nameW = w - 70 - ix - (kids and 34 or 0)
+        local betaTxt = rec.beta and T("IGUI_SNT_B_Beta") or nil
+        if betaTxt then
+            nameW = nameW - measure(UIFont.Small, betaTxt) - 10
+        end
+        local nameY = y + 5
+        local shown = M.fit(UIFont.Medium, B.recipeName(rec), nameW)
+        list:drawText(shown, 60 + ix, nameY, 1, 1, 1, 1, UIFont.Medium)
+        if betaTxt then
+            list:drawText(betaTxt, 60 + ix + measure(UIFont.Medium, shown) + 8, nameY + floor((L.fM - L.fS) / 2), 0.95, 0.75, 0.35, 1, UIFont.Small)
+        end
+        if kids then
+            local open = list.sntPanel and list.sntPanel.openParent == rec.id
+            list:drawText(open and "[-]" or "[+]", w - 34, nameY, 0.95, 0.75, 0.35, 1, UIFont.Medium)
+        end
+        local catTxt = rec.parent and T(rec.forKey or "IGUI_SNT_B_ForTower")
+            or T(B.CAT_LABEL[rec.cat] or "IGUI_SNT_B_CatDefense")
+        local catY = nameY + L.fM + 3
+        local textW = w - 66 - ix
+        if can then
+            local line = catTxt .. "  -  " .. T("IGUI_SNT_B_CanBuild")
+            list:drawText(M.fit(UIFont.Small, line, textW), 60 + ix, catY, GREEN[1], GREEN[2], GREEN[3], 1, UIFont.Small)
+            list:drawRect(0, y, 4, hgt, 1, GREEN[1], GREEN[2], GREEN[3])
+        else
+            list:drawText(M.fit(UIFont.Small, catTxt, textW), 60 + ix, catY, 0.65, 0.65, 0.65, 1, UIFont.Small)
+        end
+        return y + hgt
+    end
+end
+
+local function makeRender(B, ISPanelBase)
+    return function(self)
+        ISPanelBase.render(self)
+        local rec, chk = self.sel, self.chk
+        local L = metrics()
+        local lw = self.mztListW or listWidth(self.width)
+        local dx, dw = lw + 16, self.width - lw - 16
+        if not rec or not chk then
+            return
+        end
+        local x, y = dx + 14, 12
+        local name = B.recipeName(rec)
+        self:drawText(name, x, y, 1, 1, 1, 1, UIFont.Medium)
+        if chk.cheat then
+            self:drawText(T("IGUI_SNT_B_Cheat"), x + measure(UIFont.Medium, name) + 16, y + floor((L.fM - L.fS) / 2), GREEN[1], GREEN[2], GREEN[3], 1, UIFont.Small)
+        end
+        y = y + L.fM + 8
+        self:drawRect(x, y, 100, 100, 1, 0.16, 0.16, 0.16)
+        self:drawRectBorder(x, y, 100, 100, 1, 0.45, 0.45, 0.45)
+        local tex = textures(rec)
+        if tex then
+            self:drawTextureScaled(tex, x + 2, y + 2, 96, 96, 1, 1, 1, 1)
+        end
+        local ty = y
+        local desc = rec.desc and T(rec.desc) or T("IGUI_SNT_B_Desc_" .. tostring(rec.kind))
+        for _, ln in ipairs(M.wrap(UIFont.Small, desc, dw - 150)) do
+            self:drawText(ln, x + 114, ty, 0.8, 0.8, 0.8, 1, UIFont.Small)
+            ty = ty + L.lh
+        end
+        y = max(y + 112, ty + 6)
+        local colW = floor((dw - 40) * 0.6)
+        local x2 = x + colW + 16
+        local w2 = dw - colW - 44
+        local headStep = L.fM + 6
+        local function head(key, hx, hy)
+            self:drawText(T(key), hx, hy, 1, 1, 1, 1, UIFont.Medium)
+            return hy + headStep
+        end
+        local ly = head("IGUI_SNT_B_Materials", x, y)
+        for i, m in ipairs(rec.mats) do
+            local have = chk.mats[i] and chk.mats[i].have or 0
+            local need = B.matNeed(m)
+            local col = have >= need and GREEN or RED
+            local cnt = min(have, need) .. "/" .. need
+            local cntW = measure(UIFont.Small, cnt) + 12
+            self:drawText(M.fit(UIFont.Small, need .. "x " .. B.matText(m), colW - cntW - 10), x + 10, ly, col[1], col[2], col[3], 1, UIFont.Small)
+            self:drawText(cnt, x + colW - cntW, ly, col[1], col[2], col[3], 1, UIFont.Small)
+            ly = ly + L.lh
+        end
+        local ry = head("IGUI_SNT_B_Tools", x2, y)
+        for i, t in ipairs(rec.tools or {}) do
+            local col = chk.tools[i] and GREEN or RED
+            self:drawText(M.fit(UIFont.Small, B.toolText(t), w2), x2 + 10, ry, col[1], col[2], col[3], 1, UIFont.Small)
+            ry = ry + L.lh
+        end
+        ry = head("IGUI_SNT_B_Skills", x2, ry + 8)
+        for _, sk in ipairs(chk.skills) do
+            local col = sk.have >= sk.need and GREEN or RED
+            local line = T("IGUI_SNT_B_SkillLine", B.perkText(sk.perk), sk.need) .. "  (" .. T("IGUI_SNT_B_SkillYou", sk.have) .. ")"
+            self:drawText(M.fit(UIFont.Small, line, w2), x2 + 10, ry, col[1], col[2], col[3], 1, UIFont.Small)
+            ry = ry + L.lh
+        end
+        y = max(ly, ry) + 10
+        if #chk.missing > 0 then
+            local parts = {}
+            for _, m in ipairs(chk.missing) do
+                parts[#parts + 1] = B.missingText(m)
+            end
+            for k, ln in ipairs(M.wrap(UIFont.Small, T("IGUI_SNT_B_Missing", table.concat(parts, ", ")), dw - 40)) do
+                if k > 3 then
+                    break
+                end
+                self:drawText(ln, x, y, RED[1], RED[2], RED[3], 1, UIFont.Small)
+                y = y + L.lh
+            end
+        end
+        local helpLines = M.wrap(UIFont.Small, T("IGUI_SNT_B_Help"), dw - 40)
+        local hy = self.height - #helpLines * L.lh - 8
+        if self.bBuild and self.bBuild.setY then
+            local bx = lw + 30
+            if self.bBuild:getX() ~= bx then
+                self.bBuild:setX(bx)
+            end
+            local by = max(8, min(y + 12, hy - 58))
+            if self.bBuild:getY() ~= by then
+                self.bBuild:setY(by)
+            end
+        end
+        self:placeQty()
+        if B.ITEM_KINDS[rec.kind] and self.bBuild and self.bBuild.getX then
+            local can = 0
+            if chk.ok then
+                can = 99
+                if not chk.cheat then
+                    for _, m in ipairs(chk.mats) do
+                        if m.need > 0 then
+                            can = min(can, floor(m.have / m.need))
+                        end
+                    end
+                end
+            end
+            self:drawText(T("IGUI_SNT_B_CanMake", can), self.bBuild:getX() + self.bBuild:getWidth() + 10, self.bBuild:getY() - L.lh, GREY[1], GREY[2], GREY[3], 1, UIFont.Small)
+        end
+        for _, ln in ipairs(helpLines) do
+            self:drawText(ln, x, hy, GREY[1], GREY[2], GREY[3], 1, UIFont.Small)
+            hy = hy + L.lh
+        end
+    end
+end
+
+local function makePrerender(ISPanelBase)
+    return function(self)
+        ISPanelBase.prerender(self)
+        budget = CHECK_BUDGET
+        self:refresh(false)
+        local lw = listWidth(self.width)
+        self.mztListW = lw
+        local list = self.list
+        if list then
+            if list:getWidth() ~= lw then
+                list:setWidth(lw)
+            end
+            if list:getHeight() ~= self.height then
+                list:setHeight(self.height)
+            end
+        end
+        local dx, dw = lw + 16, self.width - lw - 16
+        self:drawRect(dx, 0, dw, self.height, 0.85, 0.11, 0.11, 0.11)
+        self:drawRectBorder(dx, 0, dw, self.height, 0.8, 0.4, 0.4, 0.4)
+    end
+end
+
+local function guarded(name, mine, orig)
+    local failed = false
+    return function(...)
+        if failed then
+            return orig(...)
+        end
+        local ok, res = pcall(mine, ...)
+        if ok then
+            return res
+        end
+        failed = true
+        print("[MZT] SentinelTurrets " .. name .. " fix disabled: " .. tostring(res))
+        return orig(...)
+    end
+end
+
+local function patchPanelClass()
+    local UI = SNT and SNT.BuildUI
+    local P = UI and UI.Panel
+    if not P or P._mztSentinelFixApplied or not SNT.Build or not ISPanel then
+        return
+    end
+    P._mztSentinelFixApplied = true
+    local B = SNT.Build
+    local origDraw, origRender, origPre = P.drawRow, P.render, P.prerender
+    if type(origDraw) == "function" then
+        P.drawRow = guarded("drawRow", makeDrawRow(B), origDraw)
+    end
+    if type(origRender) == "function" then
+        P.render = guarded("render", makeRender(B, ISPanel), origRender)
+    end
+    if type(origPre) == "function" then
+        P.prerender = guarded("prerender", makePrerender(ISPanel), origPre)
+    end
+end
+
+local function patchNewPanel()
+    local UI = SNT and SNT.BuildUI
+    if not UI or UI._mztNewPanelPatched or type(UI.newPanel) ~= "function" then
+        return
+    end
+    UI._mztNewPanelPatched = true
+    local orig = UI.newPanel
+    UI.newPanel = function(...)
+        local panel = orig(...)
+        patchPanelClass()
+        if panel and panel.list and UI.Panel and UI.Panel.drawRow then
+            panel.list.doDrawItem = UI.Panel.drawRow
+        end
+        return panel
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- main window: resizable
+-- ---------------------------------------------------------------------------
+local PANEL_FIELDS = { "buildPanel", "basePanel", "minePanel", "powerPanel", "adminBox" }
+
+local function patchWindow()
+    local C = SNSNetWindow
+    if not C or C._mztSentinelFixApplied then
+        return
+    end
+    C._mztSentinelFixApplied = true
+
+    local origNew = C.new
+    C.new = function(self, x, y)
+        local o = origNew(self, x, y)
+        o.mztMinW, o.mztMinH = o.width, o.height
+        o.minimumWidth, o.minimumHeight = o.width, o.height
+        o.resizable = true
+        local lw, lh = M.lastW, M.lastH
+        if lw and lh then
+            local core = getCore()
+            lw = min(max(lw, o.width), core:getScreenWidth())
+            lh = min(max(lh, o.height), core:getScreenHeight())
+            o:setWidth(lw)
+            o:setHeight(lh)
+            o:setX(max(0, min(o:getX(), core:getScreenWidth() - lw)))
+            o:setY(max(0, min(o:getY(), core:getScreenHeight() - lh)))
+        end
+        return o
+    end
+
+    local origPre = C.prerender
+    C.prerender = function(self)
+        origPre(self)
+        local pw = self.width - 20
+        for _, f in ipairs(PANEL_FIELDS) do
+            local p = self[f]
+            if p then
+                local ph = self.height - p:getY() - PANEL_BOTTOM
+                if p:getWidth() ~= pw then
+                    p:setWidth(pw)
+                end
+                if p:getHeight() ~= ph then
+                    p:setHeight(ph)
+                end
+            end
+        end
+        local b = self.bClose
+        if b then
+            local bx, by = self.width - 100, self.height - 38
+            if b:getX() ~= bx then
+                b:setX(bx)
+            end
+            if b:getY() ~= by then
+                b:setY(by)
+            end
+        end
+    end
+
+    local origClose = C.close
+    C.close = function(self)
+        M.lastW, M.lastH = self.width, self.height
+        return origClose(self)
+    end
+end
+
+function M.install()
+    patchWindow()
+    patchNewPanel()
+    patchPanelClass()
+end
+
+M.install()
+
+if Events and not M._eventsRegistered then
+    M._eventsRegistered = true
+    if Events.OnGameBoot then
+        Events.OnGameBoot.Add(M.install)
+    end
+    if Events.OnGameStart then
+        Events.OnGameStart.Add(M.install)
+    end
+end
+
+return M
