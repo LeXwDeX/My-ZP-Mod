@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.25（2026-12-13）
+
+- 稳定性修复（Java 补丁 `MyZombieTweaks.jar` 1.2.1 → 1.2.2）：玩家可见性判断遇到空贴图物体时不再让整帧渲染中断。
+  - 现象（玩家反馈，同服其他玩家也偶发）：画面上 UI 和丧尸偶发消失，过一会儿恢复。
+  - 根因（客户端日志）：2026-12-13 23:00:22–23:01:14 共 815 次 `FBORenderCell.pzoptRenderInternal> Exception thrown` / `IsoWorld.renderInternal> Exception thrown`，全是同一个 `NullPointerException: ... IsoObject.getSprite() is null at IsoPlayer.checkCanSeeClient(IsoPlayer.java:6626)`。该方法在渲染另一名玩家时逐格检查两人之间格子上的物体，读取 `getSprite().getProperties()`，只要一个物体的贴图为空就抛异常；异常在渲染玩家时抛出，后续要画的 UI 和丧尸整帧都没画。
+  - 改动：`MyZombieTweaksAgent` 对 `IsoPlayer.checkCanSeeClient(IsoPlayer)Z` 整个方法体加 `NullPointerException` 异常处理，捕获后返回 `true`（可见）。只改这一个方法的字节码，不增删方法/字段，不影响其他重载（服务端用的 `checkCanSeeClient(UdpConnection)` 不动）。`MyZombieTweaksRuntime.noteCanSeeFailure` 记录首次触发的日志，退出统计新增 `canSeeSuppressed=N`。
+  - 测试：`TestMyZombieTweaksAgent` 新增用例（空目标、两个未初始化玩家都返回 `true`，计数器 +2）；`-Xverify:all` 字节码校验通过。
+  - 未改：产生空贴图物体的来源。日志里没有任何一行指向具体模组，无法确认是哪个模组或物体；这个补丁只让渲染不再中断。
+  - 与 `pzopt` 的关系：`IsoPlayer` 被 `pzopt` 整类覆盖。独立评审用真实 transformer 在原版类和 `pzopt` 覆盖版上都得到 1 处匹配、异常表为一条 `NullPointerException` 覆盖整个方法体；`-Xverify:all` 下原版类链接通过。未在真实客户端上验证，部署后要看客户端日志里有没有 `Patched IsoPlayer.checkCanSeeClient`。
+  - 残余风险：测试用的是「抛 NPE 就返回可见」的机制验证，没有在真实游戏里复现过空贴图物体；没有构造出完整的两玩家 + 带空贴图物体的格子场景。被吞掉的异常不会再出现在日志里，只会有首次触发的一行提示和退出统计。该补丁需要客户端和服务端都更新 `MyZombieTweaks.jar`（服务端用 JVM 参数加载，生效需重启）。
+
 ## 0.3.24（2026-12-13）
 
 - 兼容修复：末日铁道（Iron Roads，工坊 `3844124759`，mod id `IronRoads`）的右键菜单、子菜单、提示框和沙盒下拉框改用游戏自带字体。

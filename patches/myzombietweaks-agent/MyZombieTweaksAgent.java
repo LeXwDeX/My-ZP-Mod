@@ -40,11 +40,13 @@ public final class MyZombieTweaksAgent {
     private static final ClassDesc OBJECT_TYPE = ClassDesc.of("zombie.iso.IsoObject");
     private static final ClassDesc ARRAYLIST_TYPE = ClassDesc.of("java.util.ArrayList");
     private static final ClassDesc FLOAT_TYPE = ClassDesc.of("java.lang.Float");
+    private static final ClassDesc NPE_TYPE = ClassDesc.of("java.lang.NullPointerException");
     private static final ClassDesc RUNTIME_TYPE = ClassDesc.of("MyZombieTweaksRuntime");
 
     private static final MethodTypeDesc SIZE_DESC = MethodTypeDesc.ofDescriptor("()I");
     private static final MethodTypeDesc BEGIN_WEIGHT_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;I)J");
     private static final MethodTypeDesc STORE_WEIGHT_DESC = MethodTypeDesc.ofDescriptor("(FLjava/lang/Object;IJ)F");
+    private static final MethodTypeDesc NOTE_CAN_SEE_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Throwable;)V");
     private static final MethodTypeDesc INVALIDATE_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)V");
     private static final MethodTypeDesc INT_BITS_TO_FLOAT_DESC = MethodTypeDesc.ofDescriptor("(I)F");
     private static final MethodTypeDesc TRY_FAV_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/Object;)I");
@@ -444,6 +446,41 @@ public final class MyZombieTweaksAgent {
         }
     }
 
+    private static final class CanSeeGuardTransform implements CodeTransform {
+        private final int[] matches;
+        private java.lang.classfile.Label start;
+        private java.lang.classfile.Label end;
+        private java.lang.classfile.Label handler;
+
+        private CanSeeGuardTransform(int[] matches) {
+            this.matches = matches;
+        }
+
+        @Override
+        public void atStart(CodeBuilder code) {
+            start = code.newLabel();
+            end = code.newLabel();
+            handler = code.newLabel();
+            code.labelBinding(start);
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            code.with(element);
+        }
+
+        @Override
+        public void atEnd(CodeBuilder code) {
+            code.labelBinding(end)
+                .labelBinding(handler)
+                .invokestatic(RUNTIME_TYPE, "noteCanSeeFailure", NOTE_CAN_SEE_DESC)
+                .iconst_1()
+                .ireturn()
+                .exceptionCatch(start, end, handler, NPE_TYPE);
+            matches[0]++;
+        }
+    }
+
     private static final class Transformer implements ClassFileTransformer {
         private static ClassFile classFileFor(ClassLoader loader) {
             if (loader != null) {
@@ -468,7 +505,37 @@ public final class MyZombieTweaksAgent {
             if (CONTAINER_ID.equals(className)) {
                 return transformContainerId(loader, bytes);
             }
+            if (PLAYER.equals(className)) {
+                return transformPlayer(loader, bytes);
+            }
             return null;
+        }
+
+        private byte[] transformPlayer(ClassLoader loader, byte[] bytes) {
+            try {
+                ClassFile classFile = classFileFor(loader);
+                ClassModel target = classFile.parse(bytes);
+                int[] matches = {0};
+                byte[] patched = classFile.transformClass(target, (builder, element) -> {
+                    if (element instanceof MethodModel method
+                        && method.methodName().equalsString("checkCanSeeClient")
+                        && method.methodType().equalsString("(Lzombie/characters/IsoPlayer;)Z")) {
+                        builder.transformMethod(method, MethodTransform.transformingCode(
+                            CodeTransform.ofStateful(() -> new CanSeeGuardTransform(matches))));
+                    } else {
+                        builder.with(element);
+                    }
+                });
+                if (matches[0] != 1) {
+                    System.err.println("[MyZombieTweaks] Expected 1 match in IsoPlayer.checkCanSeeClient(IsoPlayer), found " + matches[0]);
+                    return null;
+                }
+                System.out.println("[MyZombieTweaks] Patched IsoPlayer.checkCanSeeClient(IsoPlayer): null-sprite NPE guard");
+                return patched;
+            } catch (RuntimeException error) {
+                System.err.println("[MyZombieTweaks] Could not patch IsoPlayer: " + error);
+                return null;
+            }
         }
 
         private byte[] transformBodyDamage(ClassLoader loader, byte[] bytes) {

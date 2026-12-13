@@ -32,6 +32,7 @@ public final class MyZombieTweaksRuntime {
     private static final AtomicLong FAV_MISSES = new AtomicLong();
     private static final AtomicLong CONTAINER_RECOVERED = new AtomicLong();
     private static final AtomicLong REMOTE_CONTAINER_SUPPRESSED = new AtomicLong();
+    private static final AtomicLong CAN_SEE_SUPPRESSED = new AtomicLong();
 
     private static volatile boolean reflectionInit;
     private static volatile MethodHandle mhContainingItem;
@@ -71,13 +72,15 @@ public final class MyZombieTweaksRuntime {
             long kh = CAPACITY_HITS.get(), km = CAPACITY_MISSES.get();
             long fh = FAV_HITS.get(), fm = FAV_MISSES.get();
             long rec = CONTAINER_RECOVERED.get(), sup = REMOTE_CONTAINER_SUPPRESSED.get();
-            if (ch + cm + kh + km + fh + fm + rec + sup > 0L) {
+            long seen = CAN_SEE_SUPPRESSED.get();
+            if (ch + cm + kh + km + fh + fm + rec + sup + seen > 0L) {
                 System.out.println("[MyZombieTweaks] cache stats: contents=" + ch + "/" + (ch + cm)
                     + " capacity=" + kh + "/" + (kh + km)
                     + " favRecipe=" + fh + "/" + (fh + fm)
                     + " invalidations=" + INVALIDATIONS.get()
                     + " containerRecovered=" + rec
-                    + " remoteSuppressed=" + sup);
+                    + " remoteSuppressed=" + sup
+                    + " canSeeSuppressed=" + seen);
             }
         }, "MZT-CacheStats"));
     }
@@ -114,6 +117,13 @@ public final class MyZombieTweaksRuntime {
     public static long getFavMisses() { return FAV_MISSES.get(); }
     public static long getContainerRecovered() { return CONTAINER_RECOVERED.get(); }
     public static long getRemoteContainerSuppressed() { return REMOTE_CONTAINER_SUPPRESSED.get(); }
+    public static long getCanSeeSuppressed() { return CAN_SEE_SUPPRESSED.get(); }
+
+    public static void noteCanSeeFailure(Throwable error) {
+        if (CAN_SEE_SUPPRESSED.incrementAndGet() == 1L) {
+            System.out.println("[MyZombieTweaks] IsoPlayer.checkCanSeeClient hit a NullPointerException (null sprite on a square in line of sight); treating as visible: " + error);
+        }
+    }
 
     private static final class ContainerEntry {
         final WeakReference<Object> ref;

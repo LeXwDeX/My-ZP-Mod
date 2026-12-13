@@ -87,6 +87,19 @@ public final class TestMyZombieTweaksAgent {
         return p;
     }
 
+    private static void testCanSeeGuard() throws Exception {
+        long before = MyZombieTweaksRuntime.getCanSeeSuppressed();
+        IsoPlayer viewer = (IsoPlayer) getUnsafe().allocateInstance(IsoPlayer.class);
+        IsoPlayer target = (IsoPlayer) getUnsafe().allocateInstance(IsoPlayer.class);
+
+        // The vanilla body throws NullPointerException on any null it meets (a null sprite on a
+        // square between the players is the real-world trigger); the guard must turn it into "visible".
+        assertTrue("null target treated as visible", viewer.checkCanSeeClient((IsoPlayer) null));
+        assertTrue("bare players treated as visible", viewer.checkCanSeeClient(target));
+        assertTrue("suppressed counter grew",
+            MyZombieTweaksRuntime.getCanSeeSuppressed() - before == 2L);
+    }
+
     private static void testContainerIdRecovery() throws Exception {
         // GameClient's static init pulls ServerOptions, which needs the game RNG.
         zombie.core.random.RandStandard.INSTANCE.init();
@@ -269,6 +282,9 @@ public final class TestMyZombieTweaksAgent {
 
         // 9. Verify ContainerID.findObject() recovery & remote suppression
         testContainerIdRecovery();
+
+        // 10. IsoPlayer.checkCanSeeClient(IsoPlayer) null-sprite NPE guard
+        testCanSeeGuard();
 
         System.out.println("ALL TESTS PASSED!");
     }
