@@ -93,8 +93,13 @@ cp "$PROD/.env" "$TEST/.env"
 #     rebuilt from prod first, so this is the only difference from prod.
 if [[ -n "$MOD_DIR" ]]; then
   mkdir -p "$TEST/data/mods/MyZombieTweaks" "$TEST/steam/Zomboid/mods/MyZombieTweaks"
-  rsync -a --delete "$MOD_DIR/" "$TEST/data/mods/MyZombieTweaks/"
-  rsync -a --delete "$MOD_DIR/" "$TEST/steam/Zomboid/mods/MyZombieTweaks/"
+  # --checksum: package.sh pins every mtime, so a same-length edit (0.3.15 -> 0.3.16)
+  # looks unchanged to the size+mtime quick check of rsync and the OLD file would be kept.
+  rsync -a --checksum --delete "$MOD_DIR/" "$TEST/data/mods/MyZombieTweaks/"
+  rsync -a --checksum --delete "$MOD_DIR/" "$TEST/steam/Zomboid/mods/MyZombieTweaks/"
+  for copy in "$TEST/data/mods/MyZombieTweaks" "$TEST/steam/Zomboid/mods/MyZombieTweaks"; do
+    diff -rq "$MOD_DIR" "$copy" >/dev/null || { echo "candidate MOD differs from $copy after overlay" >&2; exit 1; }
+  done
   echo "candidate MOD overlaid: $CAND_VERSION"
 fi
 
