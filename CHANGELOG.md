@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.21（2026-12-13）
+
+- 兼容修复：Queued Actions（工坊 `3849813213`，mod id `QueuedActions`，v0.2.0）的队列面板排版和汉化。
+  - 现象（玩家截图）：条目文字被截成 `打开盒装子弹 (…`；边框只框住标题和第一行，第二行和红色 x 露在框外；`Clear` 按钮戳出面板右边；`Queue (2)`、`Clear` 是英文。
+  - 根因（读上游 `Client.lua` 第 974–1118 行）：面板宽度固定 260、文字区 `width-36`；`fit()` 用 `text:sub(1, #text-1)` 按**字节**截断，会把 3 字节的中文切成半个字；行高 20、标题区 26 都是写死的像素，不随字体；`Clear` 按钮位置 `width-50`、宽 46 写死；删除用的 x 点击区只有右侧 30 px；`Queue (n)`、`Clear`、`+N more` 以及 `Walk`、`Get up`、`Sit on ground`、`Sit and rest`、`Climb up/down ladder`、`Open or close door`、`Build/Read/Eat/Move <名>` 都是写死的英文。
+  - 改动：新增客户端补丁 `client/MZTQueuedActionsUI.lua`。不改工坊文件，只在运行时替换面板类（`QueuedActionsPanel`）的 `prerender` / `onMouseDown`，并包装 `QueuedActions.describeAction`；找不到 QueuedActions、或上游接口变了（类型名、`groupRows` / `allPending` / `removeRow` / `describeAction` 缺失）时不做任何事，退回上游原面板。
+    - 宽度跟最长条目走：`max(标题行, 最长条目 + x 槽位)`，下限 200，上限 `min(480, 屏幕宽 45%)`；面板显示期间只增不减，队列清空再出现时重新计算，避免完成一项就抖一下。
+    - 行高 = 字体高 + 4，标题区 = 按钮高 + 6，按钮高 = 字体高 + 4；边框和背景用同一帧算出的高度绘制，不再依赖上一帧的 `self.height`。
+    - `Clear` 按钮宽度按文字宽度 + 16 计算，右对齐、右边距 8，垂直居中在标题区内。
+    - 截断按 UTF-8 字符进行，结果带 `...`；结果按（文字，宽度）缓存。
+    - 删除用的 x 改成整行右侧一个 `max(24, x 宽 + 16)` 宽的槽位，每行高度都可点；当前正在执行的第一行没有 x；`+N more` 行不可点；其余位置仍然是拖动面板。
+    - 汉化：`Queue (n)`→`队列 (n)`、`Clear`→`清空`、`+N more`→`还有 N 项`，以及上面列的固定英文标签；14 个键 `IGUI_MZT_QA_*` 写入 `Translate/CN/IG_UI.json` 与 `Translate/EN/IG_UI.json`（英文文本与上游原文一致）；键缺失时回退到英文原文。
+  - 布局预算（`UIFont.Small`，字高 14 时）：row 18；header = 18 + 6 = 24；按钮高 18、`y = 3`；height = 24 + 行数 × 18 + 4；字高 28 时 row 32、header 38、按钮 `y = 3`、底边 35 ≤ 38。
+  - 测试：新增 `tests/queued_actions_ui.lua`（UTF-8 截断、翻译与回退、宽度上下限和屏幕占比上限、只增不减与重置、高度与背景/边框一致、按钮在标题区内、字高 28 无溢出、x 点击区命中与误触、`+N more`、接口变化时退让、安装幂等、无 QueuedActions 时不挂钩、翻译键在 CN/EN JSON 中存在且占位符一致）。已对两处关键逻辑做变异验证（字节截断、按钮纵向位置），测试会失败。
+  - 未改：`Skipped: …` 飘字（上游 `say()` 是本地函数，不能挂钩）、ModOptions 里的 `Highlight waiting builds`、队列 `humanize()` 兜底出来的 `Transfer`/`Craft` 等类型名；这些仍是英文。
+  - 残余风险：没有在真实客户端里看过效果（Hermes/开发机无法启动游戏），需要玩家安装后截图确认；`QA.frame` 用于判断面板是否隐藏过，若上游改掉该字段，则宽度只增不减直到重进游戏（不影响显示）。
+
 ## 0.3.20（2026-12-13）
 
 - 汉化用词：玩家看不懂的两个生硬音译改成直白叫法。

@@ -121,5 +121,19 @@
   "IGUI_MyZombieTweaks_NoSink": "There is no sink here.",
   "IGUI_MyZombieTweaks_SinkRegistered": "This sink is already connected to the water network.",
   "IGUI_MyZombieTweaks_SinkRefreshed": "Sink refreshed.",
-  "IGUI_MyZombieTweaks_AmmoHUD": "Loaded %1 | Reserve %2 | Total %3"
+  "IGUI_MyZombieTweaks_AmmoHUD": "Loaded %1 | Reserve %2 | Total %3",
+  "IGUI_MZT_QA_Queue": "Queue (%1)",
+  "IGUI_MZT_QA_Clear": "Clear",
+  "IGUI_MZT_QA_More": "+%1 more",
+  "IGUI_MZT_QA_Walk": "Walk",
+  "IGUI_MZT_QA_GetUp": "Get up",
+  "IGUI_MZT_QA_SitGround": "Sit on ground",
+  "IGUI_MZT_QA_SitRest": "Sit and rest",
+  "IGUI_MZT_QA_LadderDown": "Climb down ladder",
+  "IGUI_MZT_QA_LadderUp": "Climb up ladder",
+  "IGUI_MZT_QA_Door": "Open or close door",
+  "IGUI_MZT_QA_Build": "Build %1",
+  "IGUI_MZT_QA_Read": "Read %1",
+  "IGUI_MZT_QA_Eat": "Eat %1",
+  "IGUI_MZT_QA_Move": "Move %1"
 }

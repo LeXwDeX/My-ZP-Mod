@@ -1725,5 +1725,19 @@
   "IGUI_SNT_PW_Stored": "%1 / %2 kWh",
   "IGUI_SNT_PW_KWh": "%1 kWh",
   "IGUI_MZT_SNT_NoLineStart": "，。、；：！？）》」』】”’…",
-  "IGUI_TWK_Class_AssaultCarbine": "突击短步枪"
+  "IGUI_TWK_Class_AssaultCarbine": "突击短步枪",
+  "IGUI_MZT_QA_Queue": "队列 (%1)",
+  "IGUI_MZT_QA_Clear": "清空",
+  "IGUI_MZT_QA_More": "还有 %1 项",
+  "IGUI_MZT_QA_Walk": "走过去",
+  "IGUI_MZT_QA_GetUp": "起身",
+  "IGUI_MZT_QA_SitGround": "坐在地上",
+  "IGUI_MZT_QA_SitRest": "坐下休息",
+  "IGUI_MZT_QA_LadderDown": "向下爬梯子",
+  "IGUI_MZT_QA_LadderUp": "向上爬梯子",
+  "IGUI_MZT_QA_Door": "开关门",
+  "IGUI_MZT_QA_Build": "建造 %1",
+  "IGUI_MZT_QA_Read": "阅读 %1",
+  "IGUI_MZT_QA_Eat": "食用 %1",
+  "IGUI_MZT_QA_Move": "移动 %1"
 }
