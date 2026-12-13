@@ -17,21 +17,41 @@ exposes Translator.getMoveableDisplayName(), so this wrapper only:
 
 Names that already contain Chinese are never touched. Display only; no object,
 item or network data is written.
+
+0.3.16: the item-name part is a provider of the MZTL10n layer (shared/MZTL10n.lua), so
+it runs before ISInventoryPane builds its rows and is memoised per kind + name. The
+Moveables lookup itself is memoised too, so an item without a translation no longer
+pays a Translator call on every pane refresh.
 ]]--
+
+require "MZTL10n"
 
 local SUFFIXES = { "Radio", "Ham Radio", "Television", "Computer", "Walkie Talkie" }
 
-local function hasCJK(text)
-    return type(text) == "string" and text:find("[\228-\233]") ~= nil
-end
+local hasCJK = MZTL10n.hasCJK
+
+local TEXT_CACHE_LIMIT = 2000
+local textCache = {}
+local textCacheCount = 0
 
 local function moveableText(name)
     if type(name) ~= "string" or name == "" then return nil end
-    local ok, text = pcall(function() return Translator.getMoveableDisplayName(name) end)
-    if ok and type(text) == "string" and text ~= "" and text ~= name then
-        return text
+    local cached = textCache[name]
+    if cached == nil then
+        local ok, text = pcall(function() return Translator.getMoveableDisplayName(name) end)
+        if ok and type(text) == "string" and text ~= "" and text ~= name then
+            cached = text
+        else
+            cached = false
+        end
+        if textCacheCount >= TEXT_CACHE_LIMIT then
+            textCache = {}
+            textCacheCount = 0
+        end
+        textCache[name] = cached
+        textCacheCount = textCacheCount + 1
     end
-    return nil
+    return cached or nil
 end
 
 -- "ValuTech CustomName" -> "ValuTech Radio" (the name that has a translation)
@@ -82,86 +102,23 @@ if ISRadioWindow and ISRadioWindow.readFromObject and not ISRadioWindow._tsNameF
 end
 
 -- 3) Picked-up furniture keeps the baked English name in the inventory.
-local function fixItem(item)
-    if not item then return 0 end
-    local okName, current = pcall(function() return item:getName() end)
-    if not okName or type(current) ~= "string" or current == "" or hasCJK(current) then
-        return 0
-    end
-    local okMove, isMoveable = pcall(function() return instanceof(item, "Moveable") end)
-    local newName
-    if okMove and isMoveable then
-        newName = translateName(current)
-    else
-        -- Radios/other devices keep their English device name in the item;
-        -- only touch them when an exact Moveables translation exists.
-        newName = moveableText(repairPlaceholder(current))
-    end
-    if not newName or newName == current then return 0 end
-    local okSet = pcall(function() item:setName(newName) end)
-    return okSet and 1 or 0
-end
-
-local function scanContainer(container, depth, budget)
-    if not container or (depth or 0) > 4 or budget.left <= 0 then return 0 end
-    local ok, items = pcall(function() return container:getItems() end)
-    if not ok or not items then return 0 end
-    local fixed = 0
-    for i = 0, items:size() - 1 do
-        if budget.left <= 0 then return fixed end
-        budget.left = budget.left - 1
-        local item = items:get(i)
-        fixed = fixed + fixItem(item)
-        if item then
-            local okBag, isBag = pcall(function() return item:IsInventoryContainer() end)
-            if okBag and isBag then
-                local okInv, inv = pcall(function() return item:getInventory() end)
-                if okInv and inv then
-                    fixed = fixed + scanContainer(inv, (depth or 0) + 1, budget)
-                end
-            end
+--    Real Moveable items get the full translateName(); radios and other devices
+--    keep their English device name and are only touched when an exact Moveables
+--    translation exists. The key carries the kind because the result depends on it.
+MZTL10n.register({
+    id = "moveable",
+    source = "vanilla",
+    priority = 20,
+    enabled = MZTL10n.active,
+    match = function(item, name)
+        -- Nothing to repair and no translation: skip without touching the item.
+        if repairPlaceholder(name) == name and not moveableText(name) then return nil end
+        return (instanceof(item, "Moveable") and "m" or "i") .. "\1" .. name
+    end,
+    translate = function(item, name, key)
+        if key:sub(1, 1) == "m" then
+            return translateName(name)
         end
-    end
-    return fixed
-end
-
-local function clientOnly()
-    return not (isServer() and not isClient())
-end
-
-local function scanPlayer(playerObj)
-    if not clientOnly() or not playerObj then return end
-    scanContainer(playerObj:getInventory(), 0, { left = 800 })
-end
-
-local function scanOpenLoot()
-    if not clientOnly() or not getPlayerLoot then return end
-    local budget = { left = 800 }
-    for playerIndex = 0, 3 do
-        if getSpecificPlayer(playerIndex) then
-            local page = getPlayerLoot(playerIndex)
-            if page and page.inventory then
-                scanContainer(page.inventory, 0, budget)
-            end
-        end
-    end
-end
-
-Events.OnCreatePlayer.Add(function(_, playerObj) scanPlayer(playerObj) end)
-Events.OnGameStart.Add(function() scanPlayer(getSpecificPlayer(0) or getPlayer()) end)
-
-local lastScanMs = 0
-local function throttledScan()
-    local now = getTimestampMs and getTimestampMs() or 0
-    if now - lastScanMs < 2000 then
-        return
-    end
-    lastScanMs = now
-    scanOpenLoot()
-    scanPlayer(getSpecificPlayer(0) or getPlayer())
-end
-
-Events.OnRefreshInventoryWindowContainers.Add(function(_, state)
-    if state ~= "end" then return end
-    throttledScan()
-end)
+        return moveableText(repairPlaceholder(name))
+    end,
+})

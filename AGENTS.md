@@ -275,6 +275,28 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - [ ] EN 文件没有中文值；CH 文件是繁体（不要混入简体字）。
 - [ ] 没有把中文写进 Lua 字符串。
 
+
+### 3.8 运行时汉化层（MZTL10n）
+
+`Translate/*.json` 够不到的名字（创建时就写死进 `InventoryItem.name` 的杂志/书、拾取后的家具、成品餐、鱼、报纸等）统一走运行时汉化层，不再各写一份“扫描 + 节流 + 缓存”：
+
+- 核心 `shared/MZTL10n.lua`：缓存（按 Provider 分表、有上限、失败也缓存）、已含中文跳过、`pcall` 隔离、条目预算、统计 `MZTL10n.report()`、预载。
+- 作用点 `client/MZTL10nHook.lua`：在 `ISInventoryPane:refreshContainer` **之前**改名（首帧即中文）；`OnGameStart` 预载与扫描；`"end"` 事件兜底扫描并 `setDrawDirty`。
+- 新增一个 MOD / 补丁 / 原生内容的汉化 = 写一个 Provider，不碰核心：
+  ```lua
+  require "MZTL10n"
+  MZTL10n.register({
+      id = "example", source = "mod:Example",   -- vanilla | mod:<id> | patch:<name>
+      priority = 50, cacheLimit = 2000,
+      enabled = MZTL10n.active,                  -- 注册时判断一次，可选
+      match = function(item, name) ... return key or nil end,   -- 便宜；key 必须决定 translate 的结果
+      translate = function(item, name, key) ... return text or nil end,  -- 只在缓存未命中时调用
+      preload = function() ... end,              -- 可选，OnGameStart 时执行一次
+  })
+  ```
+- 规则：只改显示名（`setName`），不改 modData/物品数据；中文来自翻译 JSON（`MZTL10n.tr` / `getText`），不写进 Lua 字符串；已含中文的名字核心会直接跳过；结果取决于什么，key 里就必须有什么（物品类型、标题 key、种类……）。
+- 性能约定：同一个 key 见过一次后，每个名字每次刷新只花一次 `match` 加一次表查找，不再调用 `getText` / `Translator`。新增 Provider 必须在 `tests/l10n_layer.lua` 风格的用例里断言这一点。
+
 ---
 
 ## 4. 编码和修改

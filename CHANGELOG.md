@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.16（2026-12-13）
+
+- 新增运行时汉化层 `MZTL10n`（`shared/MZTL10n.lua` + `client/MZTL10nHook.lua`），并修复书本/杂志/漫画、可搬运物、成品餐的汉化“事后异步替换”：打开容器或联机内容到达时先显示英文名，要等下一次刷新才变中文。
+  - 根因：`ISInventoryPage:refreshBackpacks()` 先调用 `inventoryPane:refreshContainer()`（面板按 `item:getName()` 分组并把名字存进行数据），随后才触发 `OnRefreshInventoryWindowContainers("end")`；`TimeScaleLiteratureFix` / `TimeScaleMoveableNameFix` / `TimeScaleMealNameFix` 各自挂在 `"end"` 上 `setName`，此时面板已经建好，改名后又没有标记重绘；三者各带 2 秒节流和一份重复的扫描代码，联机里容器内容异步到达时可能整轮被丢弃；书本改名完全没有缓存，翻不出来的条目每次都重试。
+  - 设计：改名器抽象为 Provider（`match` 给出缓存键、`translate` 仅在未命中时调用、可选 `preload`、`priority`、`cacheLimit`、`source` 标明来源 vanilla / `mod:<id>` / `patch:<name>`）。核心层统一负责：按 Provider 分表的有上限缓存（失败结果也缓存）、已含中文名直接跳过、`pcall` 隔离、单次条目预算、统计（`MZTL10n.report()`）、预载。作用点（Surface）统一在 `MZTL10nHook`：包装 `ISInventoryPane.refreshContainer`，在原函数之前改名，首帧即为中文；`OnGameStart` 预载并扫描本机玩家；`OnCreatePlayer` 扫描；`"end"` 事件上的 2 秒节流扫描保留为兜底，改名后对容器 `setDrawDirty(true)`。以后新增 MOD / 补丁 / 原生内容的汉化只需注册一个 Provider。
+  - 迁移：三个改名器改为 Provider（literature 10、moveable 20、meal 30）；删除各自重复的扫描、节流与事件代码。书本结果按（物品类型、`literatureTitle`、期号）缓存；12 个月份名与 `IGUI_MagazineName*` 在 `OnGameStart` 预载；Moveables 查询按名字缓存，无译文物品不再每次刷新都调用 `Translator`；成品餐缓存放宽到 4000 条。
+- 测试：三条测试用例去掉写死的 `/home/suntao/...` 路径，改为相对仓库根目录；新增 `tests/l10n_layer.lua`（预载、刷新前改名、钩子只装一次、重复刷新零 `getText`、失败缓存、兜底扫描重绘、已含中文不改写、新 Provider 即插即用、异常 Provider 隔离、缓存有上限、统计）。
+- 残余风险：地面/悬停提示等不经过 `ISInventoryPane` 的界面仍靠兜底扫描；报纸/车钥匙/铭牌/鱼名等 `TimeScaleNameFix` 的改名器尚未迁移到 Provider（仍走它自己的刷新前钩子）；需玩家实机确认首帧不再闪英文。
 ## 0.3.15（2026-12-12）
 
 - 继续修复地面背包/大背包批量转移的卡顿与幽灵行：批次内不再对每个物品重复构建源/目标容器索引，改为每批只建一次索引并按阈值复用；`AddItem` 返回值校验失败时立即回滚并标记 `uncertain`，不再把“已静默跳过”当作成功。

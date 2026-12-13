@@ -18,19 +18,16 @@ Only the local display name is touched; modData, item data and the server are
 untouched. Items without a literatureTitle (player-renamed books) are skipped.
 Output text is built from the same getText keys the translation pack uses, so
 this stays consistent with CatLangFor42 instead of fighting it.
+
+0.3.16: now a provider of the MZTL10n layer (shared/MZTL10n.lua). The layer runs it
+before ISInventoryPane builds its rows, memoises the result per (item type, title key,
+issue) and the preload below warms month names and name formats at game start.
 ]]--
 
-local function tr(key)
-    if not key or key == "" then return nil end
-    local text
-    if getTextOrNull then
-        text = getTextOrNull(key)
-    else
-        text = getText(key)
-    end
-    if text and text ~= "" and text ~= key then return text end
-    return nil
-end
+require "MZTL10n"
+
+local L = MZTL10n
+local tr = L.tr
 
 local function fmt(key, ...)
     -- getText performs the %1/%2 substitution itself; string.format cannot
@@ -38,10 +35,6 @@ local function fmt(key, ...)
     local text = getText(key, ...)
     if text and text ~= "" and text ~= key then return text end
     return nil
-end
-
-local function hasCJK(text)
-    return type(text) == "string" and text:find("[\228-\233]") ~= nil
 end
 
 local MONTHS_EN = {
@@ -119,90 +112,24 @@ local function rebuildName(item, currentName)
     return nil
 end
 
-local function fixItem(item)
-    if not item then return 0 end
-    local okName, current = pcall(function() return item:getName() end)
-    if not okName or type(current) ~= "string" or current == "" then return 0 end
-    -- Already localized, or renamed by the player: never overwrite.
-    if hasCJK(current) then return 0 end
-    local ok, newName = pcall(rebuildName, item, current)
-    if not ok or type(newName) ~= "string" or newName == "" or newName == current then
-        return 0
-    end
-    local okSet = pcall(function() item:setName(newName) end)
-    if okSet then return 1 end
-    return 0
-end
-
-local function scanContainer(container, depth, budget)
-    if not container or (depth or 0) > 4 or budget.left <= 0 then return 0 end
-    local ok, items = pcall(function() return container:getItems() end)
-    if not ok or not items then return 0 end
-    local fixed = 0
-    local count = items:size()
-    for i = 0, count - 1 do
-        if budget.left <= 0 then return fixed end
-        budget.left = budget.left - 1
-        local item = items:get(i)
-        fixed = fixed + fixItem(item)
-        if item then
-            local okBag, isBag = pcall(function() return item:IsInventoryContainer() end)
-            if okBag and isBag then
-                local okInv, inv = pcall(function() return item:getInventory() end)
-                if okInv and inv then
-                    fixed = fixed + scanContainer(inv, (depth or 0) + 1, budget)
-                end
-            end
-        end
-    end
-    return fixed
-end
-
-local function scanPlayer(playerObj)
-    if not playerObj then return end
-    scanContainer(playerObj:getInventory(), 0, { left = 800 })
-end
-
-local function scanOpenLoot()
-    if not getPlayerLoot then return end
-    local budget = { left = 800 }
-    for playerIndex = 0, 3 do
-        if getSpecificPlayer(playerIndex) then
-            local page = getPlayerLoot(playerIndex)
-            if page and page.inventory then
-                scanContainer(page.inventory, 0, budget)
-            end
-        end
-    end
-end
-
-local function clientOnly()
-    return not (isServer() and not isClient())
-end
-
-local function onStart()
-    if not clientOnly() then return end
-    scanPlayer(getSpecificPlayer(0) or getPlayer())
-end
-
-Events.OnCreatePlayer.Add(function(_, playerObj)
-    if not clientOnly() then return end
-    scanPlayer(playerObj)
-end)
-Events.OnGameStart.Add(onStart)
-
-local lastScanMs = 0
-local function throttledScan()
-    local now = getTimestampMs and getTimestampMs() or 0
-    if now - lastScanMs < 2000 then
-        return
-    end
-    lastScanMs = now
-    scanOpenLoot()
-    scanPlayer(getSpecificPlayer(0) or getPlayer())
-end
-
-Events.OnRefreshInventoryWindowContainers.Add(function(_, state)
-    if not clientOnly() or state ~= "end" then return end
-    throttledScan()
-end)
+L.register({
+    id = "literature",
+    source = "vanilla",
+    priority = 10,
+    enabled = L.active,
+    -- Same title key + item type + comic issue always rebuilds to the same name.
+    match = function(item, name)
+        local md = item:getModData()
+        local lt = md and md.literatureTitle
+        if type(lt) ~= "string" or lt == "" then return nil end
+        return item:getFullType() .. "\1" .. lt .. "\1" .. (name:match("(#%d+)%s*$") or "")
+    end,
+    translate = function(item, name)
+        return rebuildName(item, name)
+    end,
+    preload = function()
+        for month = 1, 12 do monthName(month) end
+        tr("IGUI_MagazineName")
+        tr("IGUI_MagazineNameNoIssue")
+    end,
+})

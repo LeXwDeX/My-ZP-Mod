@@ -16,7 +16,13 @@ Build 42 scripts (117 entries), and the matcher splits compound ingredient
 phrases greedily by longest word, so names like
 "Bacon Bits Rabbit and Potato Roast" translate without needing "and" between
 every ingredient.
+
+0.3.16: the client-side rename of already baked names is a provider of the MZTL10n layer
+(shared/MZTL10n.lua): it runs before ISInventoryPane builds its rows and its results are
+memoised per name by the layer.
 ]]--
+
+require "MZTL10n"
 
 local ingredients = {
     -- meat / fish / protein
@@ -261,83 +267,20 @@ if not ISAddItemInRecipe or not ISAddItemInRecipe._tsMealFix then
 end
 
 -- Meals created before this fix keep the English name baked into the item.
--- Rename them in place whenever a container is opened or refreshed.
-local function fixItemName(item)
-    if not item then
-        return
-    end
-    local okName, name = pcall(function() return item:getName() end)
-    if not okName or type(name) ~= "string" or name == "" then
-        return
-    end
-    local translated = translateMeal(name)
-    if translated ~= name then
-        pcall(function() item:setName(translated) end)
-    end
-end
-
-local function scanContainer(container, depth, budget)
-    if not container or depth > 3 or budget.left <= 0 then
-        return
-    end
-    local ok, items = pcall(function() return container:getItems() end)
-    if not ok or not items then
-        return
-    end
-    for i = 0, items:size() - 1 do
-        if budget.left <= 0 then
-            return
-        end
-        budget.left = budget.left - 1
-        local item = items:get(i)
-        if item then
-            fixItemName(item)
-            local okBag, isBag = pcall(function() return item:IsInventoryContainer() end)
-            if okBag and isBag then
-                local okInv, inv = pcall(function() return item:getInventory() end)
-                if okInv and inv then
-                    scanContainer(inv, depth + 1, budget)
-                end
-            end
-        end
-    end
-end
-
-local function scanClientContainers()
-    if not isClient() then
-        return
-    end
-    local budget = { left = 800 }
-    local playerObj = getSpecificPlayer(0) or getPlayer()
-    if playerObj then
-        scanContainer(playerObj:getInventory(), 0, budget)
-    end
-    if getPlayerLoot then
-        for playerIndex = 0, 3 do
-            local page = getPlayerLoot(playerIndex)
-            if page and page.inventory then
-                scanContainer(page.inventory, 0, budget)
-            end
-        end
-    end
-end
-
-local lastScanMs = 0
-local function throttledScan()
-    local now = getTimestampMs and getTimestampMs() or 0
-    if now - lastScanMs < 2000 then
-        return
-    end
-    lastScanMs = now
-    scanClientContainers()
-end
-
-if isClient() then
-    Events.OnGameStart.Add(scanClientContainers)
-    Events.OnCreatePlayer.Add(function() scanClientContainers() end)
-    Events.OnRefreshInventoryWindowContainers.Add(function(_, state)
-        if state == "end" then
-            throttledScan()
-        end
-    end)
-end
+-- The MZTL10n layer renames them before the inventory pane builds its rows (and in
+-- its fallback scan). Client only: the server must keep generating its own names.
+MZTL10n.register({
+    id = "meal",
+    source = "mod:ProjectCook",
+    priority = 30,
+    cacheLimit = 4000,
+    enabled = isClient,
+    match = function(item, name)
+        return name
+    end,
+    translate = function(item, name)
+        local translated = translateMeal(name)
+        if translated ~= name then return translated end
+        return nil
+    end,
+})

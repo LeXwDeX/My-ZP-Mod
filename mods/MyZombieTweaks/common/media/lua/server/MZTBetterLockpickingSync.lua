@@ -15,7 +15,7 @@ local REINFORCED_DOOR_SPRITES = {
 
 local M = _G.MZTBetterLockpickingSync or {}
 _G.MZTBetterLockpickingSync = M
-M.VERSION = "0.3.15"
+M.VERSION = "0.3.16"
 
 local function isDoorObject(obj)
     if not obj or not instanceof then
