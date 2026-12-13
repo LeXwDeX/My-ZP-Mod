@@ -39,5 +39,7 @@
   "ContextMenu_VHSQueue_MenuControl": "VHS 批量播放：控制台",
   "ContextMenu_VHSQueue_MenuStartLearn": "VHS 批量播放：播放学习/加成类节目",
   "ContextMenu_VHSQueue_MenuStartRelax": "VHS 批量播放：播放解闷/娱乐类节目",
-  "ContextMenu_MyZombieTweaks_RefreshSink": "刷新水槽 (WaterPipes)"
+  "ContextMenu_MyZombieTweaks_RefreshSink": "刷新水槽 (WaterPipes)",
+  "ContextMenu_UnifiedCarts_FunnelYes": "背包内有漏斗：快 25%%。",
+  "ContextMenu_UnifiedCarts_FunnelNo": "背包内放一个漏斗可加快 25%%。"
 }

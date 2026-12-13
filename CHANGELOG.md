@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.19（2026-12-13）
+
+- 修复：客户端日志里反复出现 `Translator.reportMissingArgumentsFromPastAbuse`（`UnknownFormatConversionException` / `MissingFormatArgumentException`）。
+  - 根因一（第三方汉化里的裸 `%`）：B42 对译文做 `String.format`，没有转义的 `%` 会被当成格式符；`%）`、`% 之间` 这类写法抛 `UnknownFormatConversionException`，整条文本回退成 key 或英文。扫描了 128 个已启用 MOD 的 `Translate/CN|EN` JSON（30 万余条），排除正常占位符（`%1`..`%9`、`%s`、`%d`、`%.1f`、`%%`）后，实际生效且含裸 `%` 的共 159 条：`PZOptimizationChinese` 99、`UnifiedCarts-CN` 52、`CSNStorageNetwork` 2、`KenshiArsenal` 2（工坊 EN 原文）、`Waterpipes` 3、`DynamicHordeEvents` 1。
+  - 修复：第三方工坊内容不能改，改为在 MZT 的 `Translate/CN`（EN 同理）里用 `%%` 覆盖同名 key（MZT 在加载顺序最后）：`UI.json` +99、`Sandbox.json` +40（含 `KenshiArsenal` 两条补成中文）、`Tooltip.json` +13、`ContextMenu.json` +2，`EN/Sandbox.json` +7；每条写入后用 JSON 解析回读，并断言去掉 `%%`/占位符后不再剩下裸 `%`。覆盖不改变其它 MOD 的文件，该 MOD 更新后若仍用同名 key，MZT 的转义版本继续生效。
+  - 根因二（MZT 自己的预热）：`TimeScaleLiteratureFix` 的预载用无参数的 `getTextOrNull` 预热 `IGUI_MagazineName` / `IGUI_MagazineNameNoIssue`，这两条含 `%1..%3`，每次客户端启动就记一次 `MissingFormatArgument`。改为带占位参数调用 `getText`。
+  - 不属于本次修复：`ContextMenu_HS_DismantleFmt`、`ContextMenu_InsertBulletsInMagazine`、`UI_PZOptZH_Tip_luaPatternFast` 的缺参数来自对应 MOD 自己的调用，不是译文问题。
+- 重构：`shared/TimeScaleNameFix.lua` 的显示端迁移为 `MZTL10n` Provider `name-fix`（priority 20，客户端）。
+  - 删除该文件私有的 `ISInventoryPane.refreshContainer` 包装与每 10 秒一次的 `OnPlayerUpdate` 背包扫描；已存在物品（旧报纸、黄铜铭牌、车钥匙、甘草糖）改由 `MZTL10n` 在面板分组前改名，结果按（物品类型 + 原名）缓存，并随背包嵌套扫描。
+  - 创建端钩子保留（`Fish.createFish`、`forageSystem.doWildFoodSpawn`、`ItemCodeOnCreate.onCreateIDCard` / `onCreateOldNewspaper`）：它们在服务端执行，保证新生成的物品名在存档里就是中文。
+  - 新增能力：旧存档里已烘焙成英文的鱼名（`Big Channel Catfish - 26cm`，含 HydeCo 白化/粉/金变种）和采集物（`Acorn (Wild)`）也会在显示时译成中文。
+  - 词表仍是转义字节串，没有移到 Translate JSON：创建钩子运行在服务端，服务端语言不是中文，读不到 CN 译文；这是 `MZTL10n` 规则里写明的唯一例外。
+  - 行为差异：已含中文的名字由核心层直接跳过，因此旧版本留下的 ASCII 冒号形式 `黄铜铭牌:xxx` 不再被规范成全角冒号（只影响显示的标点）。
+- 测试：新增 `tests/name_fix_provider.lua`（各类型显示端改名、未映射/无关物品不改、已含中文跳过、缓存命中、创建钩子、无私有面板包装与周期扫描、专用服务端不注册显示端）。
+
 ## 0.3.18（2026-12-13）
 
 - 汉化 + 兼容修复：废车场哨兵炮塔与防御系统（工坊 `3810406718`，mod id `SentinelTurrets`，v0.17.0）。

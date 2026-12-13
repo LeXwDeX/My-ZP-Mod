@@ -129,7 +129,9 @@ L.register({
     end,
     preload = function()
         for month = 1, 12 do monthName(month) end
-        tr("IGUI_MagazineName")
-        tr("IGUI_MagazineNameNoIssue")
+        -- Both formats take %1..%3; warming them without arguments made the game log a
+        -- MissingFormatArgumentException per client start.
+        fmt("IGUI_MagazineName", "a", "b", "c")
+        fmt("IGUI_MagazineNameNoIssue", "a", "b")
     end,
 })

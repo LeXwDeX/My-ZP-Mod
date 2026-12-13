@@ -6,5 +6,12 @@
     "Sandbox_MyZombieTweaksGlobalScalePercent": "Global scale (%%)",
     "Sandbox_MyZombieTweaksGlobalScalePercent_tooltip": "Fine-tuning on top of the automatic reference-day ratio. 100 = use the automatic ratio; 50 = half as fast; 0 = no hunger/thirst/fatigue increase and no fire fuel drain. The final factor is capped at 100%% (vanilla).",
     "Sandbox_MyZombieTweaksDebugLog": "Debug logging",
-    "Sandbox_MyZombieTweaksDebugLog_tooltip": "Write a status line to console.txt every 60 real seconds. Leave off in normal play."
+    "Sandbox_MyZombieTweaksDebugLog_tooltip": "Write a status line to console.txt every 60 real seconds. Leave off in normal play.",
+    "Sandbox_CSNStorageNetwork_WirelessDrain": "Remote battery drain (%%)",
+    "Sandbox_Plumbing.PumpEfficiencyLoss": "Pump efficiency loss %%",
+    "Sandbox_DynamicHordeEvents_ScalingMultiplierPercent_tooltip": "How much the horde size increases per scaling interval. Example: 25 means +25%% per interval.",
+    "Sandbox_KenshiArsenal_NPCClothingChance": "Chance an NPC wears a Kenshi outfit (%%)",
+    "Sandbox_Plumbing.PumpFilterUsage": "Pump filter consumption %%",
+    "Sandbox_Plumbing.PumpMaxWater_tooltip": "The amount of units of water that a 100%% efficient pump delivers every 1 game minute.",
+    "Sandbox_KenshiArsenal_NPCWeaponChance": "Chance an NPC uses a Kenshi weapon (%%)"
 }

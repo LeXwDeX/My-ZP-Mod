@@ -22,5 +22,18 @@
     "Tooltip_SimpleSuppressors_EngineOil": "1 升装机油。用「流体 > 转移流体」倒入兼容容器。",
     "Tooltip_BetLockBobbyPin": "用于开锁的工具。需配合螺丝刀使用，并且必须先从开锁杂志中学会开锁技能。",
     "Tooltip_BetLock_LockpickingMag": "学习开锁的杂志。学会后可以用发夹或撬棍撬开门、窗和车辆。",
-    "Tooltip_SNT_SpikeBarricade": "两格宽的尖刺架。可阻挡僵尸，并伤害每一个接触它的僵尸。右键可修理。耐久与伤害可在沙盒选项中设置。"
+    "Tooltip_SNT_SpikeBarricade": "两格宽的尖刺架。可阻挡僵尸，并伤害每一个接触它的僵尸。右键可修理。耐久与伤害可在沙盒选项中设置。",
+    "Tooltip_UnifiedCarts_RollerBagCarried": "带轮旅行包，拉把手收回，单手握侧把手提行。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或背携。",
+    "Tooltip_UnifiedCarts_RollerBagRedCarried": "带轮旅行包，拉把手收回，单手握侧把手提行。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或背携。",
+    "Tooltip_UnifiedCarts_RollerBagOrangePack": "带轮旅行包，拉把手收回，用肩带背在背上。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或侧提。",
+    "Tooltip_UnifiedCarts_RollerBagRedPack": "带轮旅行包，拉把手收回，用肩带背在背上。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或侧提。",
+    "Tooltip_UnifiedCarts_RollerBagGreenCarried": "带轮旅行包，拉把手收回，单手握侧把手提行。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或背携。",
+    "Tooltip_UnifiedCarts_RollerBagPurplePack": "带轮旅行包，拉把手收回，用肩带背在背上。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或侧提。",
+    "Tooltip_UnifiedCarts_RollerBagBluePack": "带轮旅行包，拉把手收回，用肩带背在背上。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或侧提。",
+    "Tooltip_UnifiedCarts_RollerBag": "带轮旅行包。拉伸缩把手牵引。在背包菜单中也可侧提或背在背上（把手收回）：手提或背携时，内部 60%% 的重量不计负重，且不会拖慢速度。",
+    "Tooltip_UnifiedCarts_RollerBagOrangeCarried": "带轮旅行包，拉把手收回，单手握侧把手提行。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或背携。",
+    "Tooltip_UnifiedCarts_RollerBagPack": "带轮旅行包，拉把手收回，用肩带背在背上。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或侧提。",
+    "Tooltip_UnifiedCarts_RollerBagGreenPack": "带轮旅行包，拉把手收回，用肩带背在背上。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或侧提。",
+    "Tooltip_UnifiedCarts_RollerBagPurpleCarried": "带轮旅行包，拉把手收回，单手握侧把手提行。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或背携。",
+    "Tooltip_UnifiedCarts_RollerBagBlueCarried": "带轮旅行包，拉把手收回，单手握侧把手提行。内部 60%% 的重量不计负重，且不会拖慢速度。用背包菜单可改为牵引或背携。"
 }

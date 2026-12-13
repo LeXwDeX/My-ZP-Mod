@@ -141,7 +141,7 @@ WaterPipes / `SandboxVars.Plumbing` 不存在时自动跳过。只改服务器�
 | `shared/TimeScaleMealNameFix.lua` | Project Cook / 原版 Evolved Recipe 熟食名（117 个配方词条） |
 | `client/TimeScaleLiteratureFix.lua` | 杂志/书籍/漫画名（用 `literatureTitle` modData 重建） |
 | `client/TimeScaleMoveableNameFix.lua` | 可移动物件名；修复 `ValuTech CustomName` 占位符 |
-| `shared/TimeScaleNameFix.lua` | 鱼名、采集物（如橡果）、旧报纸名 |
+| `shared/TimeScaleNameFix.lua` | 鱼名、采集物（如橡果）、旧报纸名、黄铜铭牌、车钥匙、甘草糖（创建时改名 + `MZTL10n` 显示端 Provider `name-fix`） |
 | `client/VHSQueue/*` + `Translate/*` | VHS 菜单、控制台、诊断、服务端消息（CN/CH/EN） |
 
 CH 覆盖自定义 UI 与沙盒页；EN 作为兜底，不含中文值。CN 是主语言。

@@ -17,7 +17,17 @@ Newspapers are the same pattern: ItemCodeOnCreate.onCreateOldNewspaper builds
 name. The file maps the baked English title back to the CN IGUI_NewspaperTitle_*
 text, rewrites the name on creation, and refreshes inventory panes so existing
 items show Chinese too.
+
+0.3.19: the display side is now one provider of the MZTL10n layer (shared/MZTL10n.lua).
+The layer renames existing items before ISInventoryPane builds its rows and memoises the
+result, so the private ISInventoryPane.refreshContainer wrapper and the 10 s OnPlayerUpdate
+inventory scan of this file are gone. The creation hooks stay: they run on the server and
+write the Chinese name before the item is serialized. Fish and wild-foraged items that were
+created before this fix are translated on display too. The word tables below stay escaped
+byte strings on purpose: the server has no Chinese translation to read them from.
 ]]--
+
+require "MZTL10n"
 
 local fishCN = {
     ["Base.AligatorGar"] = "\233\179\132\233\155\128\233\179\157",
@@ -133,17 +143,8 @@ local sizeCN = { Small = "\229\176\143", Medium = "\228\184\173", Big = "\229\16
 -- "Brass Nameplate: <random survivor>" and stores it as a custom name. The
 -- ordinary Base.BrassNameplate translation cannot replace that stored string.
 -- Translate the prefix while keeping the generated person's name.
-local function translateNameplate(item)
-    if not item then return end
-
-    local full
-    local ok = pcall(function() full = item:getFullType() end)
-    if not ok or full ~= "Base.BrassNameplate" then return end
-
-    local name
-    ok = pcall(function() name = item:getName() end)
-    if not ok or type(name) ~= "string" then return end
-
+local function nameplateName(full, name)
+    if full ~= "Base.BrassNameplate" then return nil end
     local suffix = name:match("^Brass Nameplate:%s*(.+)$")
     if not suffix then
         suffix = name:match("^Brass Nameplate%s*%((.+)%)$")
@@ -152,8 +153,9 @@ local function translateNameplate(item)
         suffix = name:match("^\233\187\132\233\147\156\233\147\173\231\137\140[:\239\188\154]%s*(.+)$")
     end
     if suffix and suffix ~= "" then
-        pcall(function() item:setName("\233\187\132\233\147\156\233\147\173\231\137\140\239\188\154" .. suffix) end)
+        return "\233\187\132\233\147\156\233\147\173\231\137\140\239\188\154" .. suffix
     end
+    return nil
 end
 
 -- Old newspapers are special too: ItemCodeOnCreate.onCreateOldNewspaper picks a
@@ -336,41 +338,20 @@ local vehicleNameCN = {
     ["Transit Franklin Valuline"] = "\229\175\140\229\133\176\229\133\139\230\158\151\194\183\231\147\166\229\141\162\230\158\151 (\229\174\162\232\191\144)",
     ["Volt Mojo Franklin Valuline"] = "\229\175\140\229\133\176\229\133\139\230\158\151\194\183\231\147\166\229\141\162\230\158\151",
 }
-local function translateNewspaper(item)
-    if not item then return end
-
-    local full
-    local ok = pcall(function() full = item:getFullType() end)
-    if not ok or full ~= "Base.Newspaper" then return end
-
-    local name
-    ok = pcall(function() name = item:getName() end)
-    if not ok or type(name) ~= "string" then return end
-
+local function newspaperName(full, name)
+    if full ~= "Base.Newspaper" then return nil end
     local title = name:match("^Old Newspaper:%s*(.+)$")
-    if not title then return end
-
-    local cn = newspaperTitleCN[title] or title
-    pcall(function() item:setName("\230\138\165\231\186\184\239\188\154" .. cn) end)
+    if not title then return nil end
+    return "\230\138\165\231\186\184\239\188\154" .. (newspaperTitleCN[title] or title)
 end
 
-local function translateVehicleKey(item)
-    if not item then return end
-
-    local full
-    local ok = pcall(function() full = item:getFullType() end)
-    if not ok or full ~= "Base.CarKey" then return end
-
-    local name
-    ok = pcall(function() name = item:getName() end)
-    if not ok or type(name) ~= "string" then return end
-
+local function vehicleKeyName(full, name)
+    if full ~= "Base.CarKey" then return nil end
     local en = name:match("^Vehicle Key%s*%-%s*(.+)$")
-    if not en then return end
-
+    if not en then return nil end
     local cn = vehicleNameCN[en]
-    if not cn then return end
-    pcall(function() item:setName("\232\189\166\233\146\165\229\140\153 - " .. cn) end)
+    if not cn then return nil end
+    return "\232\189\166\233\146\165\229\140\153 - " .. cn
 end
 
 -- Vanilla EN names both licorice items "Licorice"; the item can arrive with that
@@ -382,57 +363,50 @@ local licoriceCN = {
     ["Base.Licorice"] = "\231\148\152\232\141\137\231\179\150",
 }
 
-local function translateLicorice(item)
-    if not item then return end
-
-    local full
-    local ok = pcall(function() full = item:getFullType() end)
-    if not ok then return end
+local function licoriceName(full, name)
     local cn = licoriceCN[full]
-    if not cn then return end
-
-    local name
-    ok = pcall(function() name = item:getName() end)
-    if not ok or name ~= "Licorice" then return end
-    pcall(function() item:setName(cn) end)
+    if cn and name == "Licorice" then return cn end
+    return nil
 end
 
-local function scanInventoryForNameplates(inv, depth)
-    if not inv or depth > 3 then return end
+local function fishName(full, name)
+    local base = fishCN[full]
+    if not base then return nil end
+    local size, _, length = name:match("^(%a+) (.-) %- (%d+)cm$")
+    if not size then return nil end
+    return (sizeCN[size] or size) .. base .. " - " .. length .. "cm"
+end
 
-    local ok, items = pcall(function() return inv:getItems() end)
-    if not ok or not items then return end
+local WILD_SUFFIX = "\239\188\136\233\135\142\231\148\159\239\188\137"
 
-    for i = 0, items:size() - 1 do
-        local item = items:get(i)
-        pcall(translateNameplate, item)
-        pcall(translateNewspaper, item)
-        pcall(translateVehicleKey, item)
-        pcall(translateLicorice, item)
-
-        local child
-        local childOK = pcall(function()
-            if item and item.getInventory then
-                child = item:getInventory()
-            end
-        end)
-        if childOK and child then
-            scanInventoryForNameplates(child, depth + 1)
-        end
+-- Creation time: the name is whatever the server built, so any "(...)" suffix is dropped.
+local function wildNameOnCreate(full, name)
+    local base = wildCN[full]
+    if not base then
+        base = name:gsub("%s*%b()$", "")
     end
+    return base .. WILD_SUFFIX
 end
 
-local lastNameplateScan = -1
-local function onPlayerUpdateNameplates(player)
-    if not player then return end
+-- Display time: only the English "(Wild)" form of a known foraged item.
+local function wildNameOnDisplay(full, name)
+    local base = wildCN[full]
+    if base and name:find("%(Wild%)$") then return base .. WILD_SUFFIX end
+    return nil
+end
 
-    local now = os.time()
-    if now - lastNameplateScan < 10 then return end
-    lastNameplateScan = now
-
-    local ok, inv = pcall(function() return player:getInventory() end)
-    if ok and inv then
-        scanInventoryForNameplates(inv, 0)
+-- Applies a (fullType, name) -> newName function to one item.
+local function renameWith(item, fn)
+    if not item then return end
+    local full, name
+    local ok = pcall(function()
+        full = item:getFullType()
+        name = item:getName()
+    end)
+    if not ok or type(name) ~= "string" then return end
+    local new = fn(full, name)
+    if new and new ~= name then
+        pcall(function() item:setName(new) end)
     end
 end
 
@@ -447,7 +421,7 @@ local function installNameplateCreate()
         local original = ItemCodeOnCreate.onCreateIDCard
         ItemCodeOnCreate.onCreateIDCard = function(item)
             local result = original(item)
-            pcall(translateNameplate, item)
+            pcall(renameWith, item, nameplateName)
             return result
         end
     end)
@@ -465,7 +439,7 @@ local function installNewspaperCreate()
         local original = ItemCodeOnCreate.onCreateOldNewspaper
         ItemCodeOnCreate.onCreateOldNewspaper = function(item)
             local result = original(item)
-            pcall(translateNewspaper, item)
+            pcall(renameWith, item, newspaperName)
             return result
         end
     end)
@@ -474,79 +448,13 @@ local function installNewspaperCreate()
     end
 end
 
--- Existing newspapers already carry the English custom name. Rewrite them when
--- an inventory pane refreshes, which covers loot containers as well as the
--- player's own inventory. Only the display name changes; collectibleKey (used
--- for the readable newspaper text) is untouched.
-local function translateContainerNewspapers(container)
-    if not container then return end
-
-    local ok, items = pcall(function() return container:getItems() end)
-    if not ok or not items then return end
-
-    for i = 0, items:size() - 1 do
-        local item = items:get(i)
-        pcall(translateNewspaper, item)
-        pcall(translateVehicleKey, item)
-        pcall(translateLicorice, item)
-    end
-end
-
-local function installNewspaperUI()
-    if not isClient() then return end
-    if not ISInventoryPane or not ISInventoryPane.refreshContainer then return end
-    if ISInventoryPane._tsNewspaperRefresh then return end
-
-    local ok = pcall(function()
-        ISInventoryPane._tsNewspaperRefresh = true
-        local original = ISInventoryPane.refreshContainer
-        function ISInventoryPane:refreshContainer()
-            pcall(translateContainerNewspapers, self.inventory)
-            return original(self)
-        end
-    end)
-    if not ok or not ISInventoryPane._tsNewspaperRefresh then
-        ISInventoryPane._tsNewspaperRefresh = nil
-    end
-end
-
-local function fishBase(item)
-    local full = item:getFullType()
-    if fishCN[full] then return fishCN[full] end
-    return nil
-end
-
-local function fixFishName(item)
-    if not item then return end
-    local name = item:getName()
-    if type(name) ~= "string" then return end
-    local size, _, length = name:match("^(%a+) (.-) %- (%d+)cm$")
-    if not size then return end
-    local base = fishBase(item)
-    if not base then return end
-    local sz = sizeCN[size] or size
-    item:setName(sz .. base .. " - " .. length .. "cm")
-end
-
-local function fixWildName(item)
-    if not item then return end
-    local full = item:getFullType()
-    local base = wildCN[full]
-    if not base then
-        local name = item:getName()
-        if type(name) ~= "string" then return end
-        base = name:gsub("%s*%b()$", "")
-    end
-    item:setName(base .. "\239\188\136\233\135\142\231\148\159\239\188\137")
-end
-
 local function install()
     if Fish and Fish.createFish and not Fish._tsNameFix then
         Fish._tsNameFix = true
         local original = Fish.createFish
         function Fish:createFish(item)
             local result = original(self, item)
-            local ok = pcall(fixFishName, result)
+            pcall(renameWith, result, fishName)
             return result
         end
     end
@@ -558,7 +466,7 @@ local function install()
             local result = original(character, inventory, itemDef, items)
             if items then
                 for i = 0, items:size() - 1 do
-                    pcall(fixWildName, items:get(i))
+                    pcall(renameWith, items:get(i), wildNameOnCreate)
                 end
             end
             return result
@@ -569,10 +477,6 @@ end
 install()
 installNameplateCreate()
 installNewspaperCreate()
-installNewspaperUI()
-if isClient() then
-    Events.OnPlayerUpdate.Add(onPlayerUpdateNameplates)
-end
 if not Fish or not Fish._tsNameFix or not forageSystem or not forageSystem._tsNameFix
     or not ItemCodeOnCreate or not ItemCodeOnCreate._tsNameplateCreate
     or not ItemCodeOnCreate._tsNewspaperCreate then
@@ -580,6 +484,35 @@ if not Fish or not Fish._tsNameFix or not forageSystem or not forageSystem._tsNa
     Events.OnGameStart.Add(installNameplateCreate)
     Events.OnGameStart.Add(installNewspaperCreate)
 end
-if isClient() then
-    Events.OnGameStart.Add(installNewspaperUI)
+
+-- Display side: names baked on the server (or saved by an older version) are renamed by the
+-- MZTL10n layer before the inventory pane builds its rows. Client only.
+local function nameCandidate(name)
+    return name:find("^Brass Nameplate") ~= nil
+        or name:find("^Old Newspaper:") ~= nil
+        or name:find("^Vehicle Key") ~= nil
+        or name == "Licorice"
+        or name:find("cm$") ~= nil
+        or name:find("(Wild)", 1, true) ~= nil
 end
+
+MZTL10n.register({
+    id = "name-fix",
+    source = "vanilla",
+    priority = 20,
+    cacheLimit = 4000,
+    enabled = isClient,
+    match = function(item, name)
+        if not nameCandidate(name) then return nil end
+        return item:getFullType() .. "\1" .. name
+    end,
+    translate = function(item, name, key)
+        local full = key:sub(1, key:find("\1", 1, true) - 1)
+        return nameplateName(full, name)
+            or newspaperName(full, name)
+            or vehicleKeyName(full, name)
+            or licoriceName(full, name)
+            or fishName(full, name)
+            or wildNameOnDisplay(full, name)
+    end,
+})
