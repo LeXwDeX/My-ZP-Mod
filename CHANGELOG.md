@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.24（2026-12-13）
+
+- 兼容修复：末日铁道（Iron Roads，工坊 `3844124759`，mod id `IronRoads`）的右键菜单、子菜单、提示框和沙盒下拉框改用游戏自带字体。
+  - 现象（玩家截图）：「铁道生存」菜单及其子菜单的字体比邻近的原版条目更大、字形不同，看起来很怪。
+  - 根因（读上游 `IR_Cab.lua` 与 `IR_MenuText.lua`）：模组语言为中文时，`IR_MenuText` 通过 `R.CabTypeface(false, choice)` 取到自带的位图字体 `CabChinese.fnt`，用它接管菜单行、子菜单、提示框和下拉框的绘制，理由是原版字体缺简体字形。中文客户端上原版字体本来就有这些字，菜单就变成了另一种字体。
+  - 改动：新增客户端补丁 `client/MZTIronRoadsMenuFont.lua`。包装 `IR_Core` 表上的 `CabTypeface`，只在 `forName == false`（菜单调用）时返回 nil，`IR_MenuText` 随即走原版绘制路径；`forName == true`（驾驶室仪表名称、地图标签）和无参调用（座位界面）原样透传。文字仍是中文，只换字体，不改模组的语言选项。找不到 `IR_Core` 或 `CabTypeface` 时不做任何事，并在 `OnGameBoot` / `OnGameStart` 再试一次；重复加载不会二次包装。
+  - 测试：新增 `tests/ironroads_menu_font.lua`（未装 IronRoads 不报错；菜单调用返回 nil 且不触达原函数；`true`、无参、`nil + choice` 原样透传并转发 choice；重复加载不二次包装；晚加载时钩子触发后生效；缺少 `CabTypeface` 时原样不动）；把条件改成 `forName == true` 的变异会失败。
+  - 未改：驾驶室仪表、座位界面、地图标签的字体；IronRoads 的语言选项和翻译；Railroader。
+  - 残余风险：没有在真实游戏里验证。若某些生僻字在原版字体里缺字形会显示成方框，届时可去掉这个补丁；上游是否使用私有字体取决于服务端沙盒 `IronRoads.Language`（默认中文），与客户端游戏语言无关，所以非中文客户端会用原版字体画中文菜单（本服玩家均为中文客户端，未做语言判断）；`IR_Core` 需能被 `require`（它在上游 `shared/`，应当可以）。
+
 ## 0.3.23（2026-12-13）
 
 - 汉化补充：成品餐名里的食材、菜式补全，带状态后缀的成品餐名也能翻译。
