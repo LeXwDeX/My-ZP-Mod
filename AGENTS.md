@@ -294,7 +294,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
       preload = function() ... end,              -- 可选，OnGameStart 时执行一次
   })
   ```
-- 规则：只改显示名（`setName`），不改 modData/物品数据；中文来自翻译 JSON（`MZTL10n.tr` / `getText`），不写进 Lua 字符串；已含中文的名字核心会直接跳过；结果取决于什么，key 里就必须有什么（物品类型、标题 key、种类……）。
+- 规则：只改显示名（`setName`），不改 modData/物品数据；中文来自翻译 JSON（`MZTL10n.tr` / `getText`），不写进 Lua 字符串；已含中文的名字核心会直接跳过（例外：provider 设 `allowCJK = true` 才会收到含中文的名字，如成品餐 `Food:getName()` 带的 `(状态)` 后缀；这类 provider 必须自己拒绝主体已是中文的名字，且 `setName` 只写主体、绝不把状态写进名字）；结果取决于什么，key 里就必须有什么（物品类型、标题 key、种类……）。
 - 性能约定：同一个 key 见过一次后，每个名字每次刷新只花一次 `match` 加一次表查找，不再调用 `getText` / `Translator`。新增 Provider 必须在 `tests/l10n_layer.lua` 风格的用例里断言这一点。
 
 ---

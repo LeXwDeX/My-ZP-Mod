@@ -17,6 +17,10 @@ phrases greedily by longest word, so names like
 "Bacon Bits Rabbit and Potato Roast" translate without needing "and" between
 every ingredient.
 
+0.3.23: names carrying a state suffix ("... Roast (Cooked)") are translated too: the suffix
+is stripped before matching and never written back (the engine appends it on every getName()).
+The provider only looks at Food items. 15 recipe words and 32 ingredient categories were added.
+
 0.3.16: the client-side rename of already baked names is a provider of the MZTL10n layer
 (shared/MZTL10n.lua): it runs before ISInventoryPane builds its rows and its results are
 memoised per name by the layer.
@@ -95,6 +99,20 @@ local ingredients = {
     ["Bread"] = "\233\157\162\229\140\133", ["Pasta"] = "\230\132\143\229\164\167\229\136\169\233\157\162", ["Rice"] = "\231\177\179\233\165\173",
     ["Noodle"] = "\233\157\162\230\157\161", ["Noodles"] = "\233\157\162\230\157\161", ["Cocoa"] = "\229\143\175\229\143\175",
     ["Tea"] = "\232\140\182\229\140\133", ["Cat Food"] = "\231\140\171\231\178\174", ["Dog Food"] = "\231\139\151\231\178\174",
+
+    -- ingredient food types shared by every EvolvedRecipe (ContextMenu_FoodType_*)
+    ["Animal Feed"] = "\229\138\168\231\137\169\233\165\178\230\150\153", ["Beer"] = "\229\149\164\233\133\146", ["Candy"] = "\231\179\150\230\158\156",
+    ["Champagne"] = "\233\166\153\230\167\159", ["Citrus"] = "\230\159\145\230\169\152", ["Coffee"] = "\229\146\150\229\149\161",
+    ["Dressing"] = "\232\176\131\229\145\179\233\133\177", ["Garnish"] = "\232\163\133\233\165\176\233\133\141\232\143\156",
+    ["Greens"] = "\233\157\146\232\143\156", ["Herbal"] = "\232\141\137\232\141\175", ["Hot Pepper"] = "\232\190\163\230\164\146",
+    ["Hot Peppers"] = "\232\190\163\230\164\146", ["Insect"] = "\230\152\134\232\153\171", ["Insects"] = "\230\152\134\232\153\171",
+    ["Juice"] = "\230\158\156\230\177\129", ["Liquor"] = "\233\133\146\231\178\190\233\165\174\230\150\153",
+    ["Condiment"] = "\232\176\131\229\145\179\229\147\129", ["Condiments"] = "\232\176\131\229\145\179\229\147\129",
+    ["Nut"] = "\229\157\154\230\158\156", ["Nuts"] = "\229\157\154\230\158\156", ["Poultry"] = "\231\166\189\232\130\137",
+    ["Roe"] = "\233\177\188\229\173\144", ["Sauce"] = "\233\133\177\230\177\129", ["Sausage"] = "\233\166\153\232\130\160",
+    ["Seafood"] = "\230\181\183\233\178\156", ["Seed"] = "\231\167\141\229\173\144", ["Seeds"] = "\231\167\141\229\173\144",
+    ["Soft Drink"] = "\232\189\175\233\165\174\230\150\153", ["Spread"] = "\230\182\130\230\138\185\233\133\177", ["Stock"] = "\233\171\152\230\177\164",
+    ["Thickener"] = "\229\162\158\231\168\160\229\137\130", ["Wine"] = "\232\145\161\232\144\132\233\133\146",
 }
 
 local recipeSuffixes = {
@@ -116,7 +134,25 @@ local recipeSuffixes = {
     ["Bread"] = "\233\157\162\229\140\133",
     ["Bowl"] = "\231\162\151",
     ["Plate"] = "\231\155\152",
+    ["Stir-fry"] = "\231\130\146",
+    ["Savory Pie"] = "\229\146\184\230\180\190",
+    ["Sweet Pie"] = "\231\148\156\230\180\190",
+    ["Fruit Salad"] = "\230\176\180\230\158\156\230\178\153\230\139\137",
+    ["Burrito"] = "\229\141\183\233\165\188",
+    ["Muffin"] = "\231\142\155\232\138\172",
+    ["Pancakes"] = "\232\150\132\231\133\142\233\165\188",
+    ["Waffles"] = "\229\141\142\229\164\171\233\165\188",
+    ["Toast"] = "\229\144\144\229\143\184",
+    ["Bagel"] = "\231\153\190\229\144\137\233\165\188",
+    ["Poppy Bagel"] = "\231\189\130\231\178\159\231\153\190\229\144\137\233\165\188",
+    ["Sesame Bagel"] = "\232\138\157\233\186\187\231\153\190\229\144\137\233\165\188",
+    ["Bowl of Oatmeal"] = "\231\135\149\233\186\166\231\137\135",
+    ["Ice Cream Cone"] = "\231\148\156\231\173\146\229\134\176\230\183\135\230\183\139",
+    ["Hotdog"] = "\231\131\173\231\139\151",
 }
+
+-- Recipes whose Chinese word goes in front of the ingredients (roast + body).
+local recipePrefixed = { ["Roast"] = true, ["Stew"] = true, ["Bake"] = true, ["Curry"] = true }
 
 local exact = {
     ["Fish and Vegetable Roast"] = "\231\131\164\233\177\188\232\130\137\229\146\140\232\148\172\232\143\156",
@@ -133,6 +169,17 @@ for key in pairs(ingredients) do
     ingredientKeys[#ingredientKeys + 1] = key
 end
 table.sort(ingredientKeys, function(a, b)
+    if #a == #b then
+        return a < b
+    end
+    return #a > #b
+end)
+
+local suffixOrder = {}
+for key in pairs(recipeSuffixes) do
+    suffixOrder[#suffixOrder + 1] = key
+end
+table.sort(suffixOrder, function(a, b)
     if #a == #b then
         return a < b
     end
@@ -193,15 +240,17 @@ local function translateMealUncached(name)
         return exact[name]
     end
 
-    -- Try the longest recipe suffix first ("Stir Fry" before "Fry").
-    local suffixOrder = { "Stir Fry", "Roast", "Stew", "Soup", "Pie", "Salad", "Casserole", "Bake", "Curry", "Omelette", "Sandwich", "Taco", "Burger", "Pizza", "Cake", "Bread", "Bowl", "Plate" }
+    -- Longest recipe suffix first ("Savory Pie" before "Pie", "Stir Fry" before "Fry").
+    if recipeSuffixes[name] then
+        return recipeSuffixes[name]
+    end
     for _, suffix in ipairs(suffixOrder) do
-        local body = name:match("^(.-) " .. suffix .. "$")
+        local body = name:match("^(.-) " .. suffix:gsub("%p", "%%%0") .. "$")
         if body then
             local translatedBody = translateBody(body)
             if translatedBody then
                 local suffixCN = recipeSuffixes[suffix]
-                if suffix == "Roast" or suffix == "Stew" or suffix == "Bake" or suffix == "Curry" then
+                if recipePrefixed[suffix] then
                     return suffixCN .. translatedBody
                 end
                 return translatedBody .. suffixCN
@@ -240,6 +289,14 @@ local function translateMeal(name)
     return result
 end
 
+-- Food:getName() appends the state to the baked name, "Game, Onion and Egg Roast (Cooked)",
+-- translated with the client language, so on a Chinese client the suffix is already CJK.
+-- Only the base name is ever stored with setName(); the engine adds the state again.
+local function baseName(name)
+    local head = name:match("^(.-) %([^%(%)]+%)$")
+    return head or name
+end
+
 local function install()
     if not ISAddItemInRecipe or not ISAddItemInRecipe.checkName or ISAddItemInRecipe._tsMealFix then
         return
@@ -250,9 +307,10 @@ local function install()
         local result = original(baseItem, recipe)
         if baseItem then
             local ok, name = pcall(function() return baseItem:getName() end)
-            if ok and name then
-                local translated = translateMeal(name)
-                if translated ~= name then
+            if ok and type(name) == "string" then
+                local base = baseName(name)
+                local translated = translateMeal(base)
+                if translated ~= base then
                     pcall(function() baseItem:setName(translated) end)
                 end
             end
@@ -275,12 +333,17 @@ MZTL10n.register({
     priority = 30,
     cacheLimit = 4000,
     enabled = isClient,
+    allowCJK = true,
     match = function(item, name)
-        return name
+        local base = name
+        if name:byte(-1) == 41 then base = baseName(name) end -- trailing ")"
+        if MZTL10n.hasCJK(base) then return nil end
+        if not instanceof(item, "Food") then return nil end
+        return base
     end,
-    translate = function(item, name)
-        local translated = translateMeal(name)
-        if translated ~= name then return translated end
+    translate = function(item, name, key)
+        local translated = translateMeal(key)
+        if translated ~= key then return translated end
         return nil
     end,
 })

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.23（2026-12-13）
+
+- 汉化补充：成品餐名里的食材、菜式补全，带状态后缀的成品餐名也能翻译。
+  - 现象（玩家截图）：`Game, Onion and Egg Roast` 一类成品餐在背包里仍是英文。
+  - 根因一：`Food:getName()` 每次都把状态拼在烘焙名后面（`IGUI_FoodNaming` = `%2 (%1)`），中文客户端上状态词已经是中文，整串名字含 CJK，被 `MZTL10n` 的“含中文就跳过”挡掉，英文主体没人翻。
+  - 根因二：食材表只覆盖 Project Cook 的物品名，没有覆盖原版 `ContextMenu_FoodType_*` 的食材类别（海鲜、禽肉、香肠、酱汁、坚果、种子、汤底等 27 类）；菜式表缺 `Savory Pie`、`Sweet Pie`、`Stir-fry`、`Fruit Salad`、`Burrito`、`Muffin`、`Pancakes`、`Waffles`、`Toast`、`Bagel`、`Hotdog` 等 15 个。
+  - 改动：`MZTL10n` provider 新增可选 `allowCJK`，设为 true 的 provider 才会收到含中文的名字（核心其余行为不变）；`TimeScaleMealNameFix` 的 `meal` provider 开启它，`match` 先去掉尾部 `(状态)`，主体已是中文或物品不是 Food 则直接放过，key 用主体名，所以各种状态共用一条缓存；`setName` 只写翻译后的主体，状态由引擎再拼，不会重复；`ISAddItemInRecipe.checkName` 的补丁同样先去状态再翻。补入 32 个食材词（含复数）和 15 个菜式词；菜式后缀按长度排序，`Savory Pie` 先于 `Pie`、`Fruit Salad` 先于 `Salad`。
+  - 测试：新增 `tests/meal_state_names.lua`（中文/英文/无状态后缀、已翻译不重复改名、状态不被写进名字、已是中文或未知名字不动、不同状态共用翻译、新增食材与菜式）；两次变异（关掉 `allowCJK`、translate 改用完整名）均会失败。`tests/l10n_layer.lua` 仍通过。
+  - 未改：营养、配方、物品数据、联网数据；服务端生成名字的方式；`(Wild)`、杂志、家具等其他 provider。
+  - 残余风险：没有在真实游戏里对照截图验证状态后缀的拼法；饮品类菜式（`in a Glass` / `in a Cup` / `in a Tumbler`）没有补。
+
 ## 0.3.22（2026-12-13）
 
 - 兼容修复：Zombita Armor（工坊 `3815663564`）的装甲额外耗油降为服务端当前设置的 1/10。

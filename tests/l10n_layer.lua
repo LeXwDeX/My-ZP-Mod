@@ -21,7 +21,10 @@ end
 
 isClient = function() return true end
 isServer = function() return false end
-instanceof = function(item, class) return class == "Moveable" and item._moveable == true end
+instanceof = function(item, class)
+    if class == "Moveable" then return item._moveable == true end
+    return class == "Food" and item._food == true
+end
 
 local textCalls = 0
 local keyCalls = {}
@@ -53,7 +56,7 @@ getTimestampMs = function() timestamp = timestamp + 10000; return timestamp end
 
 local function newItem(name, opts)
     opts = opts or {}
-    local item = { _name = name, _moveable = opts.moveable, _md = opts.md or {}, renames = 0 }
+    local item = { _name = name, _moveable = opts.moveable, _food = opts.food, _md = opts.md or {}, renames = 0 }
     function item:getName() return self._name end
     function item:setName(n) self._name = n; self.renames = self.renames + 1 end
     function item:getModData() return self._md end
@@ -108,7 +111,7 @@ fire("OnGameStart")
 assert((keyCalls.Sandbox_StartMonth_option3 or 0) == 1, "month names were not preloaded")
 
 -- 2) names are final when the original refreshContainer reads them
-local first, radio, meal, hammer = magazine(), newItem("ValuTech CustomName", { moveable = true }), newItem("Chicken Soup"), newItem("Hammer")
+local first, radio, meal, hammer = magazine(), newItem("ValuTech CustomName", { moveable = true }), newItem("Chicken Soup", { food = true }), newItem("Hammer")
 local pane = { inventory = newContainer({ first, radio, meal, hammer }) }
 local calls = textCalls
 ISInventoryPane.refreshContainer(pane)

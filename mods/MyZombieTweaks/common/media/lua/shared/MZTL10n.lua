@@ -22,8 +22,8 @@ Layers
                    translate = function(item, name, key) -> text | nil,
                    preload   = function() ... end,    -- optional, run once at game start
                  }
-               `name` is item:getName() and never contains CJK bytes. `match` must be cheap and
-               must return a key that fully determines the result of `translate` (item type,
+               `name` is item:getName() and never contains CJK bytes (except for
+               allowCJK providers). `match` must be cheap and must return a key that fully determines the result of `translate` (item type,
                title key, kind ...). `translate` is only called on a cache miss.
   2. Core      (this file) owns what makes it fast and safe: per-provider bounded memo with
                negative caching, CJK short-circuit, pcall isolation, per-call item budget,
@@ -36,7 +36,9 @@ Rules for providers
   * Display only: change item:setName(), never modData, item data or network data.
   * Chinese text comes from Translate JSON via MZTL10n.tr()/getText; never from Lua strings
     (static word tables in older fixers use escaped bytes and are the only exception).
-  * Never rewrite a name that already contains CJK (the core enforces this).
+  * Never rewrite a name that already contains CJK (the core enforces this), unless the provider
+    sets allowCJK = true: Food:getName() appends a translated state "(...)" to an English baked
+    name, so such a provider must itself reject names whose base is already Chinese.
   * Same output for the same key; anything the result depends on must be in the key.
 
 Performance contract: after a key was seen once, a name costs one match() call and one table
@@ -111,6 +113,7 @@ function M.register(def)
         match = def.match,
         translate = def.translate,
         preloadFn = def.preload,
+        allowCJK = def.allowCJK == true,
         limit = def.cacheLimit or M.DEFAULT_CACHE_LIMIT,
         cache = {},
         count = 0,
@@ -148,10 +151,14 @@ function M.fixItem(item, name)
         if not ok then return 0 end
         name = current
     end
-    if type(name) ~= "string" or name == "" or M.hasCJK(name) then return 0 end
+    if type(name) ~= "string" or name == "" then return 0 end
+    local cjk = M.hasCJK(name)
     for i = 1, #M.providers do
         local provider = M.providers[i]
-        local okKey, key = pcall(provider.match, item, name)
+        local okKey, key = false, nil
+        if not cjk or provider.allowCJK then
+            okKey, key = pcall(provider.match, item, name)
+        end
         if okKey and key ~= nil then
             local value = provider.cache[key]
             if value == nil then
