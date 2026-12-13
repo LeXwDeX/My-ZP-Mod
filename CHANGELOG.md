@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.22（2026-12-13）
+
+- 兼容修复：Zombita Armor（工坊 `3815663564`）的装甲额外耗油降为服务端当前设置的 1/10。
+  - 现象（玩家反馈）：车辆开一小会儿就掉十几升油，预期只应有 1–2 升；车上装了装甲、进气口、撞角。
+  - 根因：Zombita 在 `Vehicles.Update.GasTank` 外面再包一层 `extraGas()`（`ZArmor_Server.lua` 564–611 行），对每件已装部件按 `entry.gasUsage` 累加额外扣油。这部分**不乘** `SandboxVars.CarGasConsumption`，也没有按游戏日长度缩放。服务端 `CarGasConsumption` 已调到 0.0016667（默认 1.0），原版油耗几乎为零，装甲车就只剩 Zombita 这部分在烧油。沙盒里 `protection*GasUsage` 是默认值（轻甲 10、重甲 20、强化甲 40、大/中/小保险杠 10/5/1、犁 20、进气罩 4/3/2/5、snorkel 1），单件累加后装满的车远高于原版油耗。
+  - 改动：新增 `server/MZTZombitaArmorGasScale.lua`。包装全局 `ZArmor.entry()`（返回带沙盒值的缓存副本），对每个缓存副本的 `gasUsage` 只乘一次 `0.1`，并在副本上打 `mztGasScaled` 标记；`ZArmor.clearCache()` 后新副本重新缩放一次。结果 = 沙盒值 × 0.1，改沙盒数值仍然生效。其他字段不动；不改工坊文件；未加载 Zombita 时打印一行跳过信息并退出；重复加载不叠加。
+  - 范围：`gasUsage` 只被 `extraGas()` 读取（`ZArmor_Server.lua` 第 570 行），客户端 UI 不读，所以只放在 `server/`。
+  - 测试：新增 `tests/zombita_armor_gas_scale.lua`（无 Zombita 时不报错不建全局；0.2→0.02、0.4→0.04；缓存副本只缩一次且多次调用不叠加；无 `gasUsage` 的条目与未知条目原样；`clearCache` 后新副本缩放一次；重复加载不二次包装；累加后的总用量为 1/10）。
+  - 未改：服务端沙盒 `protection*GasUsage` 和 `CarGasConsumption`；原版与 AutoDrive 的耗油；Zombita 对 `Vehicles.Update.GasTank` 的包装本身。
+  - 残余风险：没有在真实游戏里量过装甲车每分钟的实际耗油，需要部署后实车跑一段对比；若仍嫌多，可继续调低 `GAS_USAGE_SCALE`，或在沙盒里调整 `protection*GasUsage`。
+
 ## 0.3.21（2026-12-13）
 
 - 兼容修复：Queued Actions（工坊 `3849813213`，mod id `QueuedActions`，v0.2.0）的队列面板排版和汉化。
