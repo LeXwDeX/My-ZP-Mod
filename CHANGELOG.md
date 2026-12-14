@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.26（2026-12-14）
+
+- 新增功能：区域任务（Area Tasks，工坊 `3793163745`）里加入「移除矿物沉积」。
+  - 需求（玩家截图）：右键单格有「移除矿物沉积」，但「区域任务」菜单里没有对应的区域版本。
+  - 分析：原版入口是 `ISPickAxeGroundCoverItem:new(player, square:getOre())`（`CFarming_Interact.lua`、`ISWorldObjectContextMenu.onRemoveGroundCoverItemHammerOrPickAxe`）；工具判定为 `PICK_AXE` / `STONE_MAUL` / `SLEDGEHAMMER` / `CLUB_HAMMER`。Area Tasks 内置的树桩任务也是复用同一个动作，且提供公开接口 `AreaTasks.registerTask`（API 1，见其 `42/API.md`），不需要改它的文件。
+  - 改动：新增客户端补丁 `client/MZTAreaTasksRemoveOre.lua`，通过 `AreaTasks.registerTask` 注册顶层任务 `mzt.removeOre`（菜单名直接用原版 `ContextMenu_Remove_Ore`，排在「清理灰烬」附近）。目标收集只扫选区内 `square:getOre()` 仍存在的格子；每个目标走到相邻格、双手装备最合适的工具（已装备的优先，否则取背包里耐久最高的），再排入原版 `ISPickAxeGroundCoverItem`，矿石掉落、石工经验和联机同步全部沿用原版；工具丢失则中止并提示；另有「工具损坏且有替换品则重试」的防御处理（原版 `complete()` 实际不会损耗工具，该分支基本触发不到）。
+  - 兼容：先用 `getActivatedMods()` 判断 `AreaTasks` 是否启用，再 `pcall(require, "AreaTasks/API")`，没启用 Area Tasks 或 `API_VERSION ~= 1` 时什么也不做、不写错误日志；服务端不加载；重复加载不会重复注册。新增 `IGUI_MZT_AT_RequiresOreTool`、`IGUI_MZT_AT_RemoveOreDescription` 两个翻译 key（CN/CH/EN 各一份）。
+  - 测试：新增 `tests/area_tasks_remove_ore.lua`（服务端不注册；缺 Area Tasks / API 版本不符不报错；只注册一次；工具判定；选区边界与已失效的矿；装备与走位；无工具中止；取消分类）。
+  - 未改：Area Tasks 本体、原版动作。本任务只处理 `square:getOre()` 返回的矿物沉积，其他模组自定义的矿点不在范围内。
+  - 残余风险：没有在真实游戏里验证区域选择、走位和装备过程；需实机框选一片矿物沉积确认：菜单出现「移除矿物沉积」、缺工具时灰显并给出提示、框选后逐个走过去开采。
+
 ## 0.3.25（2026-12-13）
 
 - 稳定性修复（Java 补丁 `MyZombieTweaks.jar` 1.2.1 → 1.2.2）：玩家可见性判断遇到空贴图物体时不再让整帧渲染中断。
