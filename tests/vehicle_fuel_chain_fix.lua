@@ -92,13 +92,15 @@ function ISTakeGasolineFromVehicle:getDuration()
     self.itemTarget = self.itemStart + take
     return take * 50
 end
-function ISTakeGasolineFromVehicle:new(character, part, item, otherItems)
+function ISTakeGasolineFromVehicle:new(character, part, item, otherItems, unequipSecondary, unequipPrimary)
     local o = ISBaseTimedAction.new(self, character)
     o.part = part
     o.item = item
     o.otherItems = otherItems
     o.fluidCont = item:getFluidContainer()
     o.maxTime = o:getDuration()
+    o.unequipSecondary = unequipSecondary
+    o.unequipPrimary = unequipPrimary
     return o
 end
 function ISTakeGasolineFromVehicle:nextItem()
@@ -113,7 +115,7 @@ function ISTakeGasolineFromVehicle:nextItem()
 end
 function ISTakeGasolineFromVehicle:runAgain(intoItem)
     if not intoItem then return end
-    ISTimedActionQueue.addAfter(self, ISTakeGasolineFromVehicle:new(self.character, self.part, intoItem, self.otherItems))
+    ISTimedActionQueue.addAfter(self, ISTakeGasolineFromVehicle:new(self.character, self.part, intoItem, self.otherItems, self.unequipSecondary, self.unequipPrimary))
     ISTimedActionQueue.addAfter(self, ISEquipWeaponAction:new(self.character, intoItem))
     if intoItem:getContainer() ~= self.character:getInventory() then
         ISTimedActionQueue.addAfter(self, ISInventoryTransferAction:new(self.character, intoItem, intoItem:getContainer(), self.character:getInventory()))
@@ -297,6 +299,71 @@ do
     assert(#cans == 2, "expected c4..c5 untouched")
 end
 
+-- Scenario 6: B42.23 signature. The game packs the action for the server from the
+-- parameter NAMES of new(), and the menu passes unequipSecondary/unequipPrimary.
+do
+    -- debug.getlocal cannot read parameter names of a function in Lua 5.1: check the source.
+    local fh = assert(io.open(root .. "client/MZTVehicleFuelChainFix.lua", "rb"))
+    local src = fh:read("*a")
+    fh:close()
+    assert(src:find("function ISTakeGasolineFromVehicle:new%(character, part, item, otherItems, unequipSecondary, unequipPrimary%)"),
+        "siphon new wrapper must keep the vanilla B42.23 parameter list")
+    assert(src:find("function ISAddGasolineToVehicle:new%(character, part, item, otherItems%)"),
+        "add new wrapper must keep the vanilla parameter list")
+    local backpack = { id = "backpack" }
+    local char = makeChar(20, false)
+    local part = makePart(30.0, 40.0)
+    local bottles = {}
+    for i = 1, 4 do
+        bottles[i] = makeBottle("u" .. i, 1.0, 0.0, backpack)
+    end
+    local first = table.remove(bottles, 1)
+    first.container = char.inv
+
+    local seen = {}
+    queuedActions = { ISTakeGasolineFromVehicle:new(char, part, first, bottles, true, false) }
+    while #queuedActions > 0 do
+        local act = table.remove(queuedActions, 1)
+        if not act.kind then
+            seen[#seen + 1] = act
+            act:perform()
+            part.amount = part.amount - 1.0
+        end
+    end
+    assert(#seen == 4, "expected 4 bottles in chain, got " .. #seen)
+    for i = 1, #seen do
+        assert(seen[i].unequipSecondary == true and seen[i].unequipPrimary == false,
+            "unequip flags lost at chain step " .. i)
+    end
+end
+
+-- Scenario 7: carry capacity shrinks as bottles fill; chain must stop when it is gone.
+do
+    local backpack = { id = "backpack" }
+    local char = makeChar(0.9, false)
+    local part = makePart(30.0, 40.0)
+    local bottles = {}
+    for i = 1, 5 do
+        bottles[i] = makeBottle("w" .. i, 1.0, 0.0, backpack)
+    end
+    local first = table.remove(bottles, 1)
+    first.container = char.inv
+
+    local siphoned = 0
+    queuedActions = { ISTakeGasolineFromVehicle:new(char, part, first, bottles) }
+    while #queuedActions > 0 do
+        local act = table.remove(queuedActions, 1)
+        if not act.kind then
+            siphoned = siphoned + 1
+            local taken = math.min(1.0, char.freeCap / 0.3)
+            char.freeCap = math.max(0, char.freeCap - taken * 0.3)
+            part.amount = part.amount - taken
+            act:perform()
+        end
+    end
+    assert(siphoned == 3, "expected 3 bottles until carry capacity ran out, got " .. siphoned)
+    assert(#bottles == 2, "expected w4..w5 untouched")
+end
 -- Scenario 5: Dedicated server environment must no-op.
 _G.isServer = function() return true end
 _G.isClient = function() return false end

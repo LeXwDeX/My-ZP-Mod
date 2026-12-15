@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.27（2026-12-15）
+
+- 修复：车辆「抽取燃料 → 灌满全部」补丁（`MZTVehicleFuelChainFix`）的 `ISTakeGasolineFromVehicle:new` 参数表与 B42.23 原版不一致。
+  - 事实：B42.23 原版 `new(character, part, item, otherItems, unequipSecondary, unequipPrimary)` 是 6 个参数，菜单 `ISVehiclePartMenu.onTakeGasoline` 和 `runAgain` 都按 6 个传；补丁（0.3.16，按 42.22.2 写）只声明了前 4 个，后两个被丢弃。
+  - 联机机制（读服务端 jar `zombie.core.NetTimedAction`）：游戏按 `new` 的参数名从动作对象取字段打包发给服务端，补丁覆盖了 `new` 就等于改了同步用的参数表。
+  - 改动：`new` 改为与原版完全相同的 6 个具名参数并全部转发；`runAgain` 转发全部参数；抽油量改为按创建动作那一刻的 `min(容器剩余容量, 可携带重量)` 计算，不再用抽完后的携带重量。新增 `[MyZombieTweaks:VehicleFuel]` 诊断日志（每个抽油动作创建时的油量/容量/时长、链路停止原因），用于定位“灌满全部”只走到车边不抽油的问题。
+  - 测试：`tests/vehicle_fuel_chain_fix.lua` 的原版桩改为 6 参数版本，新增 `new` 参数表断言、`unequip*` 沿链路保留、携带容量逐步减少时链路停止。
+  - 未确认：“灌满全部”走到车边后不抽油的根因尚未实机确认；本版先对齐签名并加日志，实测后若仍无动作，按日志继续定位。
 ## 0.3.26（2026-12-14）
 
 - 新增功能：区域任务（Area Tasks，工坊 `3793163745`）里加入「移除矿物沉积」。

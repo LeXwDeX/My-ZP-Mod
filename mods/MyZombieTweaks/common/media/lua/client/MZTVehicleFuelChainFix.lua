@@ -2,7 +2,7 @@
 MZTVehicleFuelChainFix - stop vehicle "Fill All" / "Add All" fuel chains once the
 vehicle gas tank is empty/full or the player's inventory is full.
 
-Vanilla B42.22.2 ISTakeGasolineFromVehicle:nextItem() pops the next bottle from
+Vanilla B42 ISTakeGasolineFromVehicle:nextItem() pops the next bottle from
 self.otherItems without checking whether the vehicle tank still has fuel or
 whether the character still has free carry capacity. As a result, once the tank
 runs dry (e.g. after 3 bottles), runAgain() still queues ISInventoryTransferAction
@@ -24,12 +24,16 @@ if isServer and isServer() and not (isClient and isClient()) then
 end
 
 MZTVehicleFuelChainFix = MZTVehicleFuelChainFix or {}
-MZTVehicleFuelChainFix.VERSION = "0.3.16"
+MZTVehicleFuelChainFix.VERSION = "0.3.27"
 
 local EPS = 0.0001
 local installedSiphon = false
 local installedAdd = false
 local loggedInstalled = false
+
+local function log(msg)
+    print("[MyZombieTweaks:VehicleFuel] " .. msg)
+end
 
 local pendingSiphonEstTank = nil
 local pendingAddEstTank = nil
@@ -70,28 +74,18 @@ local function computeRemainingTankAfterSiphon(action)
         estBefore = action._mztEstTankBefore
     end
 
-    local freeCap = tonumber(action._mztItemFreeStart)
-    if freeCap == nil and action.fluidCont and type(action.fluidCont.getFreeCapacity) == "function" then
-        freeCap = tonumber(action.fluidCont:getFreeCapacity()) or 0
+    local take = tonumber(action._mztTake)
+    if take == nil then
+        take = tonumber(action._mztItemFreeStart) or 0
     end
-    freeCap = freeCap or 0
-
-    local freeInv = getFreeInventoryCapacity(action.character)
-    local add = freeCap
-    if freeInv ~= nil and freeInv < add then
-        add = freeInv
-    end
-    if add < 0 then
-        add = 0
+    if take < 0 then
+        take = 0
     end
 
-    local taken = math.min(add, math.max(0, estBefore))
+    local taken = math.min(take, math.max(0, estBefore))
     local remaining = math.max(0, estBefore - taken)
     if partAmount < remaining then
         remaining = partAmount
-    end
-    if type(action.tankTarget) == "number" and action.tankTarget < remaining then
-        remaining = action.tankTarget
     end
     return remaining
 end
@@ -173,8 +167,10 @@ local function installSiphonHook()
     local origNextItem = ISTakeGasolineFromVehicle.nextItem
     local origRunAgain = ISTakeGasolineFromVehicle.runAgain
 
-    function ISTakeGasolineFromVehicle:new(character, part, item, otherItems)
-        local o = origNew(self, character, part, item, otherItems)
+    -- Parameter names and count must match vanilla: the game packs the action for the
+    -- server from the parameter names of this function (NetTimedAction.set).
+    function ISTakeGasolineFromVehicle:new(character, part, item, otherItems, unequipSecondary, unequipPrimary)
+        local o = origNew(self, character, part, item, otherItems, unequipSecondary, unequipPrimary)
         if o then
             local est = getPartAmount(part)
             if pendingSiphonEstTank ~= nil and pendingSiphonEstTank < est then
@@ -182,25 +178,36 @@ local function installSiphonHook()
             end
             o._mztEstTankBefore = est
             local fc = item and type(item.getFluidContainer) == "function" and item:getFluidContainer() or nil
-            o._mztItemFreeStart = fc and type(fc.getFreeCapacity) == "function" and (tonumber(fc:getFreeCapacity()) or 0) or 0
+            local itemFree = fc and type(fc.getFreeCapacity) == "function" and (tonumber(fc:getFreeCapacity()) or 0) or 0
+            o._mztItemFreeStart = itemFree
+            local freeInv = getFreeInventoryCapacity(character)
+            if freeInv ~= nil and freeInv < itemFree then
+                itemFree = freeInv
+            end
+            o._mztTake = math.max(0, itemFree)
+            log("siphon new: item=" .. tostring(item and item.getType and item:getType()) ..
+                " others=" .. tostring(type(otherItems) == "table" and #otherItems or "nil") ..
+                " tank=" .. tostring(getPartAmount(part)) .. " est=" .. tostring(est) ..
+                " take=" .. tostring(o._mztTake) .. " maxTime=" .. tostring(o.maxTime))
         end
         return o
     end
 
     function ISTakeGasolineFromVehicle:nextItem()
         if not canContinueSiphon(self) then
+            log("siphon chain stop: tank empty or inventory full")
             return nil
         end
         return origNextItem(self)
     end
 
-    function ISTakeGasolineFromVehicle:runAgain(intoItem)
+    function ISTakeGasolineFromVehicle:runAgain(intoItem, ...)
         if not intoItem or not canContinueSiphon(self) then
             return
         end
         local prev = pendingSiphonEstTank
         pendingSiphonEstTank = computeRemainingTankAfterSiphon(self)
-        local res = origRunAgain(self, intoItem)
+        local res = origRunAgain(self, intoItem, ...)
         pendingSiphonEstTank = prev
         return res
     end
