@@ -1,8 +1,7 @@
-# MyZombieTweaks 开发环境（33.110 / dev-110）
+# MyZombieTweaks 开发环境（游戏服务端）
 
 来源仓库：`git@github-my-zp-mod:LeXwDeX/My-ZP-Mod.git`（SSH 别名走 `/root/.ssh/id_ed25519_my_zp_mod`）
-工作副本：`/srv/My-ZP-Mod`（完整历史，非 shallow）
-兼容软链（Dev-110）：`/home/suntao/projects/My-ZP-Mod -> /srv/My-ZP-Mod`、`/srv/mzt-tools -> /srv/My-ZP-Mod/tools`（部分历史测试脚本写死了旧绝对路径）
+工作副本：`/DATA/Coding/My-ZP-Mod`（游戏服务端上的唯一开发仓，完整历史，非 shallow；开发机 Dev-110 已停用）
 
 ## 工具链（已装、已实测）
 
@@ -29,10 +28,10 @@ Lua 规则（仓库 AGENTS.md §4.2）：目标环境 Lua 5.1；每个改动的 
 ## 日常流程
 
 ```bash
-cd /srv/My-ZP-Mod
-git pull                       # 先让代码最新
-bash /srv/mzt-tools/verify.sh  # 必须看到 VERIFY_OK
-bash /srv/mzt-tools/package.sh # 产出 dist/MyZombieTweaks-<版本>.zip
+cd /DATA/Coding/My-ZP-Mod
+git pull                # 先让代码最新
+bash tools/verify.sh    # 必须看到 VERIFY_OK
+bash tools/package.sh   # 产出 dist/MyZombieTweaks-<版本>.zip
 ```
 
 ## 已知坑

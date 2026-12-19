@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # MyZombieTweaks 本地校验闸门（对应仓库 AGENTS.md「改完 / 交付前」清单）
-# 用法：verify.sh [仓库根目录]   默认 /srv/My-ZP-Mod
+# 用法：verify.sh [仓库根目录]   默认 /DATA/Coding/My-ZP-Mod
 set -uo pipefail
 
-ROOT="${1:-/srv/My-ZP-Mod}"
+ROOT="${1:-/DATA/Coding/My-ZP-Mod}"
 MOD="$ROOT/mods/MyZombieTweaks"
 JDK="/opt/jdk25/usr/lib/jvm/java-25-openjdk-amd64"
 AGENT_SRC="$ROOT/patches/myzombietweaks-agent"

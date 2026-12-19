@@ -6,12 +6,12 @@
 
 新会话先判断 Agent 所在机器：Windows 主机读取 `[Environment]::MachineName`（失败用 `$env:COMPUTERNAME`），只有完整匹配 `LEX-GAMING🐱` 才是维护主机；无法识别按客户端。Pi Hermes（Linux，本机或 SSH 进入）是**发布执行**角色，不得按 Windows 客户端处理。SSH 目标主机名用于识别服务器。
 
-- 开发在 Dev-110（`root@192.168.33.110:/srv/My-ZP-Mod`）：`git clone` → 改代码 → 版本/`CHANGELOG` → `bash tools/verify.sh` 初检 → **`code-review` skill 强制门禁**（Standards / Spec 两轴；固定点=改动前 commit，spec=本次需求；修复 hard findings 并复验）→ 再跑 `verify.sh` 至 `VERIFY_OK` → commit/push → `bash tools/package.sh` 出 ZIP。版本/CHANGELOG 必须在 review 前补齐；未过 review 不得出包、不得发布。
-- **发布执行（Pi Hermes）**：可通过 SSH 在 Dev-110 执行上述构建/审查/commit/push；运行测试服、正式服部署/验收/回滚。正式服 0 人时按 §7.7 自动发布；>0 人时只准备 `发布候选/`，不碰 live 三处。源码改动仍在 Dev-110。
+- 开发在游戏服务端的**唯一开发仓** `/DATA/Coding/My-ZP-Mod`（SSH 目标 `lex@<服务端地址>`：家庭取值 `lex@192.168.50.200`，公司（Pi 经 NAT）取值 `lex@10.0.1.200`；开发机 Dev-110 已停用，不再使用）：`git pull` → 改代码 → 版本/`CHANGELOG` → `bash tools/verify.sh` 初检 → **`code-review` skill 强制门禁**（Standards / Spec 两轴；固定点=改动前 commit，spec=本次需求；修复 hard findings 并复验）→ 再跑 `verify.sh` 至 `VERIFY_OK` → commit/push → `bash tools/package.sh` 出 ZIP。版本/CHANGELOG 必须在 review 前补齐；未过 review 不得出包、不得发布。
+- **发布执行（Pi Hermes、维护主机）**：经 SSH 在服务端开发仓执行上述构建/审查/commit/push；运行测试服、正式服部署/验收/回滚。正式服 0 人时按 §7.7 自动发布；>0 人时只准备 `发布候选/`，不碰 live 三处。源码改动只在服务端开发仓，开发与部署同在一台机器，不再来回传输。
 - 只维护一个自定义 MOD，ID 为 MyZombieTweaks。功能补丁和汉化归在这里；工坊原模组仍由 Steam 提供。
 - 根共享目录是 Windows 的 `\\nas2\Public\僵尸毁灭工程共享`。外部 Agent 或普通客户端进共享目录后只读根 AGENTS.md 和模组发布 AGENTS.md，按「客户机同步内容」清单同步当前唯一最新版 Lua MOD（`MyZombieTweaks_lua`）、Java 补丁（`MyZombieTweaks_jar/MyZombieTweaks.jar`）、`default.txt` 及已安装 `PZ_Optimization` 客户端的 `pzopt\options.ini`（核对 Steam 启动参数参考），无需访问仓库、SSH 或测试服。
-- 测试服 `/DATA/AppData/ProjectZomboid_test` **永远从正式服整站重建**：不做增量同步、不保留旧改动。全自动脚本 `server/scripts/rebuild-test.sh` 负责停旧→归档→复制基线→生成测试配置→按 manifest 重写 vmArgs→起服→验收→停服→删除测试根；候选 ZIP 解到临时目录后以 `--mod-dir` 注入。测试服启停无需审批；正式服按 §7.7 执行。
-- 开始开发、打包或部署前核对仓库上游、本机和服务端版本。用户当轮授权和环境写入权限仍适用；§7.7 的 `AUTO_RELEASE` 只是发布执行角色（Pi Hermes）在正式服 0 人时的正常出口，维护主机部署或重启须用户当轮明确授权（见共享根 AGENTS.md）。
+- 测试服 `/DATA/AppData/ProjectZomboid_test` **永远从正式服整站重建**：不做增量同步、不保留旧改动。全自动脚本 `server/scripts/rebuild-test.sh` 负责停旧→归档→复制基线→生成测试配置→按 manifest 重写 vmArgs→起服→验收→停服→删除测试根；候选 ZIP 解到临时目录后以 `--mod-dir` 注入。任何经 SSH 到达服务端的 Agent（含维护主机、Pi）可自主重建、部署候选、修改测试服自己的 ini / SandboxVars、启停与调试，无需用户授权、不要求正式服 0 人，只读正式服；用完必须 `docker compose down` 并清成空壳（见共享根 AGENTS.md 第 5 节）。正式服按 §7.7 执行。
+- 开始开发、打包或部署前核对仓库上游、本机和服务端版本。用户当轮授权和环境写入权限仍适用；§7.7 的 `AUTO_RELEASE` 是正式服 0 人时的正常出口，发布执行角色（Pi Hermes）与维护主机均可直接执行，无需询问；有玩家时走询问策略（见共享根 AGENTS.md）。
 
 ---
 
@@ -24,7 +24,7 @@
 5. **自定义翻译 key 必须带类别前缀。** `ContextMenu_`、`IGUI_` 等；无前缀 key 会被 `Translator` 静默忽略。
 6. **改完必须 CODE_REVIEW。** 没有真实命令输出和 CODE_REVIEW 段，不得说“完成”或发客户端包。
 7. **交付必须版本化。** 版本号、CHANGELOG、zip、SHA-256、部署位置、是否重启，一个都不能少。
-8. **不擅自重启。** 测试服可自主启停。正式服部署须经 §7.7 的 `AUTO_RELEASE` 流程（发布执行角色）或用户当轮明确授权，且无人在线，先保存、备份再重启。有玩家在线时不得重启。
+8. **不擅自重启。** 测试服可自主启停。正式服部署须经 §7.7 的 `AUTO_RELEASE` 流程（正式服 0 人时，发布执行角色与维护主机均可）或用户当轮明确授权，且无人在线，先保存、备份再重启。有玩家在线时不得重启。
 9. **客户端和服务端同版本。** 服务端 Lua 改动后旧客户端会 `Lua/script checksums do not match`；客户端必须整包替换。
 10. **没有回读不算完成。** 文件存在、命令返回、日志行、截图、SHA 都是证据；任何文件写入/同步后必须回读目标并核对内容、版本或哈希，不能拿“应该可以”代替验证。
 
@@ -169,7 +169,7 @@ PZ 翻译按 Mods 顺序加载，**后加载覆盖先加载**。分析时必须�
 ### 2.8 重启是高风险操作
 
 - 涉及正式服的停服、保存或配置变更，先按共享根 AGENTS.md 核对权限、现场配置和在线人数。
-- **0 人 `AUTO_RELEASE`（§7.7）** 只是发布执行角色（Pi Hermes）的正常出口：确认 0 人 → `save` → 备份 → 重启 → 验证。维护主机、只改 MOD 清单、仅因工坊更新而重启，都需用户当轮明确授权。
+- **0 人 `AUTO_RELEASE`（§7.7）** 是正常出口：确认 0 人 → `save` → 备份 → 重启 → 验证，发布执行角色（Pi Hermes）与维护主机均可直接执行。0 人时只改 MOD 清单、仅因工坊更新而重启，同样无需询问（共享根 AGENTS.md 第 5 节）；有玩家时一律走询问策略，不得自行重启。
 - 用户明确说“不要重启”时，只同步文件，不重启，并明确报告“未重启”；该指令优先于自动发布。
 - 其他情况只有用户说“重启and更新”才进入重启流程：确认 0 人 → `save` → 备份 → 重启 → 验证日志/RCON。
 
@@ -528,7 +528,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 **`AUTO_RELEASE`（正式服 0 人）**
 1. 预检：记录正式服当前 `modversion`、在线人数、备份路径；确认工作副本干净且上游最新。
-2. 在 Dev-110 执行 版本/CHANGELOG → verify 初检 → review → 修 hard findings → verify 终验 → commit/push → `tools/package.sh`；review 未过或 verify 非 `VERIFY_OK` 立即 `BLOCKED`。
+2. 在服务端开发仓执行 版本/CHANGELOG → verify 初检 → review → 修 hard findings → verify 终验 → commit/push → `tools/package.sh`；review 未过或 verify 非 `VERIFY_OK` 立即 `BLOCKED`。
 3. 候选 ZIP 解到临时目录，测试服 `--mod-dir` 验收；必须候选版本、`ACCEPTANCE PASSED`、0 Lua Error/checksum。
 4. RCON 再确认 0 人 → `save` → 完整备份到 `/DATA/Backup/ProjectZomboid/manual-mzt-<版本>-<UTC>/`（`MyZombie.ini`、`MyZombie_SandboxVars.lua`、`MyZombie.db`、`world-MyZombie.tar`、两处旧 MOD）。示例：
    ```bash
@@ -552,7 +552,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 **`BLOCKED`**
 - review hard finding、版本/CHANGELOG 未补、备份/RCON/验收失败、人数读数不可信：停止并报告，不得用自动发布绕过。
-- `AUTO_RELEASE` 只覆盖 0 人时的正常发布路径，不授权跳过任何 hard gate，也不覆盖只改清单、工坊更新重启等需用户当轮明确授权的操作。
+- `AUTO_RELEASE` 只覆盖 0 人时的正常发布路径，不授权跳过任何 hard gate；只改清单、工坊更新重启另按共享根 AGENTS.md 第 5 节（0 人直接执行，有玩家走询问策略）。
 
 ### 7.8 漏项复盘（强制）
 
@@ -572,8 +572,9 @@ local text = getText("ContextMenu_VHSQueue_Start")
 |---|---|
 | 上游仓库 | git@github.com:LeXwDeX/My-ZP-Mod.git |
 | 维护主机 | LEX-GAMING🐱 |
-| 发布执行 | Pi Hermes（本机 Linux，SSH 到 Dev-110/服务端） |
-| 服务端 SSH | lex@10.0.1.200 |
+| 发布执行 | Pi Hermes（本机 Linux，SSH 到服务端）、维护主机（SSH 到服务端） |
+| 开发仓 | 服务端 /DATA/Coding/My-ZP-Mod（唯一开发仓，不再使用 Dev-110） |
+| 服务端 SSH | 家庭取值 lex@192.168.50.200；公司（Pi 经 NAT）取值 lex@10.0.1.200 |
 | 正式服根 | /DATA/AppData/ProjectZomboid |
 | 测试服根 | /DATA/AppData/ProjectZomboid_test |
 | 测试服定位 | 临时验证环境，可能长期未操作而陈旧；每次使用以正式服当前环境和配置为基线 |
@@ -672,7 +673,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ### 9.5 重启纪律
 
-- 用户说“你不要重启”时，只同步文件，服务端保持运行；发布执行角色按 §7.7 `AUTO_RELEASE` 在 0 人时重启；其他情况须用户当轮明确授权（如说“重启and更新”）后才重启。
+- 用户说“你不要重启”时，只同步文件，服务端保持运行；发布执行角色与维护主机按 §7.7 `AUTO_RELEASE` 在 0 人时重启；其他情况须用户当轮明确授权（如说“重启and更新”）后才重启。
 - 重启前必须确认 0 人在线并 `save`；重启后验证 `SERVER STARTED`、`loadMods`、0 ERROR、RCON。
 - 教训：**“部署完成”不等于“已重启”**，报告中必须分开写。
 

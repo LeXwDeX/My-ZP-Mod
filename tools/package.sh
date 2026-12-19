@@ -14,7 +14,7 @@ while [[ $# -gt 0 ]]; do
     *) ROOT="$1"; shift ;;
   esac
 done
-ROOT="${ROOT:-/srv/My-ZP-Mod}"
+ROOT="${ROOT:-/DATA/Coding/My-ZP-Mod}"
 [[ -z "$LABEL" || "$LABEL" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "label 只允许字母、数字、点、下划线、连字符：$LABEL" >&2; exit 2; }
 
 MOD="$ROOT/mods/MyZombieTweaks"

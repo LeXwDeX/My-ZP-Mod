@@ -3,8 +3,8 @@
 # 用法：build-jar.sh [--write]   默认只编到临时目录并比对；--write 才覆盖仓库 jar
 set -euo pipefail
 
-ROOT="${1:-/srv/My-ZP-Mod}"
-[ "${1:-}" = "--write" ] && ROOT="/srv/My-ZP-Mod"
+ROOT="${1:-/DATA/Coding/My-ZP-Mod}"
+[ "${1:-}" = "--write" ] && ROOT="/DATA/Coding/My-ZP-Mod"
 WRITE=0
 [ "${1:-}" = "--write" ] && WRITE=1
 
