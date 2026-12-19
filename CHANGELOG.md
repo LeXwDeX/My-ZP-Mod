@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.32（2026-12-19）
+
+- 改进：推车守卫（`MZTCartLoadGuard`）改按字节预算拒绝，并给提示加上占用与需拿出的件数；Java 补丁 jar 升到 1.2.3，服务端存角色遇到“序列化数据为空”时不再把数据库里的角色写成 `NULL`。
+  - 需求：0.3.30 的守卫只数件数（4000），而推车装得下多少取决于物品大小，不是件数：事故车 18,593 件占 1,077,407 字节（约 58 字节/件），带 `customName` 的废铁实测 61~112 字节/件（多为 66~73）。要“按字节”判断，并且守卫失效（估算出错）时不能把所有推车都挡住；服务端也要在守卫之外多一道兜底，别再把角色存成 `NULL`。
+  - 分析（调研报告 `cart/report.md`，估算依据对 Build 42.23.0 重新核对：服务端 `projectzomboid.jar` 12-15 更新，68,781,008 字节，sha256 `88987df1947615122ef2e565f16ea61ad8c090e32107efed7511416ca45e436f`，日志 `version=42.23.0 bda9fe80f6`。旧调研里的 “42.22.2” 是过期标注，`ServerPlayerDB.serverUpdateNetworkCharacterInt` 的签名与开头字节码在两个版本一致，42.23.0 只在方法末尾的异常处理里多了一次 `rollback`）：
+    - 引擎序列化物品（含内容）、发给客户端和保存角色的缓冲区在 1,000,000~1,048,576 字节；整个角色登录时还要塞进一个 1,000,000 字节的网络包，角色身上其他数据实测最大约 185,000 字节，所以单辆推车给 600,000 字节预算，留约五分之一余量。
+    - 推车里的物品也会随登录包整条下发，因此预算是“上限”不是“目标”：估算偏高只会早一点拒绝，偏低才危险。
+  - 改动 A（`server/MZTCartLoadGuard.lua`、`client/MZTCartLoadGuardClient.lua`）：
+    - 判定：件数超过 `maxItems`（4000 → 12,000，只作硬上限，防止一个超大推车拖慢客户端列表）**或**估算字节超过 `maxBytes`（600,000；配置值不会超过 `HARD_MAX_BYTES` 700,000，配成 0 或非法值回到 600,000）就拒绝，其余不变（三个入口、嵌套 6 层、不放大缓冲区）。
+    - 估算（按 `InventoryItem.save` / `CompressIdenticalItems.save` 的存档布局，偏高取值）：每件 20 字节（记录头 16 + 第二个位头 4）；与上一件同类型且除类型外没有任何特殊的“纯物品”只写 id，折中按 8 字节计（真实 4~16 字节，宁高勿低，且受 12,000 件上限约束：最多多算约 12×12,000 = 144 KB）；带 modData 的物品 = 20 + modData 表（8 + 每个键值：字符串 = 文字长度 + 3，数字 9，布尔 2，嵌套表递归，最深 4 层、最多 2000 个键）+ 8，且不少于 75（实测 61~112、典型 66~73；一个只有 `customName` 键的物品按布局是 61，75 是典型取值）；改名物品另加名字长度 + 3；衣物外观 +130、字节数据（地图、照片）+2048、食物 +40、武器 +64、可消耗 +16（以上未实测，故意取高）；嵌套背包 +30，再加里面每一件；超过 6 层的部分按每件 75 计。
+    - 事故车（14,049 件改名废铁 + 4,544 件杂物）本地估算约 1.14 MB，比实测 1,077,407 字节偏高约 6%；约 1 万件改名废铁估算 750,000 字节，超过预算，被拒（与 600,000 的预算一致）；8,000 件改名废铁刚好 600,000 字节，放行；8,001 件被拒。
+    - 估算过程中任何一步出错（物品接口改了、modData 读不出）都放行，服务端日志只打一条 `[MZT] CartLoadGuard: estimating a cart failed, guard skipped (...)`（同一类问题只打一次，换了错误内容也不再重复）；此时件数硬上限仍然生效。
+    - 提示：被拒时服务端把 `{count, limit, reason, remove, bytes, budget, percent}` 发给客户端；按字节拒绝时客户端显示新 key `IGUI_MZT_CartTooHeavy`（“这辆推车太大了，拿不起来（%4 件，占用约 %1 KB，上限 %2 KB）。先拿出约 %3 件。”，KB 向上取整，需拿出件数 = 件数 − 按本车平均大小放得下的件数）；按件数拒绝时仍是旧 key `IGUI_MZT_CartTooFull`。CN / CH / EN 各一份。日志行：`refused <类型> with N items (bytes: est X bytes = P% of budget B, max items M) for <用户>`。
+    - 单人游戏与服务端用同一份判定，客户端直接显示。§4.2.1：提示走头顶文字（`HaloTextHelper`），不是窗口，没有布局预算要求。
+  - 改动 B（`patches/myzombietweaks-agent`，jar 1.2.2 → 1.2.3，仅服务端生效）：在 `zombie/savefile/ServerPlayerDB.serverUpdateNetworkCharacterInt(NetworkCharacterData)` 开头判断 `data.buffer == null`，为空就打一行服务端日志（用户名、玩家名）并直接返回，不执行 `UPDATE`/`INSERT`，数据库里原来的那一行保持不变；`buffer` 不为空时与原版完全相同。只在方法名、描述符精确匹配且方法体读过 `NetworkCharacterData.buffer` 时才改，否则只打日志、保持原类，绝不抛异常。退出统计新增 `characterSaveSkipped=N`。不放大引擎缓冲区（不做 P2/P3/P4）。
+  - 改动 C（翻译）：补 CH 的 14 个 `IGUI_MZT_QA_*` 键（`Queue` / `Clear` / `More` / `Walk` / `GetUp` / `SitGround` / `SitRest` / `LadderDown` / `LadderUp` / `Door` / `Build` / `Read` / `Eat` / `Move`，繁体）和 EN 的 `IGUI_MZT_SNT_NoLineStart`（英文的行首禁排标点，`,.;:!?)]}'`）。CN 里 MZT / MyZombieTweaks / VHSQueue 自有键共 176 个，CH、EN 现在都齐全。
+  - 改动 D（`tools/verify.sh` 新增三条断言，脚本 `tools/verify_checks.py`，白名单 `tools/cjk-literal-allowlist.txt`）：版本一致（`mod.info` modversion = `CHANGELOG.md` 首条 = `MZTCombatTuning.VERSION`，验收日志 `server tuning active (版本)` 的来源）；Lua 中文字面量白名单（词法扫描，不看注释，识别 `"…"`、`'…'`、`[[…]]`、`[=[…]=]` 与十进制转义字节串；含中文的文件必须在白名单里，名单里已不含中文的文件报“白名单过期”；当前 5 个：`WhatItDoesCN.lua`、`MeatExpansionHuntingCN.lua`、`VHSQueueControlPanel.lua`，以及用转义字节串写中文名的 `TimeScaleNameFix.lua`、`TimeScaleMealNameFix.lua`）；自有键三语齐全且 EN 无中文（PTCG 前缀豁免 EN）。`verify.sh` 同时新增第 5a 段运行 `ServerPlayerDB` 补丁的行为测试、第 6 段运行 `tests/*.py`；原有检查和 `VERIFY_OK` 输出行不变。
+  - 版本串：`mod.info` `modversion`、`MZTCombatTuning.VERSION`、`MZTCartLoadGuard.VERSION`、各 `FIX_VERSION`（`MZTSentinelMapWindow` / `BasePage` / `NetPage` / `TurretsFix` / `MinePage`）及对应 `tests/sentinel_*.lua` 断言 → `0.3.32`；jar `Implementation-Version` → `1.2.3`。
+  - 测试：重写 `tests/cart_load_guard.lua`（默认值与硬上限；估算的精确数字、嵌套、同类相邻物品、衣物/字节数据/武器；8,000 件放行、8,001 件拒绝；约 1 万件改名废铁拒绝；事故车按件数拒绝，放开件数后按字节拒绝且估算不低于实测；12,000 件相同物品放行、12,001 和 5 万件拒绝；嵌套内容计入两种上限；`maxBytes` 配置、硬上限、非法值；计数出错与估算出错放行且各只打一条日志；单人游戏与服务端数字一致；三个入口都拒绝；客户端两种文本、KB 向上取整）；新增 `patches/myzombietweaks-agent/p1test/`（桩类 + 真 transformer + `ClassFile.verify` + 加载运行：`buffer==null` 不写库、非 null 照常、`INSERT` 分支同样跳过、其他读 `buffer` 的方法不受影响、形状不符只跳过并打日志、乱字节不抛异常）；新增 `tests/verify_checks_test.py`（版本不一致、CJK 字面量、白名单过期、缺键、EN 含中文都会让 `verify_checks.py` 返回非零）。
+  - 未改：已在身上或地上的推车继续往里塞没有限制；不放大引擎缓冲区；不改上游和工坊文件；其他背包与原版地面→背包路径。
+  - 残余风险：估算常数里衣物外观、字节数据、食物、武器、可消耗是未实测的保守值，可能让带大量衣物的推车比实际早被拒；带 `customName` 之外大 modData 的物品按表内容计，没有实机对照；服务端 `serverUpdateNetworkCharacterInt` 的 `buffer == null` 分支没有在真实游戏里触发过，只有桩类行为测试和测试服的补丁加载日志；12,000 件硬上限下“纯物品”最多多估 144 KB。另有两处估算可能偏低：可消耗物品（`DrainableComboItem` 等）的 `getCategory` 不返回 `Drainable`，实际按普通纯物品 8 字节计；带液体容器等实体组件的物品存档里多出的字节没有建模，装液体的瓶子可能被估低。预算留的余量要覆盖这两处误差，推车里这类物品很多时要关注。`verify.sh` 第 5c 段已改为取 `verify_checks.py` 的退出码，脚本崩溃也会判失败。
+  - 兼容：服务端 0.3.32 配旧客户端（0.3.31）：被拒时旧客户端仍收到 `count` 和 `limit`（按字节拒绝时 `limit` 是按本车平均大小放得下的件数），显示旧文本“拿不起来”，不报错。旧服务端配新客户端：不带 `bytes` 时显示旧文本。jar 1.2.3 只影响装了它的服务端；客户端不更新 jar 不受影响（`ServerPlayerDB` 不在客户端用到）。
+  - 安装后检查点：服务端日志出现 `[MZT] CartLoadGuard installed (0.3.32), limit 12000 items / 600000 bytes`、`[MyZombieTweaks:Combat] server tuning active (0.3.32)`、`Patched ServerPlayerDB.serverUpdateNetworkCharacterInt: skip save when buffer is null (keep previous row)`；0 条 `Expected 1 match in ServerPlayerDB` / `Could not patch ServerPlayerDB`；退出统计 `characterSaveSkipped=0`。
 ## 0.3.31（2026-12-19）
 
 - 调整：废车场哨兵（Junkyard Sentinel，工坊 `3810406718`，mod id `SentinelTurrets`）界面按字号重排，第二批：“网络”页、“基地”页、独立的“基地地图”窗口。

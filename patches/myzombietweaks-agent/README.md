@@ -1,6 +1,6 @@
 # MyZombieTweaks Java Agent（MyZombieTweaks.jar）
 
-`MyZombieTweaks.jar` 1.2.2 面向 Project Zomboid Build 42（42.22.2 起适配，现网 42.23.0 运行正常），由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
+`MyZombieTweaks.jar` 1.2.3 面向 Project Zomboid Build 42.23.0（revision bda9fe80f6；第 6 项的方法签名与字节码形状已对 42.23.0 的 `projectzomboid.jar` 重新核对），由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
 
 1. **人物负重倍率 ×12（原 CarryWeightAgent）**
    - `BodyDamage.UpdateStrength`：按原版结算力量、状态与特质后，将玩家超重阈值乘 12（如 12→144、18→216、20→240）。
@@ -27,6 +27,14 @@
    - 首次触发会输出一行 `IsoPlayer.checkCanSeeClient hit a NullPointerException ...`，退出统计里有 `canSeeSuppressed=N`。
    - 只是止住症状：产生空贴图物体的来源未查明。
 
+6. **角色存档空数据保护（ServerPlayerDB.serverUpdateNetworkCharacterInt，1.2.3 新增，仅服务端生效）**
+   - 现象：角色数据序列化失败（例如背包里的推车塞了约 1.08 MB，超出引擎的 1 MiB 缓冲上限）时，`NetworkCharacterData.buffer` 为 `null`，原版照样把 `data` 列写成 `NULL`，登出后整个角色存档被抹掉。
+   - 改动：在 `serverUpdateNetworkCharacterInt(NetworkCharacterData)` 开头判断 `data.buffer == null`：是则向服务端日志打一行（带用户名和玩家名）并直接 `return`，不做任何 SQL（`UPDATE` 与 `INSERT` 分支同时跳过，数据库里原来的那一行保持不变）；`buffer` 非空时行为与原版完全相同。
+   - 日志：`[MyZombieTweaks] character save skipped, serialized data missing (buffer == null); previous DB row kept for username=... player=... (skipped so far: N)`；退出统计里有 `characterSaveSkipped=N`。
+   - 防护：只在方法名、描述符都精确匹配且方法体至少读一次 `NetworkCharacterData.buffer` 时才改，否则只打一行 `Expected 1 match in ServerPlayerDB...` / `no longer reads NetworkCharacterData.buffer; not patched` 并保持原类；转换过程出任何运行时异常也只打日志，不抛到游戏里。
+   - 只是止住“存档被抹掉”这个后果：不放大引擎缓冲区，也不管序列化为什么失败（推车过大由 MOD 的 `MZTCartLoadGuard` 在拿起前拒绝）。
+   - 行为测试（不需要游戏 jar）：`p1test/`，见下“构建与校验”，`tools/verify.sh` 已包含。
+
 ## 构建与校验
 
 使用 JDK 25，在本目录执行：
@@ -35,6 +43,16 @@
 mkdir -p build
 javac --release 24 -d build MyZombieTweaksRuntime.java MyZombieTweaksAgent.java
 jar --create --file MyZombieTweaks.jar --manifest MANIFEST.MF -C build .
+```
+
+ServerPlayerDB 补丁的行为测试（桩类 + 真 transformer + `ClassFile.verify` + 加载运行，无需游戏 jar；`tools/verify.sh` 第 5a 段自动运行）：
+
+```sh
+mkdir -p t/agent t/stub t/test
+javac --release 24 -d t/agent MyZombieTweaksRuntime.java MyZombieTweaksAgent.java
+javac --release 24 -d t/stub p1test/zombie/savefile/ServerPlayerDB.java
+javac --release 24 -cp t/agent -d t/test p1test/TestServerPlayerDbPatch.java
+java -Xverify:all -cp t/agent:t/test TestServerPlayerDbPatch t/stub
 ```
 
 带真实 `projectzomboid.jar` 运行字节码校验与单元测试：
@@ -57,12 +75,13 @@ Windows 客户端将 `MyZombieTweaks.jar` 放到游戏目录（与 `ProjectZombo
 - `-Dmzt.weightCacheMs=0`：关闭容器重量缓存（默认 `300` ms）
 - `-Dmzt.favCacheMs=0`：关闭配方收藏星标缓存（默认 `500` ms）
 
-启动成功日志应包含 6 条补丁记录：
+启动成功日志应包含 6 条补丁记录（客户端）；服务端加载 `ServerPlayerDB` 时再多第 7 条：
 - `[MyZombieTweaks] Patched BodyDamage.UpdateStrength: player carry x12`
 - `[MyZombieTweaks] Patched ItemContainer.getCapacity: player pickups use carry threshold`
 - `[MyZombieTweaks] Patched ItemContainer: weight cache (ttl=300ms, capHooks=2, mutatorHooks=18)`
 - `[MyZombieTweaks] Patched InventoryItem: weight invalidation (3 hooks) + fav-recipe cache (ttl=500ms)`
 - `[MyZombieTweaks] Patched ContainerID.findObject: client bag fallback + remote player error suppression`
 - `[MyZombieTweaks] Patched IsoPlayer.checkCanSeeClient(IsoPlayer): null-sprite NPE guard`
+- `[MyZombieTweaks] Patched ServerPlayerDB.serverUpdateNetworkCharacterInt: skip save when buffer is null (keep previous row)`（仅服务端）
 
 退出时若产生过缓存查询或背包兜底，将输出一行统计 `[MyZombieTweaks] cache stats: ... containerRecovered=N remoteSuppressed=M canSeeSuppressed=K`。

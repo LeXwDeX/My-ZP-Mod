@@ -1788,5 +1788,6 @@
   "IGUI_PTCG_Adorno_Take": "取下展示",
   "IGUI_PTCG_Rarity_EXRare": "宝可梦-ex",
   "IGUI_PTCG_Rarity_GoldStar": "金星",
-  "IGUI_PTCG_Gen3": "第三世代"
+  "IGUI_PTCG_Gen3": "第三世代",
+  "IGUI_MZT_CartTooHeavy": "这辆推车太大了，拿不起来（%4 件，占用约 %1 KB，上限 %2 KB）。先拿出约 %3 件。"
 }

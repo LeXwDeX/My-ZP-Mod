@@ -71,7 +71,7 @@
     },
     {
       "name": "MyZombieTweaks",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "jar": "MyZombieTweaks.jar",
       "location": "deploy",
       "inject": "vmargs",
@@ -79,7 +79,7 @@
       "args": null,
       "order": 60,
       "origin": "patches/myzombietweaks-agent",
-      "sha256": "8a84b8f867583130f04a5a59c607bb1ce1d54abf8ea56dcd92432448ba8a46c1"
+      "sha256": "1b7b25d121432b620a2b83165872cdd3b962d61c669f2b629944c182e5fa510d"
     }
   ],
   "system_properties": {

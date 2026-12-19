@@ -124,6 +124,20 @@
   "IGUI_MyZombieTweaks_AmmoHUD": "槍內 %1 | 備彈 %2 | 總彈藥 %3",
   "IGUI_MZT_AT_RequiresOreTool": "需要隨身攜帶可用的鶴嘴鋤、大錘或石錘類工具。",
   "IGUI_MZT_AT_RemoveOreDescription": "裝備隨身攜帶的合適工具，執行原版「移除礦物沉積」動作。會掉落礦石並獲得石工經驗。",
+  "IGUI_MZT_QA_Queue": "佇列 (%1)",
+  "IGUI_MZT_QA_Clear": "清空",
+  "IGUI_MZT_QA_More": "還有 %1 項",
+  "IGUI_MZT_QA_Walk": "走過去",
+  "IGUI_MZT_QA_GetUp": "起身",
+  "IGUI_MZT_QA_SitGround": "坐在地上",
+  "IGUI_MZT_QA_SitRest": "坐下休息",
+  "IGUI_MZT_QA_LadderDown": "向下爬梯子",
+  "IGUI_MZT_QA_LadderUp": "向上爬梯子",
+  "IGUI_MZT_QA_Door": "開關門",
+  "IGUI_MZT_QA_Build": "建造 %1",
+  "IGUI_MZT_QA_Read": "閱讀 %1",
+  "IGUI_MZT_QA_Eat": "食用 %1",
+  "IGUI_MZT_QA_Move": "移動 %1",
   "IGUI_MZT_CartTooFull": "這輛推車裡的東西太多了（%1 件，上限 %2 件），拿不起來。先把一部分拿出來。",
   "IGUI_ItemCat_PokemonCard": "寶可夢卡牌",
   "IGUI_ItemCat_PokemonBoosterPack": "寶可夢擴充包",
@@ -171,5 +185,6 @@
   "IGUI_PTCG_Rarity_EXRare": "寶可夢-ex",
   "IGUI_PTCG_Rarity_GoldStar": "金星",
   "IGUI_PTCG_Gen3": "第三世代",
-  "IGUI_MZT_SNT_NoLineStart": "，。、；：！？）》」』】”’…"
+  "IGUI_MZT_SNT_NoLineStart": "，。、；：！？）》」』】”’…",
+  "IGUI_MZT_CartTooHeavy": "這輛推車太大了，拿不起來（%4 件，佔用約 %1 KB，上限 %2 KB）。先拿出約 %3 件。"
 }

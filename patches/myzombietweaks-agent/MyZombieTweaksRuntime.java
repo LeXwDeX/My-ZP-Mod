@@ -33,6 +33,7 @@ public final class MyZombieTweaksRuntime {
     private static final AtomicLong CONTAINER_RECOVERED = new AtomicLong();
     private static final AtomicLong REMOTE_CONTAINER_SUPPRESSED = new AtomicLong();
     private static final AtomicLong CAN_SEE_SUPPRESSED = new AtomicLong();
+    private static final AtomicLong CHARACTER_SAVE_SKIPPED = new AtomicLong();
 
     private static volatile boolean reflectionInit;
     private static volatile MethodHandle mhContainingItem;
@@ -73,14 +74,16 @@ public final class MyZombieTweaksRuntime {
             long fh = FAV_HITS.get(), fm = FAV_MISSES.get();
             long rec = CONTAINER_RECOVERED.get(), sup = REMOTE_CONTAINER_SUPPRESSED.get();
             long seen = CAN_SEE_SUPPRESSED.get();
-            if (ch + cm + kh + km + fh + fm + rec + sup + seen > 0L) {
+            long skipped = CHARACTER_SAVE_SKIPPED.get();
+            if (ch + cm + kh + km + fh + fm + rec + sup + seen + skipped > 0L) {
                 System.out.println("[MyZombieTweaks] cache stats: contents=" + ch + "/" + (ch + cm)
                     + " capacity=" + kh + "/" + (kh + km)
                     + " favRecipe=" + fh + "/" + (fh + fm)
                     + " invalidations=" + INVALIDATIONS.get()
                     + " containerRecovered=" + rec
                     + " remoteSuppressed=" + sup
-                    + " canSeeSuppressed=" + seen);
+                    + " canSeeSuppressed=" + seen
+                    + " characterSaveSkipped=" + skipped);
             }
         }, "MZT-CacheStats"));
     }
@@ -118,6 +121,7 @@ public final class MyZombieTweaksRuntime {
     public static long getContainerRecovered() { return CONTAINER_RECOVERED.get(); }
     public static long getRemoteContainerSuppressed() { return REMOTE_CONTAINER_SUPPRESSED.get(); }
     public static long getCanSeeSuppressed() { return CAN_SEE_SUPPRESSED.get(); }
+    public static long getCharacterSaveSkipped() { return CHARACTER_SAVE_SKIPPED.get(); }
 
     public static void noteCanSeeFailure(Throwable error) {
         if (CAN_SEE_SUPPRESSED.incrementAndGet() == 1L) {
@@ -125,6 +129,16 @@ public final class MyZombieTweaksRuntime {
         }
     }
 
+    // Called from ServerPlayerDB.serverUpdateNetworkCharacterInt when the serialized character is missing (the
+    // engine could not write it into its buffer); the save is skipped so the previous DB row survives. Never throws.
+    public static void noteSkippedCharacterSave(String username, String playerName) {
+        try {
+            long total = CHARACTER_SAVE_SKIPPED.incrementAndGet();
+            System.err.println("[MyZombieTweaks] character save skipped, serialized data missing (buffer == null); "
+                + "previous DB row kept for username=" + username + " player=" + playerName + " (skipped so far: " + total + ")");
+        } catch (Throwable ignored) {
+        }
+    }
     private static final class ContainerEntry {
         final WeakReference<Object> ref;
         volatile int gen;

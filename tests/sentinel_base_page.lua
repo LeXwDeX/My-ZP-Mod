@@ -200,7 +200,7 @@ local function newClass()
 end
 
 local M = newClass()
-assertTrue(M and M.VERSION == "0.3.31", "base page module returned, version 0.3.31")
+assertTrue(M and M.VERSION == "0.3.32", "base page module returned, version 0.3.32")
 local patchedPre = SNTBasePanel.prerender
 M.install(); M.install()
 assertEq(SNTBasePanel.prerender, patchedPre, "install is idempotent")

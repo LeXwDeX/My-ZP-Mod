@@ -368,6 +368,8 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 **skill 不可用时的做法**（2026-12-19 核对：服务端没有 `~/.agents/skills/code-review`，维护主机的技能列表里也没有）：由**实现者之外**的独立子代理（`general`）按同样的两轴审查，固定点=改动前 commit，spec=本次需求，交付 §5.7 模板；不得由实现者自审代替。hard finding 门禁不变。装上 skill 后以 skill 为准。
 
+**`tools/verify.sh` 自动强制的项**（0.3.32 起；没写在这里的规则仍靠 review 人工把关）：Lua 5.1 语法、裸 `next(`、JSON 合法、`git diff --check`、Java agent 源码重编与仓库 jar 的 class 一致、jar `Implementation-Version`、`server/manifest.json` 与 bundle 哈希、`tools/verify_checks.py` 三条（① `mod.info` modversion = `CHANGELOG.md` 首条 = `MZTCombatTuning.VERSION`；② Lua 中文字符串字面量只能出现在 `tools/cjk-literal-allowlist.txt` 列出的文件，白名单项失效也报错；③ CN 里 `MZT`/`MyZombieTweaks`/`VHSQueue` 自有键必须在 CH、EN 都有且 EN 值无中文，PTCG 前缀只要求 CN/CH）、`tests/*.lua` 与 `tests/*.py`、与 `origin/main` 同步。**不强制**：`goto`、CH 必须繁体字、code-review 报告。新增中文字面量文件时先问是否真的无法走 `getText`，确需例外再加白名单并写理由。
+
 ### 5.1 范围
 
 - `git status --short`、`git diff --check`、`git diff --stat`。

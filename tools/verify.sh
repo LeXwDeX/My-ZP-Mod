@@ -68,6 +68,24 @@ else
   bad "缺少 JDK 25（$JDK）或 agent 源码目录"
 fi
 
+# 5a. Java agent 行为测试：ServerPlayerDB 补丁（桩类 + 真 transformer，不需要游戏 jar）
+P1="$AGENT_SRC/p1test"
+if [ -x "$JDK/bin/javac" ] && [ -d "$P1" ]; then
+  p1=$(mktemp -d)
+  if "$JDK/bin/javac" --release 24 -d "$p1/agent" "$AGENT_SRC/MyZombieTweaksRuntime.java" "$AGENT_SRC/MyZombieTweaksAgent.java" 2>"$p1/err" \
+     && "$JDK/bin/javac" --release 24 -d "$p1/stub" "$P1/zombie/savefile/ServerPlayerDB.java" 2>>"$p1/err" \
+     && "$JDK/bin/javac" --release 24 -cp "$p1/agent" -d "$p1/test" "$P1/TestServerPlayerDbPatch.java" 2>>"$p1/err"; then
+    if p1out=$("$JDK/bin/java" -Xverify:all -cp "$p1/agent:$p1/test" TestServerPlayerDbPatch "$p1/stub" 2>&1); then
+      say "Java agent：ServerPlayerDB 补丁行为测试通过"
+    else
+      bad "ServerPlayerDB 补丁行为测试失败：$(printf '%s' "$p1out" | grep -m1 -E 'AssertionError|Exception' )"
+    fi
+  else
+    bad "ServerPlayerDB 补丁测试编译失败：$(tail -3 "$p1/err")"
+  fi
+  rm -rf "$p1"
+fi
+
 # 5b. 服务端制品（manifest + agent 构建 + 脚本语法）
 if [ -f "$ROOT/server/manifest.json" ]; then
   python3 -m json.tool "$ROOT/server/manifest.json" >/dev/null && say "server/manifest.json：有效" || bad "server/manifest.json 不是合法 JSON"
@@ -84,6 +102,21 @@ else
   bad "缺少 server/manifest.json"
 fi
 
+# 5c. 版本一致 / Lua 中文字面量白名单 / 自有键三语齐全（tools/verify_checks.py）
+if [ -f "$ROOT/tools/verify_checks.py" ]; then
+  vc_out=$(python3 "$ROOT/tools/verify_checks.py" "$ROOT" 2>&1); vc_rc=$?
+  vc_fail=0
+  while IFS= read -r line; do
+    case "$line" in
+      FAIL\ \ *) vc_fail=$((vc_fail+1)); bad "${line#FAIL  }" ;;
+      *) say "$line" ;;
+    esac
+  done <<< "$vc_out"
+  [ "$vc_rc" -ne 0 ] && [ "$vc_fail" -eq 0 ] && bad "verify_checks.py 异常退出（rc=$vc_rc，没有 FAIL 行；看上面的输出）"
+else
+  bad "缺少 tools/verify_checks.py"
+fi
+
 # 6. 测试用例
 tpass=0; tfail=0
 for f in "$ROOT"/tests/*.lua; do
@@ -92,6 +125,11 @@ for f in "$ROOT"/tests/*.lua; do
     *) out=$(lua5.1 "$f" 2>&1) ;;
   esac
   if [ $? -eq 0 ]; then tpass=$((tpass+1)); else tfail=$((tfail+1)); bad "用例失败：$(basename "$f")  $(printf '%s' "$out" | tail -1)"; fi
+done
+for f in "$ROOT"/tests/*.py; do
+  [ -e "$f" ] || continue
+  out=$(python3 "$f" 2>&1)
+  if [ $? -eq 0 ]; then tpass=$((tpass+1)); else tfail=$((tfail+1)); bad "用例失败：$(basename "$f")  $(printf '%s' "$out" | grep -m1 '^FAIL' || printf '%s' "$out" | tail -1)"; fi
 done
 say "测试用例：通过 $tpass / 失败 $tfail"
 

@@ -31,6 +31,7 @@ public final class MyZombieTweaksAgent {
     private static final String CONTAINER_ID = "zombie/network/fields/ContainerID";
     private static final String DEBUG_TYPE = "zombie/debug/DebugType";
     private static final String DEBUG_LOG = "zombie/debug/DebugLog";
+    private static final String SERVER_PLAYER_DB = "zombie/savefile/ServerPlayerDB";
 
     private static final ClassDesc CONTAINER_TYPE = ClassDesc.of("zombie.inventory.ItemContainer");
     private static final ClassDesc CONTAINER_ID_TYPE = ClassDesc.of("zombie.network.fields.ContainerID");
@@ -42,11 +43,15 @@ public final class MyZombieTweaksAgent {
     private static final ClassDesc FLOAT_TYPE = ClassDesc.of("java.lang.Float");
     private static final ClassDesc NPE_TYPE = ClassDesc.of("java.lang.NullPointerException");
     private static final ClassDesc RUNTIME_TYPE = ClassDesc.of("MyZombieTweaksRuntime");
+    private static final ClassDesc NETWORK_CHARACTER_DATA_TYPE = ClassDesc.of("zombie.savefile.ServerPlayerDB$NetworkCharacterData");
+    private static final ClassDesc BYTE_ARRAY_TYPE = ClassDesc.ofDescriptor("[B");
+    private static final ClassDesc STRING_TYPE = ClassDesc.of("java.lang.String");
 
     private static final MethodTypeDesc SIZE_DESC = MethodTypeDesc.ofDescriptor("()I");
     private static final MethodTypeDesc BEGIN_WEIGHT_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;I)J");
     private static final MethodTypeDesc STORE_WEIGHT_DESC = MethodTypeDesc.ofDescriptor("(FLjava/lang/Object;IJ)F");
     private static final MethodTypeDesc NOTE_CAN_SEE_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Throwable;)V");
+    private static final MethodTypeDesc NOTE_CHARACTER_SAVE_SKIPPED_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/String;Ljava/lang/String;)V");
     private static final MethodTypeDesc INVALIDATE_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)V");
     private static final MethodTypeDesc INT_BITS_TO_FLOAT_DESC = MethodTypeDesc.ofDescriptor("(I)F");
     private static final MethodTypeDesc TRY_FAV_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/Object;)I");
@@ -93,7 +98,7 @@ public final class MyZombieTweaksAgent {
         for (Class<?> loaded : instrumentation.getAllLoadedClasses()) {
             String name = loaded.getName().replace('.', '/');
             if (BODY_DAMAGE.equals(name) || CONTAINER.equals(name)
-                || INVENTORY_ITEM.equals(name) || CONTAINER_ID.equals(name)) {
+                || INVENTORY_ITEM.equals(name) || CONTAINER_ID.equals(name) || SERVER_PLAYER_DB.equals(name)) {
                 try {
                     instrumentation.retransformClasses(loaded);
                 } catch (Exception error) {
@@ -481,6 +486,42 @@ public final class MyZombieTweaksAgent {
         }
     }
 
+    private static final class SkipNullCharacterSaveTransform implements CodeTransform {
+        private final int[] matches;
+        private final int[] bufferReads;
+
+        private SkipNullCharacterSaveTransform(int[] matches, int[] bufferReads) {
+            this.matches = matches;
+            this.bufferReads = bufferReads;
+        }
+
+        @Override
+        public void atStart(CodeBuilder code) {
+            var ok = code.newLabel();
+            code.aload(1)
+                .getfield(NETWORK_CHARACTER_DATA_TYPE, "buffer", BYTE_ARRAY_TYPE)
+                .ifnonnull(ok)
+                .aload(1)
+                .getfield(NETWORK_CHARACTER_DATA_TYPE, "username", STRING_TYPE)
+                .aload(1)
+                .getfield(NETWORK_CHARACTER_DATA_TYPE, "playerName", STRING_TYPE)
+                .invokestatic(RUNTIME_TYPE, "noteSkippedCharacterSave", NOTE_CHARACTER_SAVE_SKIPPED_DESC)
+                .return_()
+                .labelBinding(ok);
+            matches[0]++;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            if (element instanceof java.lang.classfile.instruction.FieldInstruction field
+                && field.opcode() == Opcode.GETFIELD
+                && field.owner().asInternalName().equals("zombie/savefile/ServerPlayerDB$NetworkCharacterData")
+                && field.name().equalsString("buffer")) {
+                bufferReads[0]++;
+            }
+            code.with(element);
+        }
+    }
     private static final class Transformer implements ClassFileTransformer {
         private static ClassFile classFileFor(ClassLoader loader) {
             if (loader != null) {
@@ -508,9 +549,47 @@ public final class MyZombieTweaksAgent {
             if (PLAYER.equals(className)) {
                 return transformPlayer(loader, bytes);
             }
+            if (SERVER_PLAYER_DB.equals(className)) {
+                return transformServerPlayerDb(loader, bytes);
+            }
             return null;
         }
 
+        // ServerPlayerDB.serverUpdateNetworkCharacterInt writes data.buffer (the serialized character) into the DB row.
+        // When the engine could not serialize the character the buffer is null and the row was overwritten with NULL,
+        // losing the character. The patch returns before touching the DB so the previous row stays. Any shape that is
+        // not exactly the known one (one method, reads data.buffer at least once) leaves the class untouched.
+        private byte[] transformServerPlayerDb(ClassLoader loader, byte[] bytes) {
+            try {
+                ClassFile classFile = classFileFor(loader);
+                ClassModel target = classFile.parse(bytes);
+                int[] matches = {0};
+                int[] bufferReads = {0};
+                byte[] patched = classFile.transformClass(target, (builder, element) -> {
+                    if (element instanceof MethodModel method
+                        && method.methodName().equalsString("serverUpdateNetworkCharacterInt")
+                        && method.methodType().equalsString("(Lzombie/savefile/ServerPlayerDB$NetworkCharacterData;)V")) {
+                        builder.transformMethod(method, MethodTransform.transformingCode(
+                            CodeTransform.ofStateful(() -> new SkipNullCharacterSaveTransform(matches, bufferReads))));
+                    } else {
+                        builder.with(element);
+                    }
+                });
+                if (matches[0] != 1) {
+                    System.err.println("[MyZombieTweaks] Expected 1 match in ServerPlayerDB.serverUpdateNetworkCharacterInt(NetworkCharacterData), found " + matches[0]);
+                    return null;
+                }
+                if (bufferReads[0] < 1) {
+                    System.err.println("[MyZombieTweaks] ServerPlayerDB.serverUpdateNetworkCharacterInt no longer reads NetworkCharacterData.buffer; not patched");
+                    return null;
+                }
+                System.out.println("[MyZombieTweaks] Patched ServerPlayerDB.serverUpdateNetworkCharacterInt: skip save when buffer is null (keep previous row)");
+                return patched;
+            } catch (RuntimeException error) {
+                System.err.println("[MyZombieTweaks] Could not patch ServerPlayerDB: " + error);
+                return null;
+            }
+        }
         private byte[] transformPlayer(ClassLoader loader, byte[] bytes) {
             try {
                 ClassFile classFile = classFileFor(loader);
