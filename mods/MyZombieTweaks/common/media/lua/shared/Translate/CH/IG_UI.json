@@ -123,5 +123,6 @@
   "IGUI_MyZombieTweaks_SinkRefreshed": "水槽已重新整理",
   "IGUI_MyZombieTweaks_AmmoHUD": "槍內 %1 | 備彈 %2 | 總彈藥 %3",
   "IGUI_MZT_AT_RequiresOreTool": "需要隨身攜帶可用的鶴嘴鋤、大錘或石錘類工具。",
-  "IGUI_MZT_AT_RemoveOreDescription": "裝備隨身攜帶的合適工具，執行原版「移除礦物沉積」動作。會掉落礦石並獲得石工經驗。"
+  "IGUI_MZT_AT_RemoveOreDescription": "裝備隨身攜帶的合適工具，執行原版「移除礦物沉積」動作。會掉落礦石並獲得石工經驗。",
+  "IGUI_MZT_CartTooFull": "這輛推車裡的東西太多了（%1 件，上限 %2 件），拿不起來。先把一部分拿出來。"
 }

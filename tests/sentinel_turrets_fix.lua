@@ -1,4 +1,4 @@
--- Regression tests for MZTSentinelTurretsFix (Junkyard Sentinel window resize / build tab fixes).
+-- Regression tests for MZTSentinelTurretsFix (Junkyard Sentinel build tab fixes: text wrap, cached row checks).
 -- Runs under Lua 5.1 with Kahlua simulation (_G.next = nil).
 
 local origNext = _G.next
@@ -52,21 +52,6 @@ SNT.BuildUI.newPanel = function()
     SNT.BuildUI.Panel = P
     return { list = {} }
 end
-
-local closes = 0
-SNSNetWindow = {}
-function SNSNetWindow.new(_, x, y)
-    local o = { x = x, y = y, width = 1060, height = 780, resizable = false }
-    function o:setWidth(v) self.width = v end
-    function o:setHeight(v) self.height = v end
-    function o:getX() return self.x end
-    function o:getY() return self.y end
-    function o:setX(v) self.x = v end
-    function o:setY(v) self.y = v end
-    return o
-end
-function SNSNetWindow.prerender() end
-function SNSNetWindow.close() closes = closes + 1 end
 
 local M = dofile(path)
 assertTrue(M and M.VERSION, "module returned")
@@ -123,37 +108,7 @@ checks = 0
 P.drawRow(list, 100000, far, false)
 assertEq(checks, 0, "off-screen row skipped")
 
--- window: resizable, min = created size, panels follow, last size kept
-local w = SNSNetWindow.new(SNSNetWindow, 100, 100)
-assertEq(w.resizable, true, "window resizable")
-assertEq(w.minimumWidth, 1060, "min width")
-assertEq(w.minimumHeight, 780, "min height")
-local function mkPanel(y)
-    local p = { w = 1040, h = 650, y = y }
-    function p:getWidth() return self.w end
-    function p:getHeight() return self.h end
-    function p:setWidth(v) self.w = v end
-    function p:setHeight(v) self.h = v end
-    function p:getY() return self.y end
-    function p:getX() return 10 end
-    return p
-end
-w.buildPanel = mkPanel(60)
-w.bClose = mkPanel(0)
-function w.bClose:getX() return self.x or 0 end
-function w.bClose:setX(v) self.x = v end
-function w.bClose:setY(v) self.y = v end
-w:setWidth(1500); w:setHeight(1000)
-SNSNetWindow.prerender(w)
-assertEq(w.buildPanel.w, 1480, "panel width follows window")
-assertEq(w.buildPanel.h, 1000 - 60 - 54, "panel height follows window")
-assertEq(w.bClose.x, 1400, "close button x")
-assertEq(w.bClose.y, 962, "close button y")
-SNSNetWindow.close(w)
-assertEq(closes, 1, "original close called")
-local w2 = SNSNetWindow.new(SNSNetWindow, 100, 100)
-assertEq(w2.width, 1500, "last width restored")
-assertEq(w2.height, 1000, "last height restored")
+-- the window frame (resize, tab bar, close button, last size) is covered by tests/sentinel_ui_font.lua
 
 _G.next = origNext
 print("MZTSentinelTurretsFix tests passed")

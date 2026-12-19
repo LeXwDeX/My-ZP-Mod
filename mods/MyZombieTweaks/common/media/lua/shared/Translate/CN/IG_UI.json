@@ -1741,5 +1741,6 @@
   "IGUI_MZT_QA_Eat": "食用 %1",
   "IGUI_MZT_QA_Move": "移动 %1",
   "IGUI_MZT_AT_RequiresOreTool": "需要随身携带可用的鹤嘴锄、大锤或石锤类工具。",
-  "IGUI_MZT_AT_RemoveOreDescription": "装备随身携带的合适工具，执行原版“移除矿物沉积”动作。会掉落矿石并获得石工经验。"
+  "IGUI_MZT_AT_RemoveOreDescription": "装备随身携带的合适工具，执行原版“移除矿物沉积”动作。会掉落矿石并获得石工经验。",
+  "IGUI_MZT_CartTooFull": "这辆推车里的东西太多了（%1 件，上限 %2 件），拿不起来。先把一部分拿出来。"
 }

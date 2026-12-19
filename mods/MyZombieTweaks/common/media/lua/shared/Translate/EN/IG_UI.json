@@ -137,5 +137,6 @@
   "IGUI_MZT_QA_Eat": "Eat %1",
   "IGUI_MZT_QA_Move": "Move %1",
   "IGUI_MZT_AT_RequiresOreTool": "Requires a usable pickaxe, sledgehammer, club hammer or stone maul in carried inventory.",
-  "IGUI_MZT_AT_RemoveOreDescription": "Uses vanilla Remove Mineral Deposit with a suitable carried tool. Drops ore and grants Masonry XP."
+  "IGUI_MZT_AT_RemoveOreDescription": "Uses vanilla Remove Mineral Deposit with a suitable carried tool. Drops ore and grants Masonry XP.",
+  "IGUI_MZT_CartTooFull": "This cart holds too many items (%1 items, limit %2) to pick up. Take some out first."
 }
