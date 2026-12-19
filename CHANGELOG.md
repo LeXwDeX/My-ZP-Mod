@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.29（2026-12-19）
+
+- 调整：废车场哨兵（Junkyard Sentinel，工坊 `3810406718`，mod id `SentinelTurrets`）在沙盒 `SNT.UnlimitedAmmo` 开启时，隐藏标准炮塔的管理员“无限弹药”菜单项。
+  - 需求：原则上所有塔默认“是”，管理员对单塔改“否”要保持有效；做不到的塔，就应该隐藏管理员的“是/否”菜单。
+  - 分析（读上游 v0.17.0）：无人机塔和迫击炮在 0.3.28 已符合（单塔设置 `u` 默认读沙盒，管理员显式“否”生效）。标准炮塔（步枪、霰弹、狙击、鱼叉、通用）的服务端是 `rec.unlimited = cfg.unlimited or d.unlimited == true or <权限>`（`SNT_Server.lua`），沙盒开启时无论单塔值如何都无限。管理员菜单“无限弹药”只切换 `d.unlimited`（`SNT_Client.lua` 的 `addAdminMenu`、服务端 `Admin` 的 `unlimited` 分支），勾选框也读 `d.unlimited`：沙盒开启时点它对弹药没有效果（只会切换并保存单塔标记，沙盒关掉后才起作用），还显示“未勾选”，和实际（无限）相反。要让“单塔否”生效，得拦截上游服务端的局部变量判断并给每座塔另存“显式否”标记，改动面大、风险高，不做。
+  - 改动：新增 `client/MZTSentinelUnlimitedMenu.lua`。沙盒 `UnlimitedAmmo` 为 `true`（只认布尔 `true`）时，用原版 `ISContextMenu:removeOptionByName` 删掉该项，两处：① 右键炮塔的管理员子菜单：在 `OnFillWorldObjectContextMenu` 里整棵菜单建好后递归删除（本 MOD 最后加载，处理在上游之后；`test == true` 的探测调用不处理）；② 传感器网络“我的物品”面板：包装 `SNTMinePanel:openMenu`，原函数建完菜单后删除（管理员“对象”窗口复用同一个面板类，一并覆盖）；包装透传原函数的返回值。沙盒关闭时与上游一致。无人机塔和迫击炮用的是另一个键 `IGUI_SNT_DR_SetUnlimited`，不受影响。每次读沙盒选项，中途开关立即生效。
+  - 日志与失效提示：首次删除时打印 `[MyZombieTweaks] SentinelTurrets: admin unlimited-ammo menu entry hidden (sandbox UnlimitedAmmo is on)`；游戏就绪时若已装 SentinelTurrets 但 `SNTMinePanel.openMenu` 不存在（上游改名后），打印一次 `... hide NOT applied to the My objects panel`；删除过程出错只打印一次 `hide failed`，不影响菜单本身。
+  - 版本串：`MZTCombatTuning.VERSION` 同步为 `0.3.29`。
+  - 测试：新增 `tests/sentinel_unlimited_menu.lua`（未装 SentinelTurrets 不报错；沙盒开启时嵌套管理员菜单里的项被删、其余项顺序与编号不变；沙盒关闭、选项缺失、非布尔值都保持上游；`test == true` 不处理；重复项全部删除；无人机/迫击炮的键保留；按翻译后的文本匹配；子菜单环和缺失实例不死循环；删除失败只报一次；读选项出错按关闭处理；“我的物品”面板的包装、不二次包装、原函数报错不被吞、缺 `getPlayerContextMenu` 不报错；类晚于加载时在启动事件补装、一直缺失时只警告一次；服务端不注册）。
+  - 未改：服务端行为和沙盒文件；上游文件；其他管理员菜单项；无人机塔和迫击炮的单塔设置；沙盒关闭时，拥有 `ammo` 权限的所有者的炮塔实际无限但勾选框仍显示未勾选（上游原行为，不在本次范围）。
+  - 残余风险：没有在真实游戏里实测菜单；`removeOptionByName` 不重算宽度，管理员子菜单可能比必要的宽几个像素；匹配按翻译后的菜单文本，世界菜单整棵遍历，其他 MOD 若在同一棵菜单里有同名条目，沙盒开启时也会被删（概率很低，原版删除函数只能按名字删，无法再收窄）；隐藏后沙盒开启期间管理员无法预设单塔标记，沙盒关掉才可设。纯客户端改动，但 MOD 版本要与服务端一致，客户端需整包更新（运行 `安装或更新MyZombieTweaks.cmd`）。
+
 ## 0.3.28（2026-12-19）
 
 - 新增功能：废车场哨兵（Junkyard Sentinel，工坊 `3810406718`，mod id `SentinelTurrets`）的无人机塔和迫击炮，默认跟随沙盒选项 `SNT.UnlimitedAmmo`（免弹药）。
