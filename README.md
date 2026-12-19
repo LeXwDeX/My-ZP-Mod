@@ -259,7 +259,7 @@ VHS 部分基于 VHS Queue 0.9.2 的 Lua 代码并入本 MOD，服务端不再�
 
 - 当前正式服版本：**0.2.12**（MOD ID `MyZombieTweaks`，显示名 `My Zombie Tweaks`）；以正式服两处 `common/mod.info` 与当前 `MyZombie.ini` 为最终基准。
 - 仓库源码：**0.2.12**，与正式服同版。正式服于 2026-12-06 23:58 CST 部署 0.2.11，当前 118 个 Mods / 101 项 WorkshopItems；0.2.7 WaterPipes 水槽登记、0.2.8/0.2.9 负重 Java agent、0.2.10 普通货架残留物品修正、0.2.11 Zombita 车辆装甲 342 条 CN 汉化、0.2.12 YAII 大批量转移分片均已包含。
-- 目标游戏版本：Build 42（`versionMin=42.0`），当前正式服 42.22.2。
+- 目标游戏版本：Build 42（`versionMin=42.0`），当前正式服 42.23.0（revision bda9fe80f6，2026-12-19 核对）。
 - 服务端与客户端必须同版本；服务端 Lua 改动会导致旧客户端校验失败。
 - `0.1.x` 为原名 `TimeScaleCompensation` 的历史版本；历史 CHANGELOG 保留旧名。
 - 本仓库的 `patches/nutrition-scale` 是独立 Java agent，**不是**本 MOD 的一部分。它与本 MOD 都会改营养消耗，**不要同时启用**，否则会双重缩放。

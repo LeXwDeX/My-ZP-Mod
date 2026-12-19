@@ -304,7 +304,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ### 4.1 先读真实源码
 
 - 调用任何函数/字段前，先在实际 Lua/Java/脚本里确认它存在，参数和返回值正确。
-- 不根据记忆或旧版本猜 API；PZ Build 42.22.2 的实际文件是唯一依据。
+- 不根据记忆或旧版本猜 API；现网游戏文件是唯一依据：当前 Build 42.23.0（revision `bda9fe80f6`，见正式服启动日志 `version=` 行与 `deploy/server-manifest.json` 的 `pz_build`，2026-12-19 核对）。游戏更新后，旧调研结论里的类/字节码形状必须对新 jar 重新核对。
 - 涉及 Java 类时，用 `javap`/反编译确认，不靠猜测。
 
 ### 4.2 Lua 规则
@@ -365,6 +365,8 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ## 5. CODE_REVIEW
 
 **每次编码任务结束、交付前必须执行。** 审查入口统一为 `code-review` skill（`~/.agents/skills/code-review`，两轴 Standards / Spec）；本章各节是该项目追加的静态检查与验收清单，不替代 skill 的两轴结论。没有两轴报告与本章检查的真实命令输出，不得发 zip 或说“完成”。
+
+**skill 不可用时的做法**（2026-12-19 核对：服务端没有 `~/.agents/skills/code-review`，维护主机的技能列表里也没有）：由**实现者之外**的独立子代理（`general`）按同样的两轴审查，固定点=改动前 commit，spec=本次需求，交付 §5.7 模板；不得由实现者自审代替。hard finding 门禁不变。装上 skill 后以 skill 为准。
 
 ### 5.1 范围
 
@@ -486,7 +488,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 - 用 `mods/MyZombieTweaks/` 打包主 MOD；`patches/` 下的负重、营养等服务端补丁作为同一个 MyZombieTweaks 交付包的内部组件，不再创建第二个 MOD ID，也不在 `Mods`/`WorkshopItems` 中单列。
 - 不要只发改动文件；客户端需要完整目录。
-- `tools/package.sh` 出候选 ZIP 后，计算字节数和 SHA-256，写进交付消息；候选 ZIP 必须先解到临时目录，再以 `rebuild-test.sh --mod-dir <临时>/mods/MyZombieTweaks` 进测试服。
+- `tools/package.sh` 出候选 ZIP 后，计算字节数和 SHA-256，写进交付消息；候选 ZIP 必须先解到临时目录，再以 `rebuild-test.sh --mod-dir <临时>/mods/MyZombieTweaks` 进测试服。脚本一律用仓库这份：`sudo -n bash /DATA/Coding/My-ZP-Mod/server/scripts/rebuild-test.sh --yes --mod-dir <临时>/mods/MyZombieTweaks`，**不传 `--bundle`**（见 §7.3）；`/DATA/AppData/ProjectZomboid/deploy/rebuild-test.sh` 是 2026-12-12 的旧副本，没有 `--mod-dir`，不要用。
 - 有玩家时只把候选 Lua/jar/ZIP 写入 `模组发布/发布候选/`；正式服验收通过前不得写 live `MyZombieTweaks_lua`、`MyZombieTweaks_jar`、`发布包/`。
 
 ### 7.3 服务端同步
@@ -499,12 +501,13 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 旧版备份目录放在 `/DATA/Backup/ProjectZomboid/` 下，**不能留在 mods 扫描目录里**。PZ 会扫描到同 ID 的 `MyZombieTweaks.old-*`，可能启动时加载旧版本（0.1.39 部署后曾复现 0.1.37 被加载）。
 - 服务端 Lua 改动后，客户端必须整包替换；否则 `Lua/script checksums do not match`。
 - Java agent 变更：源码在 `patches/myzombietweaks-agent/`，构建产物为 `deploy/MyZombieTweaks.jar`，同时更新 `deploy/server-manifest.json`；随后在服务器执行 `PZ_ROOT=/DATA/AppData/ProjectZomboid python3 deploy/prepare.py` 重建 `ProjectZomboid64.json` 的 vmArgs。不要手改 json。
+- **仓库 `server/manifest.json` 目前落后于现网 `deploy/server-manifest.json`**（2026-12-19 核对：`PZOServerEngine` 3.0 vs 现网 4.7.3，`pz_build` 42.22.2 vs 42.23.0）。不要用仓库 bundle（`rebuild-test.sh --bundle`、`server/build.sh` 产物）去覆盖或重建任何服务器，否则会把现网降级；以现网 `deploy/server-manifest.json` 为准。仓库 manifest 在下一次 jar 发布时与现网对齐，之前不得声称两者一致。
 
 ### 7.4 启停与验收
 
 - 测试服由发布执行角色自主启动、验证和停止。**测试服默认是陈旧的**：可能数周或数月未操作，MOD、Java agent、JVM 参数、ini、SandboxVars 和工坊清单都可能落后；禁止把测试服现状当作正式服事实。
 - 每次使用测试服前，先只读回读正式服的 `MyZombie.ini`、`MyZombie_SandboxVars.lua`、`ProjectZomboid64.json`、`/deploy` 和两处 `MyZombieTweaks`，以正式服为唯一基线；再按候选 ZIP 重建测试服。
-- 测试必须显示候选版本、`ACCEPTANCE PASSED`、0 Lua Error/checksum；测试根随后删除。测试结果只证明该候选改动。
+- 测试必须显示候选版本、`ACCEPTANCE PASSED`、0 Lua Error、0 条 checksum 不匹配（`checksum mismatch` / `do not match`；`Checksum: Warning`、`scriptChecksum:`、`luaChecksum:` 是正常输出行，不算）；测试根随后删除。测试结果只证明该候选改动。
 - 正式服 0 人时按 §7.7 自动 save/备份/部署/重启；>0 人时只做候选，不部署、不重启。用户明确要求不重启时保持现有进程。
 - 核验本轮容器 StartedAt 对应的启动日志、RCON、MOD 顺序、两处 `mod.info` 及所需工坊最新清单。失败立即从备份回滚并报 `BLOCKED`。
 
@@ -529,7 +532,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 **`AUTO_RELEASE`（正式服 0 人）**
 1. 预检：记录正式服当前 `modversion`、在线人数、备份路径；确认工作副本干净且上游最新。
 2. 在服务端开发仓执行 版本/CHANGELOG → verify 初检 → review → 修 hard findings → verify 终验 → commit/push → `tools/package.sh`；review 未过或 verify 非 `VERIFY_OK` 立即 `BLOCKED`。
-3. 候选 ZIP 解到临时目录，测试服 `--mod-dir` 验收；必须候选版本、`ACCEPTANCE PASSED`、0 Lua Error/checksum。
+3. 候选 ZIP 解到临时目录，测试服 `--mod-dir` 验收；必须候选版本、`ACCEPTANCE PASSED`、0 Lua Error、0 条 checksum 不匹配（口径见 §7.4）。
 4. RCON 再确认 0 人 → `save` → 完整备份到 `/DATA/Backup/ProjectZomboid/manual-mzt-<版本>-<UTC>/`（`MyZombie.ini`、`MyZombie_SandboxVars.lua`、`MyZombie.db`、`world-MyZombie.tar`、两处旧 MOD）。示例：
    ```bash
    TS=$(date -u +%Y%m%dT%H%M%SZ); D=/DATA/Backup/ProjectZomboid/manual-mzt-<版本>-$TS
@@ -541,9 +544,10 @@ local text = getText("ContextMenu_VHSQueue_Start")
    sudo tar -C /DATA/AppData/ProjectZomboid/data/mods -cf "$D/mods-data.tar" MyZombieTweaks
    sudo tar -C /DATA/AppData/ProjectZomboid/steam/Zomboid/mods -cf "$D/mods-steam.tar" MyZombieTweaks
    ```
+   `tar` 退出码 1（读取期间文件有变化，`save` 之后服务仍会写 `Saves` 目录）可接受；退出码 ≥2 或其他命令失败即 `BLOCKED`。备份后回读各文件大小非 0。
 5. 从候选 ZIP 同步正式服两处 MOD（属主 `pzserver:pzserver`），回读 `mod.info` 与哈希；再单独执行 `sudo systemctl restart projectzomboid`。
-6. 五条验收：`SERVER STARTED`、日志出现 `mod "MyZombieTweaks"` 覆盖项、0 checksum、`server tuning active (<版本>)`、两处 `modversion`；任一失败立即从备份回滚并报 `BLOCKED`。
-7. 验收通过后同步 NAS live 三处（目录用 `mv live live.old-<UTC>` → `mv staging live`，不要用 `rename` 覆盖非空目录；旧 ZIP 先移走），`pz_publish.py check` 全绿，`pz_publish.py publish --prune` 只留最新 1 个正式 ZIP；清空 `发布候选/`，报告“只剩用户运行 `安装或更新MyZombieTweaks.cmd`”。发布完成后回读 `配置备份/mod加载顺序.txt`：`PZOptimizationChinese` 在且唯一、`MyZombieTweaks` 唯一且末尾；安装后再回读本机 `default.txt` 验证同一组不变量（客户端另需 Steam 订阅 `PZ_Optimization` 前置）。
+6. 启动后验收（唯一定义在共享根 `AGENTS.md` 第 5 节“启动后验收”，本仓不再另列；只看本轮 StartedAt 之后的日志）：`SERVER STARTED`、工坊清单就绪数、MOD 顺序与 0 缺失依赖、日志出现 `mod "MyZombieTweaks"` 覆盖项、0 条 checksum 不匹配（口径见 §7.4）、`server tuning active (<版本>)`、0 自研报错、RCON 可用、两处 `modversion` 一致；任一失败立即从备份回滚并报 `BLOCKED`。
+7. 验收通过后同步 NAS live 三处（目录用 `mv live live.old-<UTC>` → `mv staging live`，不要用 `rename` 覆盖非空目录；旧 ZIP 先移走），手工回读：`发布包/` 只有 1 个 `MyZombieTweaks-<版本>.zip` 且 SHA-256 与 `dist/` 一致、live `mod.info` 与 ZIP 内一致、jar 哈希与正式服 `deploy/MyZombieTweaks.jar` 一致；清空 `发布候选/`（`pz_publish.py` 在服务端、仓库、NAS 均不存在，2026-12-19 核对；若要脚本化，先入库 `tools/`）。报告“只剩用户运行 `安装或更新MyZombieTweaks.cmd`”。发布完成后回读 `配置备份/mod加载顺序.txt`：`PZOptimizationChinese` 在且唯一、`MyZombieTweaks` 唯一且末尾；安装后再回读本机 `default.txt` 验证同一组不变量（客户端另需 Steam 订阅 `PZ_Optimization` 前置）。
 
 **`STAGING_ONLY`（正式服 >0 人）**
 - 只把候选 Lua/jar/ZIP 写入 `模组发布/发布候选/`，逐文件 SHA-256 + `mod.info` 回读；live 三处和正式服进程都不动。
@@ -598,6 +602,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 0.2.8：CarryWeightAgent 1.0.0（Java agent，不是 MOD）将原版结算后的玩家负重阈值乘 1.5；该倍率后来被 0.2.9 的 12 倍取代，仅保留历史。
 - 0.2.9：CarryWeightAgent 1.1.0（Java agent，不是 MOD）将玩家负重阈值乘 12，并放宽玩家主物品栏的拾取容量；42.22.2 测试服验证了力量/特质结算与 216/217 边界，正式服已部署。该 agent 随 MyZombieTweaks 交付，不单独发布，也不列入 `Mods`/`WorkshopItems`。
 - 2026-12-12：`CarryWeightAgent.jar`（1.1.0）更名升级为 `MyZombieTweaks.jar`（1.2.0，位于 `patches/myzombietweaks-agent/`），保留负重 ×12 与拾取容量，新增容器树状重量缓存与配方收藏星标缓存；共享发布目录拆分为 `MyZombieTweaks_lua/` 与 `MyZombieTweaks_jar/`。
+- 0.3.11 及之后的功能沿革以 `CHANGELOG.md` 为准，本节不再逐条追加（要用的“固定事实”在对应小节写）。`MyZombieTweaks.jar` 当前 1.2.2（面向 Build 42，现网 42.23.0 运行；版本见 `patches/myzombietweaks-agent/README.md`）。
 - **MOD 与 Java agent 区分**：PZ `Mods`/`WorkshopItems` 中的自研项只有 `MyZombieTweaks`；`MyZombieTweaks.jar`（原 `CarryWeightAgent`）、`NutritionScaleAgent`、`FoodRotAgent`、`ZombieBuddy`、`PZOServerEngine` 是 JVM agent/服务端补丁，不是 MOD，不写入 `Mods`/`WorkshopItems`。测试服按正式服实际部署加载。
 - 0.2.10：新增 `shared/MZTWorldContainerSync.lua` 和 `worldContainerPrune`；YAII 联机转移后由服务端核对精确源容器，把客户端仍残留的失效物品 ID 发给发起者，客户端仅移除对应条目并重绘拾取面板。Lua 回归用例覆盖混合批次、拒绝转移、容器定位、重试限频和客户端重绘。
 - 0.2.11：合并 Zombita Craftable Vehicle Armor 的 342 条简体中文翻译（275 IG_UI、3 ItemName、1 Recipes、63 Sandbox）；原版 Zombita 仍由工坊提供。正式服已部署 0.2.11。
@@ -718,6 +723,6 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - [ ] 客户端 zip 根目录正确，测试服以候选 ZIP 的 `--mod-dir` 验收
 - [ ] SHA-256/字节数
 - [ ] 0 人：服务端两处已同步并读回；>0 人：只写 `发布候选/`，live 三处未动
-- [ ] 是否重启已说明；0 人 `AUTO_RELEASE` 重启且五条验收通过
+- [ ] 是否重启已说明；0 人 `AUTO_RELEASE` 重启且启动后验收（§7.7 第 6 步）通过
 - [ ] 0 人：共享 `模组发布/MyZombieTweaks_lua`、`模组发布/MyZombieTweaks_jar` 与唯一最新版 `发布包/MyZombieTweaks-<版本>.zip` 已当场同步并清理旧版 ZIP；>0 人：报告 `WAITING_EMPTY`
 - [ ] 残余风险和用户验证步骤已写

@@ -1,6 +1,6 @@
 # MyZombieTweaks Java Agent（MyZombieTweaks.jar）
 
-`MyZombieTweaks.jar` 1.2.2 面向 Project Zomboid Build 42.22.2，由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
+`MyZombieTweaks.jar` 1.2.2 面向 Project Zomboid Build 42（42.22.2 起适配，现网 42.23.0 运行正常），由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
 
 1. **人物负重倍率 ×12（原 CarryWeightAgent）**
    - `BodyDamage.UpdateStrength`：按原版结算力量、状态与特质后，将玩家超重阈值乘 12（如 12→144、18→216、20→240）。
