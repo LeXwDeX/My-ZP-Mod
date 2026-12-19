@@ -3,7 +3,9 @@
 --    the other tab panels and the close button follow the window size; the last size is kept for the session.
 --    Window frame is font-aware (upstream draws it for a 16 px font): the default size grows with the font,
 --    the tab bar gets text-width buttons and a height from the Medium font, the close button and the
---    bottom margin follow the button height. Page layouts: MZTSentinelMinePage.lua (My objects).
+--    bottom margin follow the button height. Page layouts: MZTSentinelNetPage.lua (Networks, installed on top of this
+--    fix by install() below because its layout must run after the frame layout), MZTSentinelMinePage.lua (My objects).
+--    The window grows to the minimum size a page reports (mztNetMinW / mztNetMinH).
 -- 2) Build tab: the list was drawing (and running B.check, which scans the whole inventory) for EVERY recipe
 --    on EVERY frame -> severe FPS drop. Row checks are now cached, budgeted per frame and skipped off-screen.
 -- 3) Build tab: font-aware row/detail layout (no overlap with big fonts) and a wrap that also breaks CJK text
@@ -14,7 +16,7 @@ if isServer and isServer() then
     return
 end
 
-local FIX_VERSION = "0.3.30"
+local FIX_VERSION = "0.3.31"
 
 local M = _G.MZTSentinelTurretsFix or {}
 _G.MZTSentinelTurretsFix = M
@@ -92,7 +94,8 @@ end
 
 function M.wrap(font, text, w)
     text = tostring(text)
-    local key = tostring(font) .. "|" .. tostring(w) .. "|" .. text
+    -- the font height and the whole text's width stand for the font itself: a changed font option must not hit old lines
+    local key = tostring(font) .. "|" .. fontH(font) .. "|" .. measure(font, text) .. "|" .. tostring(w) .. "|" .. text
     local hit = wrapCache[key]
     if hit then
         return hit
@@ -524,7 +527,8 @@ local function layoutTabs(self, u)
     if #tabs == 0 then
         return
     end
-    local key = self.width .. "|" .. u.fM .. "|" .. u.tabH .. "|" .. #tabs
+    local netW = (self.tab == "nets" and self.mztNetMinW) or 0
+    local key = self.width .. "|" .. u.fM .. "|" .. u.tabH .. "|" .. #tabs .. "|" .. netW
     if self.mztTabKey ~= key then
         self.mztTabKey = key
         local tw = {}
@@ -533,7 +537,7 @@ local function layoutTabs(self, u)
         end
         local lay, natural = M.tabLayout(tw, self.width - 20)
         self.mztTabLay = lay
-        self.minimumWidth = max(self.mztMinW or 0, natural + 20)
+        self.minimumWidth = max(self.mztMinW or 0, natural + 20, netW)
     end
     local th = self.titleBarHeight and self:titleBarHeight() or 0
     for i, b in ipairs(tabs) do
@@ -593,16 +597,30 @@ local function layoutChrome(self)
         return
     end
     local u = M.chrome(self)
-    layoutTabs(self, u)
     local box = self.adminBox
+    -- the built-size admin sub-pages must fit under the sub-tab buttons, the Networks page under its own rows: the
+    -- window cannot be smaller than that (the Networks page never pushes a window past the screen)
+    local netW, netH = 0, 0
+    if self.tab == "nets" then
+        netW, netH = self.mztNetMinW or 0, self.mztNetMinH or 0
+    end
+    local adminNeed = 0
     if box and self.mztAdminH then
-        -- the built-size sub-pages must fit under the sub-tab buttons: the window cannot be smaller than that
-        local need = box:getY() + self.mztAdminH + (adminSubY(u) - ADMIN_SUB_Y) + u.bottom
-        self.minimumHeight = max(self.mztMinH or 0, need)
-        if self.height < self.minimumHeight then
-            self:setHeight(self.minimumHeight)
+        adminNeed = max(self.mztMinH or 0, box:getY() + self.mztAdminH + (adminSubY(u) - ADMIN_SUB_Y) + u.bottom)
+    end
+    if adminNeed > 0 or netH > 0 or (self.mztMinH and self.minimumHeight ~= self.mztMinH) then
+        self.minimumHeight = max(self.mztMinH or 0, adminNeed, netH)
+        local core = getCore()
+        local wantH = max(adminNeed, min(netH, core:getScreenHeight() - 40))
+        if wantH > 0 and self.height < wantH then
+            self:setHeight(wantH)
+        end
+        local wantW = min(netW, core:getScreenWidth() - 20)
+        if wantW > 0 and self.width < wantW then
+            self:setWidth(wantW)
         end
     end
+    layoutTabs(self, u)
     local pw = self.width - 20
     for _, f in ipairs(PANEL_FIELDS) do
         local p = self[f]
@@ -753,6 +771,13 @@ function M.install()
     patchWindow()
     patchNewPanel()
     patchPanelClass()
+    -- pages that must sit on top of the frame layout above (their file may load before this one)
+    for _, name in ipairs({ "MZTSentinelNetPage", "MZTSentinelBasePage", "MZTSentinelMapWindow" }) do
+        local page = _G[name]
+        if page and page.install then
+            page.install()
+        end
+    end
 end
 
 M.install()
