@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.28（2026-12-19）
+
+- 新增功能：废车场哨兵（Junkyard Sentinel，工坊 `3810406718`，mod id `SentinelTurrets`）的无人机塔和迫击炮，默认跟随沙盒选项 `SNT.UnlimitedAmmo`（免弹药）。
+  - 需求：用户希望新建的机枪炮塔、无人机等默认都不需要子弹。
+  - 分析（读上游 v0.17.0）：炮塔（步枪、霰弹、狙击、鱼叉、通用炮塔）的服务端直接读 `SNT.opt("UnlimitedAmmo")`（`SNT_Server.lua` 的 `cfg.unlimited`，`rec.unlimited = cfg.unlimited or ...`），沙盒选项本身对它们有效。无人机塔和迫击炮不读这个选项：各自有管理员单塔设置 `u`（`DR.SETTINGS` / `MO.SETTINGS`，取值 0/1，默认 0），服务端只判断 `DR.get(d, "u") == 1` / `MO.get(d, "u") == 1`，所以沙盒开了它们仍要弹药，要管理员逐个手动开。
+  - 改动：新增 `shared/MZTSentinelUnlimitedDefault.lua`，包装 `SNT.Drone.get` 和 `SNT.Mortar.get`：键 `u` 没有被设置过（没有设置表、没有 `u`、值非法，管理员点“重置”之后也是这种状态）且沙盒 `UnlimitedAmmo` 为 `true` 时返回 1。管理员显式选过“是”或“否”的塔按存储值，不被覆盖；其他键、存档数据、管理员菜单代码、沙盒文件都不动（管理员菜单里 `u` 的当前值显示会变：沙盒开启且这座塔没显式设置过时显示“是”）。每次调用现读沙盒选项，所以已建好的塔也生效，选项关掉后恢复默认 0。放在 `shared/` 是因为服务端决定是否扣弹药，迫击炮客户端也通过 `MO.get` 显示“无限”。
+  - 失效提示：游戏就绪（`OnGameStart` / `OnServerStarted`）时若已装 SentinelTurrets，但 `SNT.Drone` / `SNT.Mortar` 的 `get` / `valid` 结构不符（上游改名后），打印一行 `[MyZombieTweaks] SentinelTurrets ammo-free default NOT applied to: ...`（只打一次）；没装该 MOD 时静默。工坊更新后要在服务端日志里确认没有这一行。
+  - 范围：沿用上游语义，无人机“无限”同时免掉炸弹无人机的管状炸弹、维修无人机的木板和钉子，不只是子弹；迫击炮免炮弹。
+  - 配套运维（不在 MOD 内）：炮塔免弹药靠沙盒 `SNT.UnlimitedAmmo`，正式服 `MyZombie_SandboxVars.lua` 里它此前是 `false`，需要改为 `true`；与本版在 0 人时一起上线，并先在测试服验证。
+  - 版本串：`MZTCombatTuning.VERSION` 同步为 `0.3.28`（验收靠服务端日志 `server tuning active (<版本>)` 核对）。
+  - 测试：新增 `tests/sentinel_unlimited_default.lua`（未装 SentinelTurrets 不报错；沙盒关闭时与上游一致；沙盒开启时无数据、无设置表、缺 `u`、非法值、非表设置都返回 1；管理员显式“否”不被覆盖；其他键与固定键不变；沙盒中途关闭恢复默认；只有布尔 `true` 才算开启；重复加载不二次包装；读选项失败时退回上游默认；模块晚加载或只出现一个时钩子补装；结构不符的模块不动；结构不符时就绪后只警告一次、启动时不警告、没装该 MOD 时不输出）。已对关键逻辑做变异验证（忽略管理员显式选择、忽略沙盒开关、警告不去重、启动时就警告），测试都会失败。
+  - 未改：炮塔的免弹药逻辑（上游已支持）；上游文件；管理员单塔菜单。
+  - 残余风险：没有在真实游戏里放置无人机塔和迫击炮实测；上线后要在游戏里放一个无人机塔（不放弹药）确认机枪无人机照常开火，并看迫击炮界面显示“无限”。该补丁在服务端和客户端都生效，旧客户端需整包更新。
+
 ## 0.3.27（2026-12-15）
 
 - 修复：车辆「抽取燃料 → 灌满全部」补丁（`MZTVehicleFuelChainFix`）的 `ISTakeGasolineFromVehicle:new` 参数表与 B42.23 原版不一致。
