@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.45（2026-12-20）
+
+- 修复：技能页悬停提示有的技能显示描述、有的显示 `IGUI_perks_Running_Description` 这类键名（用户截图：冲刺）。
+  - 根因：中文翻译工坊模组 B42Trans_CN（3556544454，`ISSkillProgressBar_Fix.lua`）替换了 `ISSkillProgressBar:updateTooltip`，先把技能映射成它自己的键名（Sprinting→Running、Husbandry→Animal Care、Farming→Agriculture、Doctor→First Aid、FlintKnapping→Knapping、MetalWelding→Welding、Blacksmith→Blacksmithing、SmallBlunt/SmallBlade/Blunt/LongBlade→Short/Long Blunt/Blade，按显示名反查时还得到 Carpentry、Foraging、Lightfooted、Sneaking），以便显示它的分级说明；这些键名没有基础 `_Description` 文本，`getText` 原样返回键名。原版按 `perk:getId()` 取的描述键是齐的。
+  - 全量核对（按正式服 `Mods=` 顺序合并原版与各模组 CN/CH/EN `IG_UI.json`，模拟该模组的映射，35 个技能）：修复前每种语言 15 个缺描述（长棍、短棍、长刀、短刀、木工、急救、石器、锻造、金工、搜寻、轻巧、冲刺、潜行、耕作、畜牧），修复后 0 个。
+  - 改动：新增 `client/MZTSkillTooltipDescription.lua`，不改工坊文件：包装最后生效的 `updateTooltip`（加载时与 `OnGameBoot/OnGameStart` 各装一次，幂等），只修已生成的提示文本：描述键确实缺失时换成原版 `IGUI_perks_<getId()>_Description`；原版也没有（无描述的模组技能）则去掉这一空段。该模组的分级说明（如“+15%冲刺速度”）保留。修复出错时保留原文并只打印一次 `[MZT] skill tooltip description fix failed`；服务端不加载。
+  - 测试：新增 `tests/skill_tooltip_description.lua`（别名键替换、带空格键名与含 % 的描述、已有描述不动、无描述段落删除、`getId` 缺失/出错、幂等、模组晚于本文件替换函数、类晚出现、修复出错回退且只警告一次、服务端不安装）。
+  - 残余风险：实机未验证；验收为悬停上述 15 个技能均显示中文描述、`console.txt` 无相关报错。
+- 版本号随 `mod.info` 提升到 0.3.45。
+
 ## 0.3.44（2026-12-20）
 
 - 调整：废车场哨兵（Junkyard Sentinel，工坊 `3810406718`，mod id `SentinelTurrets`）“设施”（电力）页按字号与窗口大小重排（界面重排第三批，0.3.31 留下的“设施”页）。
