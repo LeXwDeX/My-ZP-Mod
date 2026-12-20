@@ -1814,7 +1814,7 @@
   "IGUI_MZT_SixthSense_SW": "有人在我西南边（画面左方）",
   "IGUI_MZT_SixthSense_W": "有人在我西边（画面左上方）",
   "IGUI_MZT_SixthSense_NW": "有人在我西北边（画面上方）",
-  "IGUI_MZT_SixthSense_Here": "有人就在我身边",
+  "IGUI_MZT_SixthSense_Here": "有人在附近，说不清在哪个方向",
   "IGUI_MZT_SixthSense_Above": "有人在我楼上",
   "IGUI_MZT_SixthSense_Below": "有人在我楼下",
   "IGUI_MZT_SixthSense_Unknown": "有人在附近，说不清在哪个方向",

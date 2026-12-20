@@ -165,7 +165,7 @@
   "IGUI_MZT_SixthSense_SW": "Someone is to my southwest (screen left)",
   "IGUI_MZT_SixthSense_W": "Someone is to my west (screen up-left)",
   "IGUI_MZT_SixthSense_NW": "Someone is to my northwest (screen up)",
-  "IGUI_MZT_SixthSense_Here": "Someone is right next to me",
+  "IGUI_MZT_SixthSense_Here": "Someone is around, I can't tell where",
   "IGUI_MZT_SixthSense_Above": "Someone is upstairs",
   "IGUI_MZT_SixthSense_Below": "Someone is downstairs",
   "IGUI_MZT_SixthSense_Unknown": "Someone is around, I can't tell where",

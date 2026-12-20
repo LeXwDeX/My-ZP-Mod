@@ -31,15 +31,36 @@ local function newPlayer(x, y, z)
     return p
 end
 
+-- MF.ISMoodle shape (MoodleFramework 42.13 MF_ISMoodle.lua): default thresholds 0.1..0.4 / 0.6..0.9,
+-- class methods on a metatable (so an instance field can shadow setValue), wiggle on level change
+local MoodleClass = {}
+MoodleClass.__index = MoodleClass
+function MoodleClass:getValue() return self.value end
+function MoodleClass:getGoodBadNeutral()
+    if self.value >= 0.6 then return 1 elseif self.value <= 0.4 then return 2 end
+    return 0
+end
+function MoodleClass:getLevel()
+    local v = self.value
+    if v >= 0.9 or v <= 0.1 then return 4 elseif v >= 0.8 or v <= 0.2 then return 3
+    elseif v >= 0.7 or v <= 0.3 then return 2 elseif v >= 0.6 or v <= 0.4 then return 1 end
+    return 0
+end
+function MoodleClass:setValue(v)
+    local pl, pg = self:getLevel(), self:getGoodBadNeutral()
+    self.value = v
+    self.valueSets = self.valueSets + 1
+    if pl ~= self:getLevel() or pg ~= self:getGoodBadNeutral() then self.MoodleOscilationLevel = 1 end
+end
+function MoodleClass:setChevronCount(n) self.chevronCount = n end
+function MoodleClass:setChevronIsUp(up) self.chevronIsUp = up end
+function MoodleClass:setTitle(g, l, t) if g > 0 and l > 0 then self.title[g][l] = t end end
+function MoodleClass:setDescription(g, l, t) if g > 0 and l > 0 then self.desc[g][l] = t; self.setCalls = self.setCalls + 1 end end
+
 local moodle
 local function newMoodle()
-    local m = { value = 0.5, desc = { [1] = {}, [2] = {} }, setCalls = 0 }
-    function m:getValue() return self.value end
-    function m:setValue(v) self.value = v end
-    function m:getGoodBadNeutral() if self.value >= 0.6 then return 1 elseif self.value <= 0.4 then return 2 end return 0 end
-    function m:getLevel() if self.value == 0.5 then return 0 end return 1 end
-    function m:setDescription(g, l, t) if g > 0 and l > 0 then self.desc[g][l] = t; self.setCalls = self.setCalls + 1 end end
-    return m
+    return setmetatable({ value = 0.5, title = { [1] = {}, [2] = {} }, desc = { [1] = {}, [2] = {} },
+        setCalls = 0, valueSets = 0, chevronCount = 0, MoodleOscilationLevel = 0 }, MoodleClass)
 end
 MF = { getMoodle = function(_name, _num) return moodle end }
 
@@ -73,12 +94,12 @@ local function installSixthSense()
         memo.lastCycleTargetDistance = memo.currentCycleTargetDistance
         memo.currentCycleTargetDistance = 1000
     end
-    -- one full scan cycle over a 5x5 square ring, then reset (like OwnUpdate's end of cycle)
+    -- one full scan cycle over the 19x19 squares around the player, then reset (like OwnUpdate's end of cycle)
     function SixthSense.OwnUpdate(p)
         local memo = SixthSense.getMemo(p)
         for z = p:getZ() - 1, p:getZ() + 1 do
-            for dx = -5, 5 do
-                for dy = -5, 5 do
+            for dx = -9, 9 do
+                for dy = -9, 9 do
                     SixthSense.SquareUpdate(p:getX() + dx, p:getY() + dy, z, p, memo)
                 end
             end
@@ -90,7 +111,11 @@ local function installSixthSense()
             local m = MF.getMoodle("SixthSense", p:getPlayerNum())
             SixthSense.OwnUpdate(p)
             local d = SixthSense.getSixthSenseDistance(p)
-            m:setValue(d < 6 and 0.3 or (d < 16 and 0.7 or 0.5))
+            local v = 0.5
+            if d < 2 then v = 0.0 elseif d < 4 then v = 0.2 elseif d < 6 then v = 0.3 elseif d < 8 then v = 0.4
+            elseif d < 10 then v = 0.6 elseif d < 12 then v = 0.7 elseif d < 14 then v = 0.8 elseif d < 16 then v = 0.9 end
+            if v ~= m:getValue() then m:setValue(v) end
+            m:setChevronCount(2); m:setChevronIsUp(false)
             m:setDescription(m:getGoodBadNeutral(), m:getLevel(), getText("Moodles_SixthSense_Custom", string.format("%.1f", d)))
         end
     end
@@ -128,7 +153,11 @@ local function load(label)
     return chunk()
 end
 
+-- what the hover shows: title line + description line of the current level
 local function shownText(m)
+    return m.title[m:getGoodBadNeutral()][m:getLevel()]
+end
+local function shownDesc(m)
     return m.desc[m:getGoodBadNeutral()][m:getLevel()]
 end
 
@@ -174,7 +203,28 @@ local player = newPlayer(100.5, 200.5, 0)
 targets = { { x = 100.5 + 3, y = 200.5 - 3, z = 0 } } -- 4.2 squares north-east
 fire(player)
 assertEq(shownText(moodle), "T:IGUI_MZT_SixthSense_NE", "north-east target")
-assertTrue(not string.find(shownText(moodle), "Custom", 1, true), "no distance text")
+assertEq(shownDesc(moodle), "", "no distance description")
+assertEq(moodle:getValue(), 0.6, "pinned to good level 1 (upstream wanted 0.3)")
+assertEq(moodle.chevronCount, 0, "no chevrons")
+assertEq(moodle.MoodleOscilationLevel, 0, "no wiggle when it appears")
+
+-- level, colour and title stay the same at every distance band; no wiggle, no chevrons
+local bands = { 0, 1, 2, 3, 4, 5, 7, 8, 9 } -- upstream values 0.0 0.0 0.2 0.3 0.3 0.4 0.4 0.6 0.6
+for _, d in ipairs(bands) do
+    targets = { { x = 100.5 + d, y = 200.5, z = 0 } }
+    do
+        fire(player)
+        assertEq(moodle:getValue(), 0.6, "pinned at distance " .. d)
+        assertEq(moodle:getLevel(), 1, "level 1 at distance " .. d)
+        assertEq(moodle:getGoodBadNeutral(), 1, "good at distance " .. d)
+        assertEq(moodle.chevronCount, 0, "no chevrons at distance " .. d)
+        assertEq(moodle.MoodleOscilationLevel, 0, "no wiggle at distance " .. d)
+    end
+end
+for _, v in ipairs({ 0.0, 0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9 }) do
+    assertEq(M.pinnedValue(v), 0.6, "pinned " .. v)
+end
+assertEq(M.pinnedValue(0.5), 0.5, "hidden stays hidden")
 
 -- nearest target wins
 targets = { { x = 100.5 + 4, y = 200.5 + 4, z = 0 }, { x = 100.5 - 2, y = 200.5, z = 0 } }
@@ -227,6 +277,24 @@ player.trait = false
 fire(player)
 assertEq(moodle.setCalls, 0, "no trait: nothing written")
 player.trait = true
+
+-- nothing in range: hidden again (upstream 0.5 passes through)
+moodle = newMoodle()
+targets = { { x = 100.5 + 1, y = 200.5, z = 0 } }
+fire(player)
+assertEq(moodle:getValue(), 0.6, "shown")
+targets = {}
+fire(player); fire(player)
+assertEq(moodle:getValue(), 0.5, "hidden when nothing is sensed")
+assertEq(moodle.MoodleOscilationLevel, 0, "no wiggle when it hides")
+
+-- a moodle already at an upstream band when first pinned is moved to the pinned level
+moodle = newMoodle(); moodle.value = 0.2
+M.pinMoodle(moodle)
+assertEq(moodle:getValue(), 0.6, "existing band value pinned")
+local before = moodle.valueSets
+M.pinMoodle(moodle)
+assertEq(moodle.valueSets, before, "pinning twice does nothing")
 
 -- hidden moodle (neutral): nothing written by the wrapper
 targets = {}
