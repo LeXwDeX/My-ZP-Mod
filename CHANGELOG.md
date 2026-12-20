@@ -8,16 +8,6 @@
   - 测试：`tests/sixthsense_direction.lua` 换成 `tests/sixthsense_hint.lua`（MF 形状的图标桩与 42.13 形状的上游桩；0.2–15 格各距离档与来回变化都是坏 4 级（全红）、同一级、固定标题与描述、无箭头、无抖动；超出范围与抑制时隐藏，隐藏/再出现不抖；已有绿色档位首次固定为红色、重复固定不再设值；重生后新图标实例、分屏两名玩家各自处理；无天赋不动作；`hasSixthSense` 缺失时退回 `Trait`；图标尚未创建时不报错；文本缓存；只替换不重复注册；无第六感、服务端不加载；三语两键齐全且旧方位键已删）。
   - 残余风险：实机未验证。验收：靠近/远离时图标始终同一红色、不抖、无箭头；悬停两行“第六感 / 你感觉附近有动静……”；`console.txt` 有 `SixthSense: moodle is always red with a fixed hint` 且无 Lua 报错。上游在距离档变化时每帧仍会调一次 `setValue` 与 `getText`（值被固定后与它算出的档位不同），开销很小。图标出现/消失本身仍表示约 16 格内有没有人（天赋本身）。玩家若在 MoodleFramework 选项里关闭背景颜色，图标不显示红色（客户端个人设置）。
 - 版本号随 `mod.info` 提升到 0.3.47。
-
-## 0.3.46（2026-12-20）
-
-- 调整：第六感（SixthSense，2863908612）图标不再透露任何远近，只剩方位。用户需求（0.3.43 之后）：把图标标题和远近箭头也去掉，也不显示抖动。
-  - 现状（0.3.43）：悬停描述已改为方位，但上游仍按距离档改变图标：等级（背景深浅、好/坏两种颜色）和对应标题（如“有个人在我周围”“有人近在咫尺了”）、接近/远离箭头（`setChevronCount(2)`），以及每次换档时 MoodleFramework `setValue` 触发的抖动（`MoodleOscilationLevel = 1`）。
-  - 改动（`client/MZTSixthSenseDirection.lua`）：在第六感图标实例上包一层 `setValue`，凡是“显示”的值一律固定为 0.6（MF 默认阈值下的“好 1 级”），“隐藏”值 0.5 原样通过，所以感知范围（约 16 格）和抑制照旧，只是感知期间等级、颜色不再变化；首次包装时若图标停在别的档位，移到固定档。每次更新后清除箭头（`setChevronCount(0)`）和抖动（`MoodleOscilationLevel = 0`）。悬停只显示一行方位（写在标题位置），描述置空，不再显示等级标题。
-  - 翻译：同格时的“有人就在我身边”会透露距离，改为与“说不清方向”相同的文字（CN/CH/EN）。
-  - 测试：`tests/sixthsense_direction.lua` 的心情图标桩改为 MF 的形状（阈值、类方法、换档抖动），上游桩按真实距离档设值并画箭头；新增：0–9 格各距离档都固定为好 1 级、无箭头、出现和消失时都不抖动、无目标时隐藏、已有档位首次固定、重复固定不再设值、悬停描述为空。
-  - 残余风险：实机未验证。验收：悬停图标只显示方位一行；靠近/远离时图标颜色不变、不抖动、没有箭头；`console.txt` 无 Lua 报错。图标出现/消失本身仍表示“约 16 格内有人/没有人”（这是天赋本身）。
-- 版本号随 `mod.info` 提升到 0.3.46。
 - 服务端制品（不进客户端包、不改正式服任何文件）：仓库 `server/manifest.json` 与 bundle 对齐正式服。
   - 症状：带 `--bundle dist/server-bundle` 重建测试服时 `prepare.py` 报 `sha256 mismatch: .../server/PZOServerEngine.jar`；若用该 bundle 部署，会把正式服 PZOServerEngine 降回 3.0，并把 GeneratorWearAgent 换成在 42.23 上 `Disabled` 的旧版（jar 与 manifest 自洽，`prepare.py` 拦不住）。
   - 根因：2026-12-15 游戏升到 42.23.0 时，正式服在仓库外升级了 PZOServerEngine 3.0 → 4.7.3（备份 `manual-pzo473-20261215T122145Z`），并按 42.23 的 `IsoGenerator.class` 指纹（`38e28010…`）以 `--release 25` 重编 GeneratorWearAgent（备份 `manual-generatorwear-42.23-20261215T122548Z`），都没回收入库；`verify.sh` 只核对仓库内部一致，不看正式服。
@@ -31,6 +21,16 @@
     - `sudo -n bash server/scripts/rebuild-test.sh --yes --keep --bundle dist/server-bundle` → `ACCEPTANCE PASSED`；测试容器日志同样两行，Lua ERROR 与正式服本轮相同（13 条 PZO `assertOwnerThread`、1 条原版 Mannequin zone），0 条 checksum 不匹配；随后 `docker compose down` 并清空测试根。
     - `bash tools/verify.sh` → `仓库 manifest 与正式服一致（6 个 jar 哈希相同）`；改仓库 manifest 版本号 / 哈希、正式服 jar 变化或缺失、正式服 manifest 多 agent 或非法 JSON 均 FAIL。
   - 未覆盖边界：断言只在服务端运行 `verify.sh` 时生效（在 cat-server 上读不到正式服即 FAIL，别处 WARN 跳过）；NutritionScaleAgent 仍是“源码超前于 1.0.2 jar”，沿用原标记。
+
+## 0.3.46（2026-12-20）
+
+- 调整：第六感（SixthSense，2863908612）图标不再透露任何远近，只剩方位。用户需求（0.3.43 之后）：把图标标题和远近箭头也去掉，也不显示抖动。
+  - 现状（0.3.43）：悬停描述已改为方位，但上游仍按距离档改变图标：等级（背景深浅、好/坏两种颜色）和对应标题（如“有个人在我周围”“有人近在咫尺了”）、接近/远离箭头（`setChevronCount(2)`），以及每次换档时 MoodleFramework `setValue` 触发的抖动（`MoodleOscilationLevel = 1`）。
+  - 改动（`client/MZTSixthSenseDirection.lua`）：在第六感图标实例上包一层 `setValue`，凡是“显示”的值一律固定为 0.6（MF 默认阈值下的“好 1 级”），“隐藏”值 0.5 原样通过，所以感知范围（约 16 格）和抑制照旧，只是感知期间等级、颜色不再变化；首次包装时若图标停在别的档位，移到固定档。每次更新后清除箭头（`setChevronCount(0)`）和抖动（`MoodleOscilationLevel = 0`）。悬停只显示一行方位（写在标题位置），描述置空，不再显示等级标题。
+  - 翻译：同格时的“有人就在我身边”会透露距离，改为与“说不清方向”相同的文字（CN/CH/EN）。
+  - 测试：`tests/sixthsense_direction.lua` 的心情图标桩改为 MF 的形状（阈值、类方法、换档抖动），上游桩按真实距离档设值并画箭头；新增：0–9 格各距离档都固定为好 1 级、无箭头、出现和消失时都不抖动、无目标时隐藏、已有档位首次固定、重复固定不再设值、悬停描述为空。
+  - 残余风险：实机未验证。验收：悬停图标只显示方位一行；靠近/远离时图标颜色不变、不抖动、没有箭头；`console.txt` 无 Lua 报错。图标出现/消失本身仍表示“约 16 格内有人/没有人”（这是天赋本身）。
+- 版本号随 `mod.info` 提升到 0.3.46。
 
 ## 0.3.45（2026-12-20）
 
