@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.35（2026-12-20）
+
+- 重构：所有时间缩放统一到一个因子 `MZTTimeScale.FACTOR = 1/5`（放慢 5 倍），每个使用者在自己的函数里乘它；因子是常量，不再读沙盒、不再由服务端下发。
+  - 需求：此前各项口径不一（饥饿口渴 1/5、卡路里 0.15、其他营养 0.05、食腐/火/食疗约 1/6），客户端系数在登录时冻结，火和食疗还除以游戏倍率，水泵比例依赖发电机油耗（现值 0.0，水泵实际不损耗）。要求全局一个因子、与游戏时间逻辑一致、代码结构清晰。
+  - 新增 `shared/MZTTimeScale.lua`：`SLOW = 5`、`FACTOR = 1/SLOW`，文件头列出所有使用者。
+  - `shared/TimeScaleGlobals.lua`：饥饿/口渴 5 个常量 × FACTOR（数值与原来相同）。
+  - `server/TimeScaleFire.lua`：改为只处理火源，每游戏分钟消耗 FACTOR（不再除以游戏倍率）；删除参数请求/下发、服务端营养校正（专用服上是死代码，营养由 agent 负责）、调试日志。
+  - `server/TimeScaleWaterPumpFix.lua`：滤芯与效率损耗 = 沙盒值 × FACTOR，且不超过 0.01；不再依赖发电机油耗，因此水泵不会再因为 `GeneratorFuelConsumption=0` 而永不损耗，也不会坏得快。当前沙盒值 1e-4 → 2e-5 每游戏分钟。
+  - `client/TimeScaleStats.lua`：只做食疗计时器，每次更新把下降量 × FACTOR；删除与服务端的参数握手，游戏速度变化（睡觉加速）时下降量随倍率同步变化。
+  - 删除沙盒选项 `ReferenceDayMinutes`、`GlobalScalePercent`、`DebugLog` 及其三语翻译（`sandbox-options.txt` 整个删除，MOD 此后没有沙盒页）；服务端 `SandboxVars.lua` 里遗留的 `MyZombieTweaks` 块无影响。
+  - Java agent：`server/manifest.json` 的 `tsc.nutritionScale` / `tsc.calorieScale` 0.05 / 0.15 → 0.2 / 0.2；`FoodRotAgent` 1.0.1 腐烂常量 0.4 → 0.08（原 0.0667）。**这两项要部署到正式服（改 `ProjectZomboid64.json` 的 `vmArgs`、替换 `FoodRotAgent.jar`、`prepare.py` 随 manifest）后才生效**；营养消耗会比现在快（卡路里 ×1.33，碳水/脂肪/蛋白质 ×4），食腐略快（×1.2）。
+  - 新增校验：`tools/verify_checks.py --check timescale`（`MZTTimeScale.SLOW`、manifest 的 `tsc.*`、食腐常量必须同源；MOD 里不得再有第二份缩放常量），`tests/verify_checks_test.py` 反向用例。
+  - 测试：新增 `tests/time_scale.lua` 取代 `tests/time_scale_food_healing.lua`（因子、全局常量、火燃料（不随游戏速度变）、水泵（上限、不为 0、只应用一次、缺 WaterPipes 不报错）、食疗（逐 tick 单调、随速度、进食回填、死亡重置））。
+  - 未改：疲劳常量（原来就没缩放）、车辆电瓶 3 倍充电、Zombita 护甲油耗 ×0.1、`GeneratorWearAgent`（经 `JAVA_TOOL_OPTIONS` 注入，生效中）。
+
 ## 0.3.34（2026-12-20）
 
 - 修复：食疗（`HealthFromFoodTimer`，Modern Status 里的“食疗”）倒计时来回抖动（`client/TimeScaleStats.lua`）。

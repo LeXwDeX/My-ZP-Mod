@@ -14,8 +14,8 @@
 
 | 分类 | 功能 | 主要位置 |
 | --- | --- | --- |
-| 数值缩放 | 参考日比例：火源燃料、食物治疗计时器；专用服营养补丁 | `server/TimeScaleFire.lua`、`client/TimeScaleStats.lua`、`patches/nutrition-scale/` |
-| 数值微调 | 饥饿/口渴基础增量 ÷5；车辆电瓶 3 倍充电；WaterPipes 水泵消耗按发电机比例缩放 | `shared/TimeScaleGlobals.lua`、`server/TimeScaleVehicleBattery.lua`、`server/TimeScaleWaterPumpFix.lua` |
+| 数值缩放 | 统一缩放因子（放慢 5 倍）：饥饿/口渴、火源燃料、水泵损耗、食物治疗计时器；Java agent 侧：营养、食物腐烂 | `shared/MZTTimeScale.lua`（唯一定义）、`shared/TimeScaleGlobals.lua`、`server/TimeScaleFire.lua`、`server/TimeScaleWaterPumpFix.lua`、`client/TimeScaleStats.lua`、`patches/nutrition-scale/`、`patches/food-rot/` |
+| 数值微调 | 车辆电瓶 3 倍充电；Zombita 护甲额外油耗 ×0.1 | `server/TimeScaleVehicleBattery.lua`、`server/MZTZombitaArmorGasScale.lua` |
 | Java 补丁 | `MyZombieTweaks.jar`（原 `CarryWeightAgent` 升级更名，不是 MOD）：玩家负重阈值 ×12 与拾取容量放宽、容器树状重量缓存（写时冒泡标脏 + 300ms TTL 兜底）、物品栏配方收藏星标缓存 | `patches/myzombietweaks-agent/`，随共享 `MyZombieTweaks_jar/` 交付 |
 | 战斗/弹药 | 枪械免弹匣、有限散弹池、总弹药 HUD；近战范围/群攻/硬直增强；枪械磨损 ×3、近战 ×4；消音器无磨损 | `shared/MZTCombatTuning.lua`、`client/MZTCombatTuningClient.lua`、`client/MZTAmmoHUD.lua`、`server/MZTCombatTuningServer.lua` |
 | 汉化补丁 | 物品/配方/流体/UI/右键菜单、What It Does、Zombita 车辆装甲、Project Cook 熟食、杂志书籍、鱼/采集物/报纸、可移动物件 | `shared/Translate/*`、`client/WhatItDoesCN.lua`、`shared/TimeScale*Fix.lua` |
@@ -23,46 +23,33 @@
 | 库存修复 | YAII 批量移动丢包/幽灵物品的服务端补偿与客户端重同步；大批量 item ID 自动分片，避免超过协议 UTF 长度 | `shared/TimeScaleInventoryServer.lua`、`client/TimeScaleInventoryFix.lua`、`client/MZTInventoryBatchFix.lua`、`shared/MZTInventoryBatchSplit.lua` |
 | 货架视觉 | 通用监听打开的拾取容器，物品数量变化后刷新原版 `ContainerOverlays` 外观 | `client/MZTContainerOverlayListener.lua` |
 | VHS | VHS 批量播放站点安装、分类队列、控制台、诊断、重置 | `client/VHSQueue/*`、`server/VHSQueueServer.lua`、`shared/VHSQueueShared.lua` |
-| 调试 | 沙盒 `DebugLog`，每 60 秒输出状态；分组件日志前缀 | 全 MOD |
+| 调试 | 分组件日志前缀（见第 8 节） | 全 MOD |
 
-## 1. 参考日数值缩放
+## 1. 统一缩放因子
 
-服务器把「参考日长」当作人类的一天。默认参考日是 **180 分钟**（现实 3 小时）；如果实际游戏日更短，按比例放慢相关消耗。
+所有“放慢”的数值只有一个因子：`shared/MZTTimeScale.lua` 里的 `SLOW = 5`，`FACTOR = 1/5`。它是常量，不读沙盒，不由服务端下发，也不随游戏速度变化：每个使用者都已经按游戏时间运转（每游戏分钟、每游戏秒，或每次更新 × `GameTime` 倍率），所以与游戏时间逻辑天然匹配。
 
-当前正式服配套值是 30 分钟一天、参考日 180 分钟，因此自动比例为 **1/6**：
+要改倍率，只改 `MZTTimeScale.SLOW`，同时改 Java 侧两处（`tools/verify_checks.py` 的 `timescale` 断言会检查，不一致 `verify.sh` 失败）：
 
-```text
-factor = min(1, (MinutesPerDay / (ReferenceDayMinutes × Multiplier)) × GlobalScalePercent / 100)
-```
+| 位置 | 取值 |
+| --- | --- |
+| `server/manifest.json` 的 `tsc.nutritionScale`、`tsc.calorieScale` | `1/SLOW` |
+| `patches/food-rot/FoodRotAgent.java` 的腐烂常量 | `0.4/SLOW`（0.4 是 `FoodRotSpeed=5`） |
 
-受影响的内容：
+各项在自己的函数里乘因子：
 
-- **火源燃料**：营火、BBQ、壁炉每游戏分钟消耗的燃料按 factor 缩放；factor 为 0 时不消耗。
-- **食物治疗计时器**（`Food Healing`）：客户端本地计时器的负增量按 factor 缩放；吃新食物重新填满计时器时不会被削减。
+| 项目 | 位置 | 做法 |
+| --- | --- | --- |
+| 饥饿、口渴（5 个基础常量） | `shared/TimeScaleGlobals.lua` | 加载时 × FACTOR（疲劳不处理） |
+| 火源燃料（营火、BBQ、壁炉） | `server/TimeScaleFire.lua` | 每游戏分钟消耗 FACTOR 个单位 |
+| 水泵滤芯、效率损耗（WaterPipes） | `server/TimeScaleWaterPumpFix.lua` | 沙盒值 × FACTOR，再限制不超过 0.01；只要沙盒值大于 0 就会损耗 |
+| 食物治疗计时器（Modern Status 的“食疗”） | `client/TimeScaleStats.lua` | 每次 `OnPlayerUpdate` 把计时器的下降量 × FACTOR，回升（进食）不削减 |
+| 营养（卡路里、碳水、脂肪、蛋白质） | `patches/nutrition-scale/`（服务端 Java agent） | `-Dtsc.nutritionScale`、`-Dtsc.calorieScale` = FACTOR |
+| 食物腐烂 | `patches/food-rot/`（服务端 Java agent） | 常量 0.4 → 0.08 |
 
-不受影响的内容：
+不属于时间缩放的数值调整：车辆电瓶 3 倍充电、Zombita 护甲额外油耗 ×0.1。
 
-- 饥饿/口渴/疲劳的数值同步机制、进食/饮水恢复、战斗与伤害。
-- 火源点燃条件、燃料上限、火焰等级变化。
-- 营养的正向增加和食物提供的卡路里/营养值。
-
-服务端启动时替换 `SCampfireSystem:lowerFuelAmount()`，食物治疗计时器在客户端按 250 ms 采样。
-
-专用服上的自然营养消耗由 `patches/nutrition-scale/` 中的 Java agent 控制。MyZombie 的卡路里消耗为原版的 15%，碳水、脂肪、蛋白质为原版的 5%。
-
-## 2. 生存常量微调
-
-`shared/TimeScaleGlobals.lua` 在 Lua 共享加载阶段、`ZomboidGlobals.Load()` 之前，把以下五个基础增量常量除以 **5**：
-
-- `HungerIncrease`
-- `HungerIncreaseWhenExercise`
-- `HungerIncreaseWhileAsleep`
-- `ThirstIncrease`
-- `ThirstSleepingIncrease`
-
-这是一次性的表修改，不是每帧修正，也没有逐玩家扫描。它和参考日 factor 是两套独立参数：饥饿/口渴固定按 1/5 基础速率，火源按参考日比例。
-
-**疲劳：本 MOD 没有单独缩放 `FatigueIncrease` 常量**；调试日志会记录疲劳值，方便后续调参。
+不受影响的内容：进食/饮水恢复、战斗与伤害、火源点燃条件、燃料上限、火焰等级变化、营养的正向增加。
 
 ## 3. 车辆电瓶充电
 
@@ -197,12 +184,7 @@ VHS 部分基于 VHS Queue 0.9.2 的 Lua 代码并入本 MOD，服务端不再�
 
 ## 8. 调试日志
 
-沙盒选项 `DebugLog` 打开后，每 60 秒输出一行状态：
-
-- 客户端：`factor`、日长、时间倍率、饥饿/口渴/疲劳、食物治疗计时器；
-- 服务端：每名在线玩家的饥饿/口渴/疲劳与四项营养；
-- 火源：点燃数量与总燃料；
-- 库存：限流的批量同步诊断。
+缩放相关组件只在启动时各打印一行（因子与目标），不再有逐分钟日志；库存同步有限流的诊断输出。
 
 日志前缀：
 
@@ -216,15 +198,7 @@ VHS 部分基于 VHS Queue 0.9.2 的 Lua 代码并入本 MOD，服务端不再�
 
 ## 配置
 
-沙盒选项页：`My Zombie 综合调整`（EN: `My Zombie Tweaks`）。
-
-| 选项 | 范围 | 默认 | 说明 |
-| --- | --- | --- | --- |
-| `ReferenceDayMinutes` | 15–1440 | 180 | 代表人类 24 小时的日长；180 = 游戏内一天相当于现实 3 小时 |
-| `GlobalScalePercent` | 0–200 | 100 | 在自动比例上再乘的百分比；100 = 使用自动比例，50 = 再慢一半，0 = 不消耗 |
-| `DebugLog` | 布尔 | false | 每 60 秒输出状态；正常游玩关闭 |
-
-当前正式服使用 `ReferenceDayMinutes=180`、`GlobalScalePercent=100`、`DebugLog=true`，实际一天 30 分钟，自动比例为 1/6。最终 factor 上限为 1.0（原版速度），不会加速到比原版更快。
+本 MOD 没有沙盒选项页：缩放因子是代码常量（见第 1 节），战斗调整用代码默认值。
 
 ## 安装与部署
 

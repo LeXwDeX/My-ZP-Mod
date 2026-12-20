@@ -45,7 +45,7 @@
     },
     {
       "name": "FoodRotAgent",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "jar": "FoodRotAgent.jar",
       "location": "deploy",
       "inject": "vmargs",
@@ -53,7 +53,7 @@
       "args": null,
       "order": 40,
       "origin": "patches/food-rot",
-      "sha256": "b5d2a90b1229cbf37e6465b6d3e9866cd45ca7a076655d119ef52a9c133fe67c"
+      "sha256": "7baaef908536469b63bc4bed8bfe03c132129478450180fcf4d00f65b1ee49c8"
     },
     {
       "name": "NutritionScaleAgent",
@@ -83,8 +83,8 @@
     }
   ],
   "system_properties": {
-    "tsc.nutritionScale": "0.05",
-    "tsc.calorieScale": "0.15"
+    "tsc.nutritionScale": "0.2",
+    "tsc.calorieScale": "0.2"
   },
   "managed_script_env": "deploy/java-tool-options.env"
 }

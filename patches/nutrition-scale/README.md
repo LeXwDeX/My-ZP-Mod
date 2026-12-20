@@ -2,7 +2,7 @@
 
 服务端 Java agent 可分别设置自然卡路里消耗和其他三项营养消耗。`-Dtsc.nutritionScale`
 默认为 `0.05`。省略 `-Dtsc.calorieScale` 时，卡路里沿用同一倍率。
-MyZombie 正式服使用 `-Dtsc.nutritionScale=0.05 -Dtsc.calorieScale=0.15`。
+MyZombie 正式服使用 `-Dtsc.nutritionScale=0.2 -Dtsc.calorieScale=0.2`，即 `MZTTimeScale` 的 1/5（`tools/verify_checks.py` 的 timescale 断言核对）。下文表格与示例数字是 0.05 / 0.15 时的旧值，仅作构成说明。
 
 这是服务器补丁，不是 PZ `Mods` 列表里的 Lua MOD。不要在 `MyZombie.ini` 的
 `Mods=` / `WorkshopItems=` 中加入它；客户端不需要任何文件。

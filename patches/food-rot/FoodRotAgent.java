@@ -11,6 +11,8 @@ import java.security.ProtectionDomain;
  * agent changes the same constant in memory at class-load time, after the
  * signed jar has been read, and leaves the jar untouched.
  *
+ * 0.08f = 0.4f / 5, the same slow-down factor as MZTTimeScale.SLOW (checked by tools/verify_checks.py).
+ *
  * The target class contains exactly one 0.4f constant. If that ever changes
  * (game build update), the agent logs and leaves the class unmodified.
  */
@@ -18,8 +20,8 @@ public final class FoodRotAgent {
     private static final byte[] OLD_0_4F = {
         (byte) 0x3e, (byte) 0xcc, (byte) 0xcc, (byte) 0xcd
     };
-    private static final byte[] NEW_0_06666667F = {
-        (byte) 0x3d, (byte) 0x88, (byte) 0x88, (byte) 0x89
+    private static final byte[] NEW_0_08F = {
+        (byte) 0x3d, (byte) 0xa3, (byte) 0xd7, (byte) 0x0a
     };
     private static final String TARGET = "zombie/inventory/types/Food";
 
@@ -49,8 +51,8 @@ public final class FoodRotAgent {
                 return null;
             }
             byte[] patched = classfileBuffer.clone();
-            System.arraycopy(NEW_0_06666667F, 0, patched, first, NEW_0_06666667F.length);
-            System.out.println("[FoodRotAgent] Food.class: 0.4f -> 0.06666667f (offset " + first + ")");
+            System.arraycopy(NEW_0_08F, 0, patched, first, NEW_0_08F.length);
+            System.out.println("[FoodRotAgent] Food.class: 0.4f -> 0.08f (offset " + first + ")");
             return patched;
         }
     }

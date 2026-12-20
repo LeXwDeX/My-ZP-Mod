@@ -12,7 +12,9 @@ IsoGameCharacter.updateStats_WakeState() uses these constants in multiplayer;
 the client receives authoritative stats from the server.
 ]]--
 
-local SLOW = 5.0
+require "MZTTimeScale"
+
+local FACTOR = MZTTimeScale.FACTOR
 local NAMES = {
     "HungerIncrease",
     "HungerIncreaseWhenExercise",
@@ -29,10 +31,10 @@ end
 for _, name in ipairs(NAMES) do
     local value = ZomboidGlobals[name]
     if type(value) == "number" then
-        ZomboidGlobals[name] = value / SLOW
+        ZomboidGlobals[name] = value * FACTOR
         print(string.format(
-            "[MyZombieTweaks:Globals] %s: %.10f -> %.10f (1/%.1f)",
-            name, value, ZomboidGlobals[name], SLOW
+            "[MyZombieTweaks:Globals] %s: %.10f -> %.10f (x%.4f)",
+            name, value, ZomboidGlobals[name], FACTOR
         ))
     else
         print("[MyZombieTweaks:Globals] " .. name .. " missing or not numeric; skipped")

@@ -38,6 +38,9 @@ def good_tree(root):
     cn = {"IGUI_MZT_A": "甲", "IGUI_VHSQueue_B": "乙", "ContextMenu_MyZombieTweaks_C": "丙", "IGUI_Other_D": "丁", "IGUI_PTCG_E": "戊"}
     ch = {"IGUI_MZT_A": "甲", "IGUI_VHSQueue_B": "乙", "ContextMenu_MyZombieTweaks_C": "丙", "IGUI_PTCG_E": "戊"}
     en = {"IGUI_MZT_A": "A", "IGUI_VHSQueue_B": "B", "ContextMenu_MyZombieTweaks_C": "C"}
+    write(root, os.path.join(LUA, "shared", "MZTTimeScale.lua"), "MZTTimeScale = {}\nMZTTimeScale.SLOW = 5\n")
+    write(root, "server/manifest.json", json.dumps({"system_properties": {"tsc.nutritionScale": "0.2", "tsc.calorieScale": "0.2"}}))
+    write(root, "patches/food-rot/FoodRotAgent.java", "byte[] NEW_X = {\n (byte) 0x3d, (byte) 0xa3, (byte) 0xd7, (byte) 0x0a\n};\n")
     write_json(root, "CN", "IG_UI.json", cn)
     write_json(root, "CH", "IG_UI.json", ch)
     write_json(root, "EN", "IG_UI.json", en)
@@ -181,6 +184,16 @@ try:
     expect("i18n: PTCG-prefixed and foreign keys are exempt", root, ("i18n",), 0)
 finally:
     shutil.rmtree(root, ignore_errors=True)
+
+# 4. one time-scale factor
+mutate("timescale: nutrition scale differs", ("timescale",), "tsc.nutritionScale=0.05",
+       lambda r: edit(r, "server/manifest.json", '"tsc.nutritionScale": "0.2"', '"tsc.nutritionScale": "0.05"'))
+mutate("timescale: food rot constant differs", ("timescale",), "FoodRotAgent 腐烂常量",
+       lambda r: edit(r, "patches/food-rot/FoodRotAgent.java", "0xa3", "0x88"))
+mutate("timescale: SLOW changed without the agents", ("timescale",), "应为 1/SLOW",
+       lambda r: edit(r, os.path.join(LUA, "shared", "MZTTimeScale.lua"), "SLOW = 5", "SLOW = 6"))
+mutate("timescale: a second copy of the factor", ("timescale",), "还有自己的缩放常量",
+       lambda r: write(r, os.path.join(LUA, "server", "Dup.lua"), "local SLOW = 5\n"))
 
 # the real repository passes
 repo = os.path.abspath(os.path.join(HERE, ".."))

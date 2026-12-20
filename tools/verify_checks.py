@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """verify.sh 的三条补充断言（只用标准库）。
 
-用法：verify_checks.py [仓库根目录] [--check version|cjk|i18n ...]   默认检查全部三条
+用法：verify_checks.py [仓库根目录] [--check version|cjk|i18n|timescale ...]   默认检查全部
 输出：每条断言一行 "OK  ..."，每个问题一行 "FAIL  ..."；有任何 FAIL 时退出码 1。
 
   version  mod.info 的 modversion == CHANGELOG.md 第一条版本号 == MZTCombatTuning.VERSION
            （验收日志 "server tuning active (<版本>)" 打印的就是后者）
   cjk      MOD 目录里的 Lua：含中文（U+4E00..U+9FFF）的字符串字面量只允许出现在
            tools/cjk-literal-allowlist.txt 列出的文件；名单里已不含中文字面量的文件报“白名单过期”
+  timescale  统一缩放因子：MZTTimeScale.SLOW 与 server/manifest.json 的 tsc.nutritionScale / tsc.calorieScale
+           （= 1/SLOW）和 patches/food-rot 的腐烂常量（= 0.4/SLOW）一致；MOD 里除 MZTTimeScale.lua 外不得再写缩放常量
   i18n     CN 翻译里 MZT / MyZombieTweaks / VHSQueue 自有键：CH、EN 必须都有，且 EN 的值不含中文
 """
 import glob
@@ -244,7 +246,68 @@ def check_i18n(root):
            % (total, len(cn_files)))
 
 
-CHECKS = {"version": check_version, "cjk": check_cjk, "i18n": check_i18n}
+# ------------------------------------------------------------- timescale
+def float32_bytes(value):
+    import struct
+    return struct.pack(">f", value)
+
+
+def check_timescale(root):
+    shared = os.path.join(root, LUA_REL, "shared", "MZTTimeScale.lua")
+    try:
+        match = re.search(r"^MZTTimeScale\.SLOW\s*=\s*([0-9.]+)\s*$", read_text(shared), re.M)
+    except OSError as error:
+        fail("读不到 MZTTimeScale.lua：%s" % error)
+        return
+    if not match or float(match.group(1)) <= 0:
+        fail("MZTTimeScale.lua 里找不到有效的 MZTTimeScale.SLOW = <数字>")
+        return
+    slow = float(match.group(1))
+    factor = 1.0 / slow
+    good = True
+    manifest = os.path.join(root, "server", "manifest.json")
+    try:
+        props = load_json(manifest).get("system_properties", {})
+    except (OSError, ValueError, AttributeError) as error:
+        fail("读不到 server/manifest.json：%s" % error)
+        return
+    for key in ("tsc.nutritionScale", "tsc.calorieScale"):
+        try:
+            value = float(props.get(key))
+        except (TypeError, ValueError):
+            fail("manifest system_properties 缺 %s" % key)
+            good = False
+            continue
+        if abs(value - factor) > 1e-9:
+            fail("%s=%s，应为 1/SLOW=%g" % (key, props.get(key), factor))
+            good = False
+    agent = os.path.join(root, "patches", "food-rot", "FoodRotAgent.java")
+    try:
+        source = read_text(agent)
+    except OSError as error:
+        fail("读不到 FoodRotAgent.java：%s" % error)
+        return
+    block = re.search(r"NEW_[A-Z0-9_]+\s*=\s*\{([^}]*)\}", source)
+    if not block:
+        fail("FoodRotAgent.java 里找不到 NEW_* 字节常量")
+        return
+    got = bytes(int(x, 16) for x in re.findall(r"0x([0-9a-fA-F]{2})", block.group(1)))
+    if got != float32_bytes(0.4 * factor):
+        fail("FoodRotAgent 腐烂常量 %s，应为 0.4/SLOW 的 float32 %s" % (got.hex(), float32_bytes(0.4 * factor).hex()))
+        good = False
+    lua_root = os.path.join(root, LUA_REL)
+    for path in glob.glob(os.path.join(lua_root, "**", "*.lua"), recursive=True):
+        if os.path.basename(path) == "MZTTimeScale.lua":
+            continue
+        text = read_text(path)
+        if re.search(r"\bSLOW\s*=", text) or "ReferenceDayMinutes" in text or "GlobalScalePercent" in text:
+            fail("%s 里还有自己的缩放常量，应只用 MZTTimeScale" % os.path.relpath(path, root))
+            good = False
+    if good:
+        ok("缩放因子统一：SLOW=%g，tsc.*=%g，食物腐烂=%g" % (slow, factor, 0.4 * factor))
+
+
+CHECKS = {"version": check_version, "cjk": check_cjk, "i18n": check_i18n, "timescale": check_timescale}
 
 
 def main(argv):

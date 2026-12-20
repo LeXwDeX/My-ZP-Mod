@@ -40,7 +40,7 @@ end
 --   sendClientCommand(player, module, command, args)
 --   sendClientCommand(module, command, args)
 -- The previous wrapper always called the four-argument overload, which made
--- TimeScaleStats.requestParams's three-argument call fail at runtime.
+-- a three-argument caller (another mod) fail at runtime.
 sendClientCommand = function(...)
     local count = select("#", ...)
     if count == 4 then
