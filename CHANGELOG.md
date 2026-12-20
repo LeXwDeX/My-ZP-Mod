@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.39（2026-12-20）
+
+- 修复：联机时 Area Tasks 的任何区域任务（例如“移至容器”搬运尸体）一开始执行就中止，屏幕提示“移至容器因错误而停止. 详情请查看console.txt.”，`console.txt` 里是 `AreaTasks native action left the queue without a terminal callback`。
+  - 根因：Area Tasks 在联机客户端把动作的 `perform()` 当作“完成”回调，`perform()` 一返回就检查该动作是否已离开队列，已离开才报完成；Queued Actions 把 `ISTimedActionQueue.onCompleted`（负责把动作移出队列）推迟到它包装的 `perform()` 返回之后，于是 Area Tasks 检查时动作还在队列里、没有发出完成回调，随后动作被移出，Area Tasks 发现自己的当前动作不见了就判定任务出错。单机用 `complete()` 回调，不受影响。
+  - 修复：新增 `MZTAreaTasksQueuedActions`（客户端）。Queued Actions 安装完队列钩子后，对被 Area Tasks 以 `perform()` 方式观察的动作，在 `onCompleted` 前放开 Queued Actions 的延迟，让动作在 `perform()` 内移出队列，与原版一致；其他动作仍保持延迟。不修改创意工坊文件，缺少任一模组时什么都不做。
+  - 测试：新增 `tests/areatasks_queuedactions.lua`（复现缺陷、安装时机、被观察动作回调一次、其他动作保持延迟、单机观察方式不受影响、缺少模组时不动作）。
+- 版本号随 `mod.info` 提升到 0.3.39。
+
 ## 0.3.38（2026-12-20）
 
 - 重构：VHS 批量播放控制台（`VHSQueueControlPanel`）改用系统窗口框架 `ISCollapsableWindow`，可拖动标题栏移动、折叠、调整大小，列表用 `ISScrollingListBox`，分类用 `ISTabPanel`。

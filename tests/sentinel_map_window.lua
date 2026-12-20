@@ -462,7 +462,7 @@ local function load()
 end
 
 local C, M = load()
-assertEq(M.VERSION, "0.3.38", "map window fix version")
+assertEq(M.VERSION, "0.3.39", "map window fix version")
 assertTrue(C._mztMapWindowApplied == true, "patch applied")
 assertTrue(prints[1] == nil, "no error output while loading (" .. tostring(prints[1]) .. ")")
 -- install is idempotent: the second run wraps nothing again
@@ -989,7 +989,7 @@ do
     f:close()
     assertTrue(not src:find("[\228-\233][\128-\191][\128-\191]"), "no Chinese text in MZTSentinelMapWindow.lua")
     assertTrue(not src:find("[^%w_%.:]next%("), "no bare next( in MZTSentinelMapWindow.lua")
-    assertTrue(src:find('"0.3.38"', 1, true) ~= nil, "version constant")
+    assertTrue(src:find('"0.3.39"', 1, true) ~= nil, "version constant")
     assertTrue(src:find("OnGameBoot", 1, true) ~= nil and src:find("OnGameStart", 1, true) ~= nil, "events registered")
     -- no shared upstream method is replaced: only these four are assigned on the class
     local assigned = {}
