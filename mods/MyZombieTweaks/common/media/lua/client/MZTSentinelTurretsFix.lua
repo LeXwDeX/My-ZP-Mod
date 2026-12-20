@@ -16,7 +16,7 @@ if isServer and isServer() then
     return
 end
 
-local FIX_VERSION = "0.3.32"
+local FIX_VERSION = "0.3.33"
 
 local M = _G.MZTSentinelTurretsFix or {}
 _G.MZTSentinelTurretsFix = M
@@ -772,7 +772,7 @@ function M.install()
     patchNewPanel()
     patchPanelClass()
     -- pages that must sit on top of the frame layout above (their file may load before this one)
-    for _, name in ipairs({ "MZTSentinelNetPage", "MZTSentinelBasePage", "MZTSentinelMapWindow" }) do
+    for _, name in ipairs({ "MZTSentinelNetPage", "MZTSentinelBasePage", "MZTSentinelMembersPage", "MZTSentinelMapWindow" }) do
         local page = _G[name]
         if page and page.install then
             page.install()

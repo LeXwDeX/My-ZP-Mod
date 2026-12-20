@@ -97,7 +97,7 @@ local player = { getUsername = function() return "rssss" end }
 -- upstream missing: nothing happens, no error
 dofile(serverPath)
 local G = _G.MZTCartLoadGuard
-assertEq(G.VERSION, "0.3.32", "guard version")
+assertEq(G.VERSION, "0.3.33", "guard version")
 assertEq(G.installed, nil, "not installed without Unified Carts")
 assertEq(G.install(), false, "install reports missing upstream")
 
