@@ -43,4 +43,4 @@ python3 server/scripts/prepare.py    # 按 manifest 重写 vmArgs + java-tool-op
 
 - `install.sh`、`fix-workshop-case.sh` 在容器内执行，路径是容器路径，不存在 prod/test 差异。
 - `restore-after-test.sh`、`verify-restored.sh` 是正式服灾难恢复脚本，仍含正式服路径，改动前先看内容。
-- `PZOServerEngine.jar`（PZO 3.0）与 `ZombieBuddy.jar`（工坊 3619862853）是第三方二进制，只登记版本与哈希，不随 bundle 分发。
+- `PZOServerEngine.jar`（PZO 4.7.3，2026-12-15 起；放在服务器 `server/` 下）与 `ZombieBuddy.jar`（工坊 3619862853）是第三方二进制，只登记版本与哈希，不随 bundle 分发。

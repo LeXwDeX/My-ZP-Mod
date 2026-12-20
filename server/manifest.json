@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "pz_build": "42.22.2",
+  "pz_build": "42.23.0",
   "jvm": {
     "xms": "4g",
     "xmx": "8g",
@@ -9,7 +9,7 @@
   "agents": [
     {
       "name": "PZOServerEngine",
-      "version": "3.0",
+      "version": "4.7.3",
       "jar": "PZOServerEngine.jar",
       "location": "server",
       "inject": "vmargs",
@@ -17,7 +17,7 @@
       "args": null,
       "order": 10,
       "origin": "third-party",
-      "sha256": "ea895e545b8dad0f956bfae36c44dcf5594239f1c98613e13f0133242d653ef6"
+      "sha256": "0472272c12b1014c611703e0c60147238bf689502bf91b8b34a66b27fa86f9ab"
     },
     {
       "name": "ZombieBuddy",
@@ -41,7 +41,7 @@
       "args": null,
       "order": 30,
       "origin": "patches/generator-wear",
-      "sha256": "f0bd2e74c4806d947f7b115f7aa84f461baba7f63cd572b88199d0fd24ead1e8"
+      "sha256": "5ac57ab75ee7a4a80c451b509cea793752cf984cc91a5dec8bca59b5dba4e9e4"
     },
     {
       "name": "FoodRotAgent",

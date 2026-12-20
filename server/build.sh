@@ -15,19 +15,19 @@ DIST="$ROOT/dist/server-bundle"
 rm -rf "$DIST"
 mkdir -p "$DIST/deploy"
 
-# name | source dir | jar name
+# name | source dir | jar name | javac --release (must match how the committed jar was built)
 AGENTS=(
-  "generator-wear|patches/generator-wear|GeneratorWearAgent.jar"
-  "food-rot|patches/food-rot|FoodRotAgent.jar"
-  "nutrition-scale|patches/nutrition-scale|NutritionScaleAgent.jar"
-  "myzombietweaks-agent|patches/myzombietweaks-agent|MyZombieTweaks.jar"
+  "generator-wear|patches/generator-wear|GeneratorWearAgent.jar|25"
+  "food-rot|patches/food-rot|FoodRotAgent.jar|24"
+  "nutrition-scale|patches/nutrition-scale|NutritionScaleAgent.jar|24"
+  "myzombietweaks-agent|patches/myzombietweaks-agent|MyZombieTweaks.jar|24"
 )
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 for entry in "${AGENTS[@]}"; do
-  IFS='|' read -r name srcdir jarname <<<"$entry"
+  IFS='|' read -r name srcdir jarname release <<<"$entry"
   src="$ROOT/$srcdir"
   jar="$src/$jarname"
   [ -f "$jar" ] || { echo "缺少入库 jar: $jar" >&2; exit 1; }
@@ -40,7 +40,7 @@ for entry in "${AGENTS[@]}"; do
   fi
   mkdir -p "$TMP/$name/build" "$TMP/$name/ref"
   mapfile -t sources < <(find "$src" -maxdepth 1 -name '*.java' ! -name 'Test*.java' | sort)
-  "$JAVAC" --release 24 -d "$TMP/$name/build" "${sources[@]}"
+  "$JAVAC" --release "$release" -d "$TMP/$name/build" "${sources[@]}"
   unzip -qo "$jar" -d "$TMP/$name/ref"
   rm -rf "$TMP/$name/ref/META-INF"
   if ! diff -r "$TMP/$name/build" "$TMP/$name/ref" >/dev/null; then

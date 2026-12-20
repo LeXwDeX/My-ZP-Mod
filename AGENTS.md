@@ -490,7 +490,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 - 用 `mods/MyZombieTweaks/` 打包主 MOD；`patches/` 下的负重、营养等服务端补丁作为同一个 MyZombieTweaks 交付包的内部组件，不再创建第二个 MOD ID，也不在 `Mods`/`WorkshopItems` 中单列。
 - 不要只发改动文件；客户端需要完整目录。
-- `tools/package.sh` 出候选 ZIP 后，计算字节数和 SHA-256，写进交付消息；候选 ZIP 必须先解到临时目录，再以 `rebuild-test.sh --mod-dir <临时>/mods/MyZombieTweaks` 进测试服。脚本一律用仓库这份：`sudo -n bash /DATA/Coding/My-ZP-Mod/server/scripts/rebuild-test.sh --yes --mod-dir <临时>/mods/MyZombieTweaks`，**不传 `--bundle`**（见 §7.3）；`/DATA/AppData/ProjectZomboid/deploy/rebuild-test.sh` 是 2026-12-12 的旧副本，没有 `--mod-dir`，不要用。
+- `tools/package.sh` 出候选 ZIP 后，计算字节数和 SHA-256，写进交付消息；候选 ZIP 必须先解到临时目录，再以 `rebuild-test.sh --mod-dir <临时>/mods/MyZombieTweaks` 进测试服。脚本一律用仓库这份：`sudo -n bash /DATA/Coding/My-ZP-Mod/server/scripts/rebuild-test.sh --yes --mod-dir <临时>/mods/MyZombieTweaks`；只发 MOD 时不传 `--bundle`，改了 Java agent / manifest 时再加 `--bundle <仓库>/dist/server-bundle`（见 §7.3）；`/DATA/AppData/ProjectZomboid/deploy/rebuild-test.sh` 是 2026-12-12 的旧副本，没有 `--mod-dir`，不要用。
 - 有玩家时只把候选 Lua/jar/ZIP 写入 `模组发布/发布候选/`；正式服验收通过前不得写 live `MyZombieTweaks_lua`、`MyZombieTweaks_jar`、`发布包/`。
 
 ### 7.3 服务端同步
@@ -503,7 +503,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 旧版备份目录放在 `/DATA/Backup/ProjectZomboid/` 下，**不能留在 mods 扫描目录里**。PZ 会扫描到同 ID 的 `MyZombieTweaks.old-*`，可能启动时加载旧版本（0.1.39 部署后曾复现 0.1.37 被加载）。
 - 服务端 Lua 改动后，客户端必须整包替换；否则 `Lua/script checksums do not match`。
 - Java agent 变更：源码在 `patches/myzombietweaks-agent/`，构建产物为 `deploy/MyZombieTweaks.jar`，同时更新 `deploy/server-manifest.json`；随后在服务器执行 `PZ_ROOT=/DATA/AppData/ProjectZomboid python3 deploy/prepare.py` 重建 `ProjectZomboid64.json` 的 vmArgs。不要手改 json。
-- **仓库 `server/manifest.json` 目前落后于现网 `deploy/server-manifest.json`**（2026-12-19 核对：`PZOServerEngine` 3.0 vs 现网 4.7.3，`pz_build` 42.22.2 vs 42.23.0）。不要用仓库 bundle（`rebuild-test.sh --bundle`、`server/build.sh` 产物）去覆盖或重建任何服务器，否则会把现网降级；以现网 `deploy/server-manifest.json` 为准。仓库 manifest 在下一次 jar 发布时与现网对齐，之前不得声称两者一致。
+- **仓库 `server/manifest.json` 与现网 `deploy/server-manifest.json` 内容一致**（2026-12-20 对齐：`pz_build` 42.23.0、`PZOServerEngine` 4.7.3、`GeneratorWearAgent` 42.23 指纹版，jar 逐个哈希相同；此前 12-15 两处在仓库外升级，仓库 bundle 会把现网降级）。**任何人改了现网 `deploy/` 或 `server/PZOServerEngine.jar`，必须同一轮把 jar/manifest 回收入库**；用仓库 bundle 动任何服务器前，先 `sudo -n` 读现网 manifest 与 `json.tool` 后的仓库 manifest 逐项比对，不一致就停下先对齐。现网 `deploy/CarryWeightAgent.jar` 是改名为 `MyZombieTweaks.jar` 之前的旧文件，不在 manifest、不被加载，不要补进 manifest/bundle。
 
 ### 7.4 启停与验收
 

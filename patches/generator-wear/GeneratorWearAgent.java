@@ -10,8 +10,8 @@ import java.util.HexFormat;
 
 public final class GeneratorWearAgent implements ClassFileTransformer {
     private static final String GENERATOR_CLASS = "zombie/iso/objects/IsoGenerator";
-    private static final String SUPPORTED_CLASS_SHA256 =
-            "c5c58877781d10c0eb72c8af7dd71746de10a33a9a730a8c39637d49ef23cbc7";
+    private static final String SUPPORTED_CLASS_SHA256 = // IsoGenerator.class, Build 42.23.0 (bda9fe80f6)
+            "38e28010df9c7e58ceb3b16cc46c8ed859bde1477154f5b9fd9507161d33e9dd";
     private static final int WEAR_ROLL_BOUND = 10_000_000;
 
     public static void premain(String options, Instrumentation instrumentation) {
