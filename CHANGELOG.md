@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.36（2026-12-20）
+
+- 新增：废车场哨兵（SentinelTurrets）对所有玩家开放，不再区分物品所属人。
+  - 需求：服务器只有自己和朋友在玩，不需要所有权/分组限制；沙盒 `SNT.ControlAccess=3` 只覆盖炮塔开关、设置和弹药，改名、拆除、门、维修、建造等仍受分组限制，没有配置项能关闭。
+  - 新增 `shared/MZTSentinelOpenAccess.lua`：包装上游唯一的权限判断 `SNT.Roles.may`，对任何已登录玩家返回允许，覆盖全部权限（门、炮塔、弹药、维修、改名、建造、拆除、传感网络）；包装 `SNT.Roles.buildAllowed`，只解除“不能在他人基地范围内建造”，“只能在基地内建造”等沙盒规则不变。
+  - 未改：邀请成员与编辑分组表（仍仅限所有者/管理员）、建造物的所有者归属、每人炮塔数量上限。文件头 `OPEN = false` 可恢复上游规则。
+  - 测试：新增 `tests/sentinel_open_access.lua`（全部权限、无玩家时保持上游结果、基地范围解除而其他拒绝保留、重复加载不叠加、SentinelTurrets 晚加载、上游布局变化只警告一次）。
+  - 服务端配套（不在仓库内，随部署改 `MyZombie_SandboxVars.lua`）：`SNT.ControlAccess` 1 → 3；`ZombieLore.Speed` 3 → 4、`SprinterPercentage` 0 → 15。
+
 ## 0.3.35（2026-12-20）
 
 - 重构：所有时间缩放统一到一个因子 `MZTTimeScale.FACTOR = 1/5`（放慢 5 倍），每个使用者在自己的函数里乘它；因子是常量，不再读沙盒、不再由服务端下发。
