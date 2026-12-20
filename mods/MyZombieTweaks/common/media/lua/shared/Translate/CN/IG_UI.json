@@ -1806,5 +1806,17 @@
   "IGUI_PTCG_Rarity_GoldStar": "金星",
   "IGUI_PTCG_Gen3": "第三世代",
   "IGUI_MZT_CartTooHeavy": "这辆推车太大了，拿不起来（%4 件，占用约 %1 KB，上限 %2 KB）。先拿出约 %3 件。",
+  "IGUI_MZT_SixthSense_N": "有人在我北边（画面右上方）",
+  "IGUI_MZT_SixthSense_NE": "有人在我东北边（画面右方）",
+  "IGUI_MZT_SixthSense_E": "有人在我东边（画面右下方）",
+  "IGUI_MZT_SixthSense_SE": "有人在我东南边（画面下方）",
+  "IGUI_MZT_SixthSense_S": "有人在我南边（画面左下方）",
+  "IGUI_MZT_SixthSense_SW": "有人在我西南边（画面左方）",
+  "IGUI_MZT_SixthSense_W": "有人在我西边（画面左上方）",
+  "IGUI_MZT_SixthSense_NW": "有人在我西北边（画面上方）",
+  "IGUI_MZT_SixthSense_Here": "有人就在我身边",
+  "IGUI_MZT_SixthSense_Above": "有人在我楼上",
+  "IGUI_MZT_SixthSense_Below": "有人在我楼下",
+  "IGUI_MZT_SixthSense_Unknown": "有人在附近，说不清在哪个方向",
   "IGUI_perks_Electrical_Description": "可以制造并维修电子设备。"
 }

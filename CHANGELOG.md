@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.43（2026-12-20）
+
+- 调整：第六感（SixthSense，2863908612，mod id `SixthSenseMoodle`）不再显示距离，只显示大概方位。用户需求：悬停第六感图标时显示的“有人离我不到8.7米”改为只看大概方位。
+  - 现状：`SixthSense.MoodleSixthSenseUpdate`（`OnPlayerUpdate`）每次把描述写成 `getText("Moodles_SixthSense_Custom", "%.1f" 距离)`，精确到 0.1 米。
+  - 改动：新增 `client/MZTSixthSenseDirection.lua`（服务端直接返回），不改工坊文件。包装 `SixthSense.SquareUpdate`：找到更近的目标时记下该格相对玩家的偏移；包装 `SixthSense.resetCycle`：把本轮偏移移到上一轮；显示时与 `getSixthSenseDistance` 同样取“本轮更近则本轮，否则上一轮”。游戏开始时把原 `OnPlayerUpdate` 处理函数换成包装版：原逻辑（等级、箭头、抑制）照常执行，之后把当前等级的描述改为方位：8 个方向（北/东北/…，括号内注明等距视角画面上的方向，北=画面右上），同格时为“就在我身边/楼上/楼下”。方位文本按键缓存，每次更新只多一次表写入。
+  - 新增 CN/CH/EN 翻译 `IGUI_MZT_SixthSense_*`（12 条，均不含数字）。
+  - 未改：心情图标的等级标题（如“有个人在我周围”“有人近在咫尺了”）与远近箭头仍由原模组按距离档显示，属于模糊感受，不显示数值。
+  - 测试：新增 `tests/sixthsense_direction.lua`（8 个方向与 22.5° 边界、同格/楼上/楼下、浮点误差、最近目标优先、随玩家移动更新、本轮/上一轮取舍与重置、无天赋/图标隐藏时不写、玩家对象没有 `HasTrait` 时仍正常、`hasSixthSense` 缺失时退回 `Trait`、文本缓存、只替换不重复注册处理函数、重复安装、无第六感时不动作、服务端不加载、三种语言 12 个键齐全且无数字）。
+  - 天赋判断用上游 42.13 的 `SixthSense.hasSixthSense`（`hasTrait(SixthSense.Trait)`，特质注册名 `SixthSenseMoodle:SixthSense`），其缺失时退回 `hasTrait(SixthSense.Trait)`；42.23 没有 `HasTrait(string)`（审查发现初稿用了它，已改，测试桩按 42.23 只提供 `hasTrait`）。memo 用上游 `SixthSense.getMemo`。
+  - 残余风险：实机未验证；验收以悬停图标显示方位文字、游玩期间 `console.txt` 无 Lua 报错为准（`SixthSense: moodle shows a rough direction instead of the distance` 只说明已安装）。第六感模组若改名或改结构（`SquareUpdate`/`resetCycle`/`MoodleSixthSenseUpdate`），本补丁静默不生效，恢复为原样显示距离。
+- 版本号随 `mod.info` 提升到 0.3.43。
+
 ## 0.3.42（2026-12-20）
 
 - 新增：动态尸潮事件（Dynamic Horde Events，3716405632）的大灾变分波刷出，大灾变期间刷出的丧尸更强。用户需求：大灾变那一晚“一波一波”打过来，丧尸更强悍。

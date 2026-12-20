@@ -157,5 +157,17 @@
   "IGUI_MZT_SNT_NoLineStart": ",.;:!?)]}'",
   "IGUI_MZT_CartTooFull": "This cart holds too many items (%1 items, limit %2) to pick up. Take some out first.",
   "IGUI_MZT_CartTooHeavy": "This cart is too big to pick up (%4 items, about %1 KB used, limit %2 KB). Take out about %3 items first.",
+  "IGUI_MZT_SixthSense_N": "Someone is to my north (screen up-right)",
+  "IGUI_MZT_SixthSense_NE": "Someone is to my northeast (screen right)",
+  "IGUI_MZT_SixthSense_E": "Someone is to my east (screen down-right)",
+  "IGUI_MZT_SixthSense_SE": "Someone is to my southeast (screen down)",
+  "IGUI_MZT_SixthSense_S": "Someone is to my south (screen down-left)",
+  "IGUI_MZT_SixthSense_SW": "Someone is to my southwest (screen left)",
+  "IGUI_MZT_SixthSense_W": "Someone is to my west (screen up-left)",
+  "IGUI_MZT_SixthSense_NW": "Someone is to my northwest (screen up)",
+  "IGUI_MZT_SixthSense_Here": "Someone is right next to me",
+  "IGUI_MZT_SixthSense_Above": "Someone is upstairs",
+  "IGUI_MZT_SixthSense_Below": "Someone is downstairs",
+  "IGUI_MZT_SixthSense_Unknown": "Someone is around, I can't tell where",
   "IGUI_perks_Electrical_Description": "Allows the creation and maintenance of electrical devices."
 }
