@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.42（2026-12-20）
+
+- 新增：动态尸潮事件（Dynamic Horde Events，3716405632）的大灾变分波刷出，大灾变期间刷出的丧尸更强。用户需求：大灾变那一晚“一波一波”打过来，丧尸更强悍。
+  - 现状：DHE 的大灾变只刷一次（`spawnCataclysmHorde`），刷完 `DynamicHordeEvents.Server.Update` 调 `Scheduler.MarkSuccess("cataclysm")`，把下一次截止时间写进全局 ModData `DynamicHordeEventsB42_Scheduler` 的 `events.cataclysm.nextHour`；没有分波的设置。
+  - 分波：新增 `server/MZTCataclysmWaves.lua`（客户端直接返回），只包装三个对外入口，不改 DHE 文件。`Scheduler.MarkSuccess`：第 1 波完成后记下刚触发的截止时间（锚点）和 DHE 由它算出的正常下一次时间，把截止时间改为 `CataclysmWaveIntervalHours` 小时后；最后一波完成后恢复正常时间。凡需要 DHE 重新算正常时间时（正常时间已过去，或序列中断），先把锚点写回再调原函数，固定模式的“每天几点”不漂移。`DynamicHordeEvents.GetNumber`：`CataclysmMinZombies`/`CataclysmMaxZombies` 按即将刷出的波次缩放（第一波 `CataclysmFirstWavePercent`，逐波平均增加到 100%）。默认 4 波、每 2 游戏小时、40% 起：服务器当前设定 1000 只时为 400/600/800/1000。某波刷怪失败重试时规模不变。中断的序列（连续失败或无人在线，超过 3 个间隔 + 2 小时）由下一次大灾变收尾并恢复正常时间。波数为 1 时与原模组完全相同；序列进行中把波数调小时，当前这一波按最后一波收尾。
+  - 强化：大灾变“窗口”（读取大灾变数量时打开，持续到最后一波 + `CataclysmPursuitHours` + 1 小时）内，包装全局 `addZombiesInOutfit`（DHE 在联机服务端唯一的刷怪调用），把返回的丧尸（返回为空时取刷怪格上调用后新出现的丧尸）按 `getPersistentOutfitID()` 连同刷出时刻记入全局 ModData `MyZombieTweaks_Cataclysm` 并传给客户端。42.23 联机中丧尸由拥有它的客户端模拟，生命值/移动类型由该客户端上报服务端（`NetworkZombiePacker.parseZombie`）再转发（`NetworkZombieSimulator.parseZombie`），只在服务端改会被覆盖，所以新增共享 `shared/MZTCataclysm.lua` 在服务端和每个客户端对同一批丧尸做同样的改动：生命值×`CataclysmHealthPercent`（默认 200%；只在刷出后 0.5 游戏小时内（30 分钟一天约 37 秒）、生命值仍处于服务器韧性设定的“未受伤”范围时改，每台机器每个外观 ID 只改一次，所以打残后换一个客户端接管也不会回血，收到已加倍的值也不会再加倍；韧性为随机时不改）；冲刺者（外观 ID 模 100 小于 `CataclysmSprinterPercent`，默认 30%，各端结果一致，调用 `doZombieSpeed(1)`）。每个丧尸对象每 120 tick 检查一次。力量没有改：42.23 的 `IsoZombie.DoZombieStats` 只在 `strength == -1`（仅构造与 `resetForReuse` 内）时设置力量，且没有 setter，Lua 无法改已刷出丧尸的力量。
+  - 新增沙盒页“大灾变波次与强化（MyZombieTweaks）”6 项（`media/sandbox-options.txt`），CN/CH/EN 翻译。
+  - 测试：新增 `tests/cataclysm_waves.lua`（无 DHE 不动作、4 波数量与时间、恢复正常时间、其他事件不受影响、失败重试规模不变、中断序列不漂移、正常时间已过时按锚点重算、波次总时长超过周期时不连发、窗口过期清空并广播、单波不变、刷怪参数原样转发含 nil、不调用 DoZombieStats、受伤不加血、空返回时只取新出现的丧尸、窗口外不标记、关闭强化、同一丧尸不重复加血、刷出很久后不加血、随机韧性不改、客户端收状态后只强化一次、打残后在新对象上不回血、服务端文件在客户端不动作）。
+  - 残余风险：联机实机未验证（测试服没有玩家，无法触发大灾变），首次大灾变时看服务端日志 `[MyZombieTweaks:Cataclysm] wave 1/4 done`、`window opened`/`window closed ... marked zombies N`。`addZombiesInOutfit` 若在联机下既不返回丧尸、刷怪格上也找不到，则该批不会强化（日志 marked 为 0）。窗口内其他模组经 `addZombiesInOutfit` 刷出的丧尸也会被强化；外观 ID 可能与少数普通丧尸重复。DHE 调试命令 ForceCataclysm 也会打开窗口并按下一波规模刷。每次广播整张标记表（数千条）。一次大灾变 2800 只加追击，服务器负载明显增加。
+- 版本号随 `mod.info` 提升到 0.3.42。
+
 ## 0.3.41（2026-12-20）
 
 - 修复（根因）：区域任务“移至容器”搬尸体，抓起尸体一走动就停，提示“已完成0，已跳过0，受阻N。拖拽过程中无法到达选定的尸体目的地”；手动拖尸体时队列里的动作也会被清掉。

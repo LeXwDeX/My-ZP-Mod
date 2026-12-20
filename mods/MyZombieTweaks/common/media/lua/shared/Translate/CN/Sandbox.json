@@ -203,5 +203,18 @@
     "Sandbox_PokemonTCG_LootBreadth": "卡牌分布范围",
     "Sandbox_PokemonTCG_LootBreadth_tooltip": "1 = 严格：仅限学校和玩具店。2 = 普通：另含住宅、书店、漫画店和图书馆。3 = 全部：另含办公室、普通储物柜、板条箱和垃圾箱。默认为 3。注意：已被搜刮过的容器会保留之前生成的内容。",
     "Sandbox_PokemonTCG_VendingMachines": "卡牌贩卖机",
-    "Sandbox_PokemonTCG_VendingMachines_tooltip": "在地图上精心挑选的位置放置宝可梦卡牌贩卖机。它们用现金出售补充包和卡册，商品每周更换。关闭此项可保持原版世界。存档中已放置的贩卖机会保留。"
+    "Sandbox_PokemonTCG_VendingMachines_tooltip": "在地图上精心挑选的位置放置宝可梦卡牌贩卖机。它们用现金出售补充包和卡册，商品每周更换。关闭此项可保持原版世界。存档中已放置的贩卖机会保留。",
+    "Sandbox_MyZombieTweaksCataclysm": "大灾变波次与强化（MyZombieTweaks）",
+    "Sandbox_MyZombieTweaks_CataclysmWaveCount": "大灾变波数",
+    "Sandbox_MyZombieTweaks_CataclysmWaveCount_tooltip": "一场大灾变（动态尸潮事件）分几波刷出。1 = 不分波，与原模组相同。",
+    "Sandbox_MyZombieTweaks_CataclysmWaveIntervalHours": "每波间隔（游戏小时）",
+    "Sandbox_MyZombieTweaks_CataclysmWaveIntervalHours_tooltip": "上一波刷出后，隔多少游戏小时刷下一波。最后一波之后，下一场大灾变按原模组的时间表进行。",
+    "Sandbox_MyZombieTweaks_CataclysmFirstWavePercent": "第一波规模（%%）",
+    "Sandbox_MyZombieTweaks_CataclysmFirstWavePercent_tooltip": "第一波丧尸数占大灾变设定数量的百分比，之后每波平均增加，最后一波为 100%%。例：40 且 4 波 = 40%%、60%%、80%%、100%%。",
+    "Sandbox_MyZombieTweaks_CataclysmStrongZombies": "大灾变丧尸强化",
+    "Sandbox_MyZombieTweaks_CataclysmStrongZombies_tooltip": "大灾变期间（第一波到最后一波结束后的追击时间）刷出的丧尸：生命值按下面的比例提高（只在刚刷出、未受伤时），并有一部分变为冲刺者。",
+    "Sandbox_MyZombieTweaks_CataclysmHealthPercent": "强化丧尸生命值（%%）",
+    "Sandbox_MyZombieTweaks_CataclysmHealthPercent_tooltip": "强化丧尸的生命值是普通丧尸的百分之几。200 = 两倍，接近“坚韧”。只对未受伤的丧尸生效。",
+    "Sandbox_MyZombieTweaks_CataclysmSprinterPercent": "强化丧尸冲刺者比例（%%）",
+    "Sandbox_MyZombieTweaks_CataclysmSprinterPercent_tooltip": "强化丧尸中变为冲刺者的比例。原本就是冲刺者的不受影响。"
 }

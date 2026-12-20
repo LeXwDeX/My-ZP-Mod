@@ -5,5 +5,18 @@
     "Sandbox_KenshiArsenal_NPCClothingChance": "Chance an NPC wears a Kenshi outfit (%%)",
     "Sandbox_Plumbing.PumpFilterUsage": "Pump filter consumption %%",
     "Sandbox_Plumbing.PumpMaxWater_tooltip": "The amount of units of water that a 100%% efficient pump delivers every 1 game minute.",
-    "Sandbox_KenshiArsenal_NPCWeaponChance": "Chance an NPC uses a Kenshi weapon (%%)"
+    "Sandbox_KenshiArsenal_NPCWeaponChance": "Chance an NPC uses a Kenshi weapon (%%)",
+    "Sandbox_MyZombieTweaksCataclysm": "Cataclysm Waves and Strong Zombies (MyZombieTweaks)",
+    "Sandbox_MyZombieTweaks_CataclysmWaveCount": "Cataclysm waves",
+    "Sandbox_MyZombieTweaks_CataclysmWaveCount_tooltip": "How many waves one Dynamic Horde Events cataclysm is split into. 1 = no waves, same as the original mod.",
+    "Sandbox_MyZombieTweaks_CataclysmWaveIntervalHours": "Hours between waves",
+    "Sandbox_MyZombieTweaks_CataclysmWaveIntervalHours_tooltip": "Game hours from one wave to the next. After the last wave the next cataclysm follows the original mod's schedule.",
+    "Sandbox_MyZombieTweaks_CataclysmFirstWavePercent": "First wave size (%%)",
+    "Sandbox_MyZombieTweaks_CataclysmFirstWavePercent_tooltip": "Size of the first wave as a share of the configured cataclysm size; each later wave is larger by the same step and the last wave is 100%%. Example: 40 with 4 waves = 40%%, 60%%, 80%%, 100%%.",
+    "Sandbox_MyZombieTweaks_CataclysmStrongZombies": "Strong cataclysm zombies",
+    "Sandbox_MyZombieTweaks_CataclysmStrongZombies_tooltip": "Zombies spawned during a cataclysm (from the first wave until the pursuit time after the last wave) get more health (below, only while freshly spawned and unhurt) and some become sprinters.",
+    "Sandbox_MyZombieTweaks_CataclysmHealthPercent": "Strong zombie health (%%)",
+    "Sandbox_MyZombieTweaks_CataclysmHealthPercent_tooltip": "Health of a strong zombie as a percentage of a normal one. 200 = double, close to Tough. Only undamaged zombies are changed.",
+    "Sandbox_MyZombieTweaks_CataclysmSprinterPercent": "Strong zombie sprinters (%%)",
+    "Sandbox_MyZombieTweaks_CataclysmSprinterPercent_tooltip": "Share of strong zombies that become sprinters. Zombies that already sprint are not changed."
 }

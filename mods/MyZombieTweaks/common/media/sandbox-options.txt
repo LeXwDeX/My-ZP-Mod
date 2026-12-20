@@ -1,0 +1,59 @@
+VERSION = 1,
+
+option MyZombieTweaks.CataclysmWaveCount
+{
+    type = integer,
+    min = 1,
+    max = 10,
+    default = 4,
+    page = MyZombieTweaksCataclysm,
+    translation = MyZombieTweaks_CataclysmWaveCount,
+}
+
+option MyZombieTweaks.CataclysmWaveIntervalHours
+{
+    type = integer,
+    min = 1,
+    max = 12,
+    default = 2,
+    page = MyZombieTweaksCataclysm,
+    translation = MyZombieTweaks_CataclysmWaveIntervalHours,
+}
+
+option MyZombieTweaks.CataclysmFirstWavePercent
+{
+    type = integer,
+    min = 10,
+    max = 100,
+    default = 40,
+    page = MyZombieTweaksCataclysm,
+    translation = MyZombieTweaks_CataclysmFirstWavePercent,
+}
+
+option MyZombieTweaks.CataclysmStrongZombies
+{
+    type = boolean,
+    default = true,
+    page = MyZombieTweaksCataclysm,
+    translation = MyZombieTweaks_CataclysmStrongZombies,
+}
+
+option MyZombieTweaks.CataclysmHealthPercent
+{
+    type = integer,
+    min = 100,
+    max = 500,
+    default = 200,
+    page = MyZombieTweaksCataclysm,
+    translation = MyZombieTweaks_CataclysmHealthPercent,
+}
+
+option MyZombieTweaks.CataclysmSprinterPercent
+{
+    type = integer,
+    min = 0,
+    max = 100,
+    default = 30,
+    page = MyZombieTweaksCataclysm,
+    translation = MyZombieTweaks_CataclysmSprinterPercent,
+}

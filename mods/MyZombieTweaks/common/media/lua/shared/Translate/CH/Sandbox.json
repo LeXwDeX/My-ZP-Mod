@@ -27,5 +27,18 @@
     "Sandbox_PokemonTCG_LootBreadth": "卡牌分佈範圍",
     "Sandbox_PokemonTCG_LootBreadth_tooltip": "1 = 嚴格：僅限學校和玩具店。2 = 普通：另含住宅、書店、漫畫店和圖書館。3 = 全部：另含辦公室、普通儲物櫃、板條箱和垃圾箱。預設為 3。注意：已被搜刮過的容器會保留之前生成的內容。",
     "Sandbox_PokemonTCG_VendingMachines": "卡牌販賣機",
-    "Sandbox_PokemonTCG_VendingMachines_tooltip": "在地圖上精心挑選的位置放置寶可夢卡牌販賣機。它們用現金出售擴充包和卡冊，商品每週更換。關閉此項可保持原版世界。存檔中已放置的販賣機會保留。"
+    "Sandbox_PokemonTCG_VendingMachines_tooltip": "在地圖上精心挑選的位置放置寶可夢卡牌販賣機。它們用現金出售擴充包和卡冊，商品每週更換。關閉此項可保持原版世界。存檔中已放置的販賣機會保留。",
+    "Sandbox_MyZombieTweaksCataclysm": "大災變波次與強化（MyZombieTweaks）",
+    "Sandbox_MyZombieTweaks_CataclysmWaveCount": "大災變波數",
+    "Sandbox_MyZombieTweaks_CataclysmWaveCount_tooltip": "一場大災變（動態屍潮事件）分幾波刷出。1 = 不分波，與原模組相同。",
+    "Sandbox_MyZombieTweaks_CataclysmWaveIntervalHours": "每波間隔（遊戲小時）",
+    "Sandbox_MyZombieTweaks_CataclysmWaveIntervalHours_tooltip": "上一波刷出後，隔多少遊戲小時刷下一波。最後一波之後，下一場大災變按原模組的時間表進行。",
+    "Sandbox_MyZombieTweaks_CataclysmFirstWavePercent": "第一波規模（%%）",
+    "Sandbox_MyZombieTweaks_CataclysmFirstWavePercent_tooltip": "第一波喪屍數佔大災變設定數量的百分比，之後每波平均增加，最後一波為 100%%。例：40 且 4 波 = 40%%、60%%、80%%、100%%。",
+    "Sandbox_MyZombieTweaks_CataclysmStrongZombies": "大災變喪屍強化",
+    "Sandbox_MyZombieTweaks_CataclysmStrongZombies_tooltip": "大災變期間（第一波到最後一波結束後的追擊時間）刷出的喪屍：生命值按下面的比例提高（只在剛刷出、未受傷時），並有一部分變為衝刺者。",
+    "Sandbox_MyZombieTweaks_CataclysmHealthPercent": "強化喪屍生命值（%%）",
+    "Sandbox_MyZombieTweaks_CataclysmHealthPercent_tooltip": "強化喪屍的生命值是普通喪屍的百分之幾。200 = 兩倍，接近「堅韌」。只對未受傷的喪屍生效。",
+    "Sandbox_MyZombieTweaks_CataclysmSprinterPercent": "強化喪屍衝刺者比例（%%）",
+    "Sandbox_MyZombieTweaks_CataclysmSprinterPercent_tooltip": "強化喪屍中變為衝刺者的比例。原本就是衝刺者的不受影響。"
 }
