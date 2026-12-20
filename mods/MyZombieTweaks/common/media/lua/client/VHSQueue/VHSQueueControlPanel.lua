@@ -1,6 +1,14 @@
+require "ISUI/ISPanel"
 require "ISUI/ISButton"
+require "ISUI/ISCollapsableWindow"
+require "ISUI/ISTabPanel"
+require "ISUI/ISTickBox"
+require "ISUI/ISScrollingListBox"
 
-VHSQueueControlPanel = ISPanel:derive("VHSQueueControlPanel")
+-- Built on the stock window widgets so the panel behaves like every other
+-- game window: drag it by the title bar, collapse/resize it, scroll the list.
+VHSQueueControlPanel = ISCollapsableWindow:derive("VHSQueueControlPanel")
+VHSQueueTapeList = ISScrollingListBox:derive("VHSQueueTapeList")
 
 local FONT = UIFont.Small
 local PAD = 8
@@ -55,70 +63,130 @@ local function isVHS(item)
     return VHSQueueShared and VHSQueueShared.isVHS(item) == true
 end
 
-local function currentId()
-    if VHSQueue.currentTape then return itemId(VHSQueue.currentTape) end
-    local remote = VHSQueue.remoteState
-    return remote and remote.currentId and tostring(remote.currentId) or nil
+-- Tape list ---------------------------------------------------------------
+
+function VHSQueueTapeList:doDrawItem(y, item, alt)
+    if not item.height then item.height = self.itemheight end
+    if (y + self:getYScroll() + item.height < 0) or (y + self:getYScroll() >= self.height) then
+        return y + item.height
+    end
+    local row = item.item or {}
+    if self.mouseoverselected == item.index and self:isMouseOver() and not self:isMouseOverScrollBar() then
+        self:drawMouseOverHighlight(0, y, self:getWidth(), item.height - 1)
+    end
+    self:drawRect(0, y + item.height - 1, self:getWidth(), 1, 0.25, 0.7, 0.7, 0.7)
+
+    local r, g, b = 0.9, 0.9, 0.9
+    if row.current then
+        r, g, b = 1.0, 0.78, 0.30
+    elseif row.next then
+        r, g, b = 0.55, 1.0, 0.55
+    elseif row.watched or row.dim then
+        r, g, b = 0.5, 0.5, 0.5
+    end
+    local maxWidth = self:getWidth() - 12 - (self:isVScrollBarVisible() and 14 or 0)
+    if item.fitWidth ~= maxWidth then
+        item.fitWidth = maxWidth
+        item.fitText = fitText(item.text, maxWidth)
+    end
+    self:drawText(item.fitText, 6, y + (item.height - self.fontHgt) / 2, r, g, b, 1, self.font)
+    return y + item.height
 end
 
-local function currentName()
-    if VHSQueue.currentTape then return itemName(VHSQueue.currentTape) end
-    local remote = VHSQueue.remoteState
-    return remote and remote.currentName or nil
-end
+-- Panel -------------------------------------------------------------------
 
 function VHSQueueControlPanel:new(tv, player)
     local screenW = getCore():getScreenWidth()
     local screenH = getCore():getScreenHeight()
-    local width = math.min(620, math.max(420, screenW - 40))
-    local height = math.min(520, math.max(320, screenH - 40))
-    local o = ISPanel:new(math.floor((screenW - width) / 2), math.floor((screenH - height) / 2), width, height)
+    local width = math.min(680, math.max(460, screenW - 40))
+    local height = math.min(520, math.max(340, screenH - 40))
+    local o = ISCollapsableWindow:new(math.floor((screenW - width) / 2), math.floor((screenH - height) / 2), width, height)
     setmetatable(o, self)
     self.__index = self
     o.tv = tv
     o.player = player
-    o.rows = {}
-    o.page = 1
-    o.pageSize = 1
-    o.maxPage = 1
+    o.title = T("IGUI_VHSQueue_ControlTitle", "VHS Batch Control Console")
+    o.minimumWidth = 460
+    o.minimumHeight = 340
+    o.category = VHSQueueShared.CATEGORY_ALL
+    o.tabCategories = {}
+    o.tabSignature = nil
+    o.rowSignature = nil
     o.lastRefresh = 0
-    o.background = false
+    o.seenQueueCategory = nil
+    o.statusText = ""
     o:initialise()
-    o:instantiate()
-    o:setWantMouseEvents(true)
     o:addToUIManager()
+    o:setVisible(true)
     o:bringToTop()
-    o:createButtons()
     return o
 end
 
-function VHSQueueControlPanel:createButtons()
+function VHSQueueControlPanel:createChildren()
+    ISCollapsableWindow.createChildren(self)
     local fh = fontHeight()
-    local buttonHeight = fh + 8
-    local y = self:getHeight() - PAD - buttonHeight
-    local buttonWidth = math.floor((self:getWidth() - PAD * 5) / 4)
-    if buttonWidth < 88 then buttonWidth = 88 end
-    local x = PAD
+    local th = self:titleBarHeight()
+    local tabHeight = fh + 6
+    self.tabTop = th
+    self.listTop = th + tabHeight + 1 + 4 + fh + 4
 
+    local rh = self:resizeWidgetHeight()
+    local buttonHeight = fh + 8
+    local buttonY = self.height - rh - PAD - buttonHeight
+    local tickHeight = fh + 6
+    local tickY = buttonY - 4 - tickHeight
+
+    local list = VHSQueueTapeList:new(PAD, self.listTop, self.width - PAD * 2, tickY - 4 - self.listTop)
+    list.anchorRight = true
+    list.anchorBottom = true
+    list:initialise()
+    list:instantiate()
+    list:setFont(FONT, 3)
+    list.drawBorder = true
+    list.selected = 0
+    self:addChild(list)
+    self.list = list
+
+    local tick = ISTickBox:new(PAD, tickY, self.width - PAD * 2, tickHeight, "", self, VHSQueueControlPanel.onAutoPauseChanged)
+    tick:initialise()
+    tick.anchorTop = false
+    tick.anchorBottom = true
+    tick.choicesColor = { r = 0.9, g = 0.9, b = 0.9, a = 1 }
+    tick:addOption(T("IGUI_VHSQueue_ControlAutoPause", "Auto-pause during playback when there is no book bonus"))
+    tick:setWidthToFit()
+    tick.tooltip = T("IGUI_VHSQueue_ControlAutoPauseTip",
+        "Skill tapes are held back (or stopped mid-tape) while you have no skill book XP bonus for their skill. Resume to play the held tape anyway.")
+    tick:setSelected(1, VHSQueue.autoPause == true)
+    self:addChild(tick)
+    self.tick = tick
+
+    local count = 5
+    local buttonWidth = math.floor((self.width - PAD * (count + 1)) / count)
+    local x = PAD
     local function button(label, callback)
-        local b = ISButton:new(x, y, buttonWidth, buttonHeight, label, self, callback)
+        local b = ISButton:new(x, buttonY, buttonWidth, buttonHeight, label, self, callback)
         b:initialise()
-        b:instantiate()
-        b:setDisplayBackground(true)
-        b:setBackgroundRGBA(0.12, 0.16, 0.20, 0.95)
-        b:setBackgroundColorMouseOverRGBA(0.26, 0.38, 0.48, 1)
-        b:setBorderRGBA(0.52, 0.70, 0.80, 1)
-        b:setFont(UIFont.Small)
-        b:setEnable(true)
+        b.anchorTop = false
+        b.anchorBottom = true
         self:addChild(b)
         x = x + buttonWidth + PAD
         return b
     end
+    self.startButton = button(T("IGUI_VHSQueue_ControlStart", "Play category"), self.onStart)
+    self.previousButton = button(T("IGUI_VHSQueue_ControlPrevious", "Previous"), self.onPrevious)
+    self.pauseButton = button(T("IGUI_VHSQueue_ControlPause", "Pause"), self.onPause)
+    self.nextButton = button(T("IGUI_VHSQueue_ControlNext", "Next"), self.onNext)
+    self.stopButton = button(T("IGUI_VHSQueue_ControlStop", "Stop"), self.onStop)
 
-    self.previousButton = button(T("IGUI_VHSQueue_ControlPrevious", "上一曲"), self.onPrevious)
-    self.pauseButton = button(T("IGUI_VHSQueue_ControlPause", "暂停"), self.onPause)
-    self.nextButton = button(T("IGUI_VHSQueue_ControlNext", "下一曲"), self.onNext)
-    self.closeButton = button(T("IGUI_VHSQueue_ControlClose", "关闭"), self.onClose)
+    self:refresh(true)
+end
+
+function VHSQueueControlPanel:onStart()
+    VHSQueue.start(self.category)
+end
+
+function VHSQueueControlPanel:onStop()
+    VHSQueue.stop()
 end
 
 function VHSQueueControlPanel:onPrevious()
@@ -137,211 +205,255 @@ function VHSQueueControlPanel:onPause()
     end
 end
 
-function VHSQueueControlPanel:onClose()
+function VHSQueueControlPanel:onAutoPauseChanged(index, selected)
+    VHSQueue.setAutoPause(selected == true)
+end
+
+function VHSQueueControlPanel:onTabActivated()
+    local tabs = self.tabs
+    local index = tabs and tabs:getActiveViewIndex()
+    local category = index and self.tabCategories[index]
+    if category and category ~= self.category then
+        self.category = category
+        self.rowSignature = nil
+    end
+end
+
+function VHSQueueControlPanel:close()
     VHSQueueControlPanel.instance = nil
     self:setVisible(false)
     self:removeFromUIManager()
 end
 
-function VHSQueueControlPanel:refresh()
-    local now = getTimestampMs()
-    if now - self.lastRefresh < REFRESH_MS then return end
-    self.lastRefresh = now
+-- Data --------------------------------------------------------------------
 
+function VHSQueueControlPanel:collectRows()
+    local S = VHSQueueShared
     local rows = {}
     local seen = {}
-    local active = VHSQueue.isActive()
-    local activeId = currentId()
-    local nextId = nil
-    if VHSQueue.queue and VHSQueue.queue[1] then nextId = itemId(VHSQueue.queue[1]) end
+    local nextId = VHSQueue.queue and VHSQueue.queue[1] and itemId(VHSQueue.queue[1]) or nil
 
     local function add(item, isCurrent)
-        if not item and not isCurrent then return end
         local id = itemId(item)
         if id and seen[id] then return end
         if id then seen[id] = true end
-        local kind = item and VHSQueueShared.mediaKind(item) or "other"
-        local name = item and itemName(item) or currentName() or "VHS"
-        local watched = item and VHSQueueShared.playerFinishedVHS(self.player, item) == true
         rows[#rows + 1] = {
-            name = name,
-            kind = kind,
-            watched = watched,
+            id = id or tostring(#rows + 1),
+            name = itemName(item),
+            info = S.mediaInfo(item),
+            watched = S.playerFinishedVHS(self.player, item) == true,
             current = isCurrent == true,
             next = id ~= nil and nextId ~= nil and id == nextId,
         }
     end
 
-    if active and activeId then
-        if VHSQueue.currentTape then
-            add(VHSQueue.currentTape, true)
-        else
-            local remote = VHSQueue.remoteState
-            rows[#rows + 1] = {
-                name = (remote and remote.currentName) or currentName() or "VHS",
-                kind = (remote and remote.category) or "other",
-                current = true,
-                watched = false,
-                next = false,
-            }
-        end
-    end
-
-    local storage = VHSQueue.selectedStorage or (self.tv and VHSQueueShared.linkedStorage(self.tv))
-    local container = storage and VHSQueueShared.containerOf(storage)
-    if container then
-        for _, item in ipairs(VHSQueueShared.inventoryItems(container)) do
-            if isVHS(item) then add(item, false) end
-        end
-    end
-
-    if #rows == 0 then
+    if VHSQueue.currentTape then
+        add(VHSQueue.currentTape, true)
+    elseif VHSQueue.remoteState and VHSQueue.remoteState.currentName and VHSQueue.remoteState.currentName ~= "" then
+        -- Multiplayer: the server moved the playing tape into the VCR, so it is no longer in storage.
         rows[#rows + 1] = {
-            name = T("IGUI_VHSQueue_ControlNoTapes", "没有可显示的录像带"),
-            kind = "other",
+            id = "remote:" .. tostring(VHSQueue.remoteState.currentId),
+            name = VHSQueue.remoteState.currentName,
+            info = { kind = S.MEDIA_KIND_OTHER, skills = {}, recipe = false },
+            remoteCurrent = true,
             watched = false,
-            current = false,
+            current = true,
             next = false,
         }
     end
-
-    self.rows = rows
-    self:updateButtons()
-end
-
-function VHSQueueControlPanel:updateButtons()
-    local paused = VHSQueue.isPaused()
-    -- The buttons are intentionally kept enabled: ISButton's disabled palette
-    -- is almost black on this translucent panel. The action handlers validate
-    -- whether an action is currently possible and provide feedback.
-    if self.pauseButton then
-        self.pauseButton.title = paused
-            and T("IGUI_VHSQueue_ControlResume", "继续")
-            or T("IGUI_VHSQueue_ControlPause", "暂停")
+    local storage = VHSQueue.selectedStorage or (self.tv and S.linkedStorage(self.tv))
+    local container = storage and S.containerOf(storage)
+    if container then
+        for _, item in ipairs(S.inventoryItems(container)) do
+            if isVHS(item) then add(item, false) end
+        end
     end
+    return rows
 end
 
-function VHSQueueControlPanel:headerHeight()
-    return fontHeight() + 12
+function VHSQueueControlPanel:categoriesFor(rows)
+    local S = VHSQueueShared
+    local present = {}
+    local hasRecipe = false
+    for _, row in ipairs(rows) do
+        for _, code in ipairs(row.info.skills) do present[code] = true end
+        if row.info.recipe then hasRecipe = true end
+    end
+    local list = { S.CATEGORY_ALL, S.MEDIA_KIND_RELAX, S.MEDIA_KIND_LEARN }
+    if hasRecipe then list[#list + 1] = S.CATEGORY_RECIPE end
+    local active = VHSQueue.queueCategory
+    local activeSkill = active and S.categorySkill(active)
+    for _, spec in ipairs(S.SKILLS) do
+        if present[spec.code] or spec.code == activeSkill then
+            list[#list + 1] = S.skillCategory(spec.code)
+        end
+    end
+    return list
 end
 
-function VHSQueueControlPanel:footerHeight()
-    return fontHeight() + 8 + PAD * 2
-end
-
-function VHSQueueControlPanel:bodyRect()
-    return PAD, self:headerHeight(), self:getWidth() - PAD * 2,
-        self:getHeight() - self:headerHeight() - self:footerHeight()
-end
-
-function VHSQueueControlPanel:layoutPages()
+function VHSQueueControlPanel:rebuildTabs(categories)
+    local S = VHSQueueShared
+    if self.tabs then self:removeChild(self.tabs) end
     local fh = fontHeight()
-    local _, _, _, bodyH = self:bodyRect()
-    self.pageSize = math.max(1, math.floor(bodyH / (fh + 1)))
-    self.maxPage = math.max(1, math.ceil(#self.rows / self.pageSize))
-    if self.page > self.maxPage then self.page = self.maxPage end
-    if self.page < 1 then self.page = 1 end
+    local tabs = ISTabPanel:new(0, self.tabTop, self.width, fh + 7)
+    tabs.anchorRight = true
+    tabs:initialise()
+    tabs:instantiate()
+    tabs.tabPadX = 14
+    tabs:setEqualTabWidth(false)
+    tabs.target = self
+    tabs.onActivateView = VHSQueueControlPanel.onTabActivated
+    self:addChild(tabs)
+    self.tabs = tabs
+    self.tabCategories = categories
+    for _, category in ipairs(categories) do
+        local view = ISPanel:new(0, 0, 1, 1)
+        view:initialise()
+        view:instantiate()
+        view:noBackground()
+        tabs:addView(S.categoryLabel(category), view)
+    end
+    self:selectCategory(self.category)
+end
+
+function VHSQueueControlPanel:selectCategory(category)
+    for index, value in ipairs(self.tabCategories) do
+        if value == category then
+            self.category = category
+            self.tabs:activateViewById(index)
+            return
+        end
+    end
+    self.category = VHSQueueShared.CATEGORY_ALL
+    self.tabs:activateViewById(1)
+end
+
+local function rowTag(row)
+    local S = VHSQueueShared
+    if row.remoteCurrent then return S.categoryLabel(VHSQueue.queueCategory) end
+    local info = row.info
+    if #info.skills > 0 then
+        local names = {}
+        for _, code in ipairs(info.skills) do names[#names + 1] = S.skillLabel(code) end
+        return table.concat(names, "/")
+    end
+    if info.recipe then return S.categoryLabel(S.CATEGORY_RECIPE) end
+    if info.kind == S.MEDIA_KIND_RELAX then return S.categoryLabel(S.MEDIA_KIND_RELAX) end
+    return S.text("IGUI_VHSQueue_TabOther", "Other")
+end
+
+function VHSQueueControlPanel:rebuildList(rows)
+    local S = VHSQueueShared
+    local list = self.list
+    local scroll = list:getYScroll()
+    list:clear()
+    local shown = 0
+    for _, row in ipairs(rows) do
+        if row.remoteCurrent or S.infoMatchesCategory(row.info, self.category) then
+            shown = shown + 1
+            local prefix = row.current and "> " or (row.next and "+ " or "  ")
+            local tag = rowTag(row)
+            local tip = tag
+            if row.watched then tip = tip .. " - " .. T("IGUI_VHSQueue_ControlWatched", "already watched") end
+            list:addItem(prefix .. "[" .. tag .. "] " .. row.name, row, tip)
+        end
+    end
+    if shown == 0 then
+        list:addItem(T("IGUI_VHSQueue_ControlNoTapes", "No tapes in this category."), { dim = true })
+    end
+    list.selected = 0
+    list:setYScroll(scroll)
+end
+
+function VHSQueueControlPanel:buildStatus()
+    local S = VHSQueueShared
+    if not VHSQueue.isActive() then
+        return T("IGUI_VHSQueue_ControlStatusIdle", "No batch running. Pick a tab and press Play.")
+    end
+    local name, index, total
+    local remote = VHSQueue.remoteState
+    if remote and (isClient and isClient()) then
+        name = remote.currentName
+        index = tonumber(remote.index) or 1
+        total = tonumber(remote.total) or 0
+    else
+        local history = VHSQueue.history and #VHSQueue.history or 0
+        local queued = VHSQueue.queue and #VHSQueue.queue or 0
+        local current = VHSQueue.currentTape
+        name = current and itemName(current) or (VHSQueue.queue and VHSQueue.queue[1] and itemName(VHSQueue.queue[1]))
+        index = history + 1
+        total = history + queued + (current and 1 or 0)
+    end
+    local template = VHSQueue.isPaused()
+        and T("IGUI_VHSQueue_ControlStatusPaused", "Paused: %s (%d/%d) [%s]")
+        or T("IGUI_VHSQueue_ControlStatusPlaying", "Playing: %s (%d/%d) [%s]")
+    local ok, text = pcall(string.format, template, name and name ~= "" and name or "-", index, total,
+        S.categoryLabel(VHSQueue.queueCategory))
+    if not ok then text = tostring(name or "-") end
+    local reason = (remote and remote.pauseReason) or VHSQueue.pauseReason
+    if VHSQueue.isPaused() and reason == "noBonus" then
+        text = text .. " - " .. T("IGUI_VHSQueue_ControlReasonNoBonus", "no book bonus; resume to play it anyway")
+    end
+    return text
+end
+
+function VHSQueueControlPanel:refresh(force)
+    local now = getTimestampMs()
+    if not force and now - self.lastRefresh < REFRESH_MS then return end
+    self.lastRefresh = now
+
+    local rows = self:collectRows()
+    local categories = self:categoriesFor(rows)
+    local tabSignature = table.concat(categories, "|")
+    if tabSignature ~= self.tabSignature then
+        self.tabSignature = tabSignature
+        self:rebuildTabs(categories)
+    end
+
+    local active = VHSQueue.queueCategory
+    if active ~= self.seenQueueCategory then
+        self.seenQueueCategory = active
+        if active then self:selectCategory(active) end
+    end
+
+    local parts = { self.category }
+    for _, row in ipairs(rows) do
+        parts[#parts + 1] = row.id .. (row.current and "c" or "") .. (row.next and "n" or "") .. (row.watched and "w" or "")
+    end
+    local rowSignature = table.concat(parts, ",")
+    if rowSignature ~= self.rowSignature then
+        self.rowSignature = rowSignature
+        self:rebuildList(rows)
+    end
+
+    local status = self:buildStatus()
+    if status ~= self.statusText then
+        self.statusText = status
+        self.statusFit = nil
+    end
+    if self.pauseButton then
+        self.pauseButton.title = VHSQueue.isPaused()
+            and T("IGUI_VHSQueue_ControlResume", "Resume")
+            or T("IGUI_VHSQueue_ControlPause", "Pause")
+    end
+    if self.tick and self.tick:isSelected(1) ~= (VHSQueue.autoPause == true) then
+        self.tick:setSelected(1, VHSQueue.autoPause == true)
+    end
 end
 
 function VHSQueueControlPanel:prerender()
-    self:drawRect(0, 0, self:getWidth(), self:getHeight(), 0.90, 0.055, 0.06, 0.07)
-    self:drawRectBorder(0, 0, self:getWidth(), self:getHeight(), 0.7, 0.42, 0.44, 0.46)
-    local footerTop = self:getHeight() - self:footerHeight()
-    self:drawRect(0, footerTop, self:getWidth(), self:footerHeight(), 0.72, 0.035, 0.045, 0.055)
-    self:drawRect(PAD, footerTop, self:getWidth() - PAD * 2, 1, 0.55, 0.52, 0.58, 0.62)
+    ISCollapsableWindow.prerender(self)
+    if not self.isCollapsed then self:refresh(false) end
 end
 
 function VHSQueueControlPanel:render()
-    self:refresh()
-    self:layoutPages()
-
-    local fh = fontHeight()
-    local title = T("IGUI_VHSQueue_ControlTitle", "VHS 批量播放控制台")
-    local category = VHSQueue.queueCategory
-    if category then
-        title = title .. "  " .. VHSQueueShared.mediaKindLabel(category)
+    ISCollapsableWindow.render(self)
+    if self.isCollapsed then return end
+    local y = self.tabTop + fontHeight() + 6 + 1 + 4
+    local maxWidth = self.width - PAD * 2
+    if not self.statusFit or self.statusFitWidth ~= maxWidth then
+        self.statusFitWidth = maxWidth
+        self.statusFit = fitText(self.statusText or "", maxWidth)
     end
-
-    local pageText = tostring(self.page) .. "/" .. tostring(self.maxPage)
-    local pageWidth = getTextManager():MeasureStringX(FONT, pageText)
-    local arrowW, arrowGap = 18, 6
-    local pageTextX, prevX, nextX
-    if self.maxPage > 1 then
-        nextX = self:getWidth() - PAD - arrowW
-        pageTextX = nextX - arrowGap - pageWidth
-        prevX = pageTextX - arrowGap - arrowW
-    else
-        pageTextX = self:getWidth() - PAD - pageWidth
-    end
-    local titleMax = (prevX or pageTextX) - PAD - 8
-    self:drawText(fitText(title, math.max(100, titleMax)), PAD, PAD - 2, 0.95, 0.95, 0.95, 1, FONT)
-    self:drawText(pageText, pageTextX, PAD - 2, 0.78, 0.78, 0.78, 1, FONT)
-    self.prevRect = nil
-    self.nextRect = nil
-    if self.maxPage > 1 then
-        local arrowY = PAD - 2
-        self.prevRect = { x = prevX, y = arrowY, w = arrowW, h = fh }
-        self.nextRect = { x = nextX, y = arrowY, w = arrowW, h = fh }
-        self:drawText("<", prevX + 4, arrowY, 0.85, 0.85, 0.85, 1, FONT)
-        self:drawText(">", nextX + 4, arrowY, 0.85, 0.85, 0.85, 1, FONT)
-    end
-
-    local _, bodyY, bodyW, bodyH = self:bodyRect()
-    self:drawRect(PAD, bodyY - 2, bodyW, 1, 0.35, 0.6, 0.62, 0.65)
-    local rowHeight = fh + 1
-    local first = (self.page - 1) * self.pageSize + 1
-    local last = math.min(#self.rows, first + self.pageSize - 1)
-    local y = bodyY + 4
-    for index = first, last do
-        local row = self.rows[index]
-        local tag = VHSQueueShared.mediaKindLabel(row.kind)
-        local prefix = ""
-        if row.current then prefix = "> " elseif row.next then prefix = "+ " else prefix = "  " end
-        local text = prefix .. tag .. " " .. row.name
-        local r, g, b = 0.9, 0.9, 0.9
-        if row.current then
-            r, g, b = 1.0, 0.78, 0.30
-        elseif row.next then
-            r, g, b = 0.55, 1.0, 0.55
-        elseif row.watched then
-            r, g, b = 0.5, 0.5, 0.5
-        elseif row.kind == VHSQueueShared.MEDIA_KIND_OTHER then
-            r, g, b = 0.62, 0.62, 0.62
-        end
-        self:drawText(fitText(text, bodyW), PAD, y, r, g, b, 1, FONT)
-        y = y + rowHeight
-    end
-end
-
-function VHSQueueControlPanel:onMouseDown(x, y)
-    if self.prevRect and x >= self.prevRect.x and x <= self.prevRect.x + self.prevRect.w
-        and y >= self.prevRect.y and y <= self.prevRect.y + self.prevRect.h then
-        if self.page > 1 then self.page = self.page - 1 end
-        return true
-    end
-    if self.nextRect and x >= self.nextRect.x and x <= self.nextRect.x + self.nextRect.w
-        and y >= self.nextRect.y and y <= self.nextRect.y + self.nextRect.h then
-        if self.page < self.maxPage then self.page = self.page + 1 end
-        return true
-    end
-    return false
-end
-
-function VHSQueueControlPanel:onMouseWheel(del)
-    if not self.maxPage or self.maxPage <= 1 then return false end
-    if del and del ~= 0 then
-        -- The old mapping used page - del, which reversed the wheel
-        -- direction in game. Use the inverse so the visible scroll direction
-        -- matches the page movement.
-        local step = del > 0 and 1 or -1
-        self.page = self.page + step
-        if self.page < 1 then self.page = 1 end
-        if self.page > self.maxPage then self.page = self.maxPage end
-        return true
-    end
-    return false
-end
-
-function VHSQueueControlPanel:close()
-    self:onClose()
+    self:drawText(self.statusFit, PAD, y, 0.95, 0.95, 0.95, 1, FONT)
 end

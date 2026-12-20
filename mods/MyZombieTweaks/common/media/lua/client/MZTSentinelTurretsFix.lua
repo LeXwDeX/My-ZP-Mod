@@ -16,7 +16,7 @@ if isServer and isServer() then
     return
 end
 
-local FIX_VERSION = "0.3.37"
+local FIX_VERSION = "0.3.38"
 
 local M = _G.MZTSentinelTurretsFix or {}
 _G.MZTSentinelTurretsFix = M

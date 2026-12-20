@@ -3,6 +3,5 @@
 # 名单里的文件一旦不再含中文字面量，verify 会报“白名单过期”，要同步删掉。
 mods/MyZombieTweaks/common/media/lua/client/WhatItDoesCN.lua            # 汉化 What It Does 的英文原文 -> 中文对照表（仅客户端显示）
 mods/MyZombieTweaks/common/media/lua/client/MeatExpansionHuntingCN.lua  # 汉化 Meat Expansion / Hunting 动物名对照表（仅客户端显示）
-mods/MyZombieTweaks/common/media/lua/client/VHSQueue/VHSQueueControlPanel.lua  # T(key, 中文 fallback)：翻译键缺失时的回退文字
 mods/MyZombieTweaks/common/media/lua/shared/TimeScaleNameFix.lua        # 十进制转义的中文字节串（\229\159...）：服务端读不到翻译文件，创建物品时直接写中文名
 mods/MyZombieTweaks/common/media/lua/shared/TimeScaleMealNameFix.lua    # 同上：食材/菜式词表，转义字节串，服务端写名字用

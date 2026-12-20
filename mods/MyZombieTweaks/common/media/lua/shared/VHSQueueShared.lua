@@ -368,27 +368,69 @@ function VHSQueueShared.isVHS(item)
 end
 
 -- Recorded-media VHS programs store their gameplay effects in the per-line
--- `codes` field. Skill tapes grant a perk point or unlock a recipe; ordinary
+-- `codes` field. Skill tapes grant skill XP or unlock a recipe; ordinary
 -- entertainment tapes only carry mood/status effects. MediaCategory is not
 -- sufficient here: both Retail-VHS and Home-VHS contain both kinds.
 VHSQueueShared.MEDIA_KIND_LEARN = "learn"
 VHSQueueShared.MEDIA_KIND_RELAX = "relax"
 VHSQueueShared.MEDIA_KIND_OTHER = "other"
 
-local MEDIA_SKILL_CODES = {
-    AIM = true, BLA = true, BUA = true, COO = true, CRP = true,
-    DOC = true, ELC = true, FIS = true, FKN = true, FOR = true,
-    FRM = true, HUS = true, LFT = true, MEC = true, MTL = true,
-    POT = true, REL = true, SBA = true, TAI = true, TRA = true,
+-- Play categories used by the control panel tabs. A tape is classified by the
+-- skill XP its lines grant; a tape granting several skills belongs to each of
+-- them. "learn" and "relax" double as the legacy context-menu categories.
+VHSQueueShared.CATEGORY_ALL = "all"
+VHSQueueShared.CATEGORY_RECIPE = "recipe"
+VHSQueueShared.SKILL_PREFIX = "skill:"
+
+-- RecordedMedia code prefix -> perk (Perks.<perk>) and the suffix of the
+-- vanilla IGUI_perks_<label> key that names the skill.
+local SKILLS = {
+    { code = "ELC", perk = "Electricity", label = "Electricity" },
+    { code = "MEC", perk = "Mechanics", label = "Mechanics" },
+    { code = "COO", perk = "Cooking", label = "Cooking" },
+    { code = "CRP", perk = "Woodwork", label = "Carpentry" },
+    { code = "MTL", perk = "MetalWelding", label = "MetalWelding" },
+    { code = "FRM", perk = "Farming", label = "Farming" },
+    { code = "DOC", perk = "Doctor", label = "Doctor" },
+    { code = "AIM", perk = "Aiming", label = "Aiming" },
+    { code = "REL", perk = "Reloading", label = "Reloading" },
+    { code = "TAI", perk = "Tailoring", label = "Tailoring" },
+    { code = "FIS", perk = "Fishing", label = "Fishing" },
+    { code = "TRA", perk = "Trapping", label = "Trapping" },
+    { code = "FOR", perk = "PlantScavenging", label = "Foraging" },
+    { code = "HUS", perk = "Husbandry", label = "Husbandry" },
+    { code = "POT", perk = "Pottery", label = "Pottery" },
+    { code = "BLA", perk = "Blacksmith", label = "Blacksmith" },
+    { code = "FKN", perk = "FlintKnapping", label = "FlintKnapping" },
+    { code = "CRV", perk = "Carving", label = "Carving" },
+    { code = "MAS", perk = "Masonry", label = "Masonry" },
+    { code = "GLA", perk = "Glassmaking", label = "Glassmaking" },
+    { code = "BUT", perk = "Butchering", label = "Butchering" },
+    { code = "TRK", perk = "Tracking", label = "Tracking" },
+    { code = "CMB", perk = "Combat", label = "Combat" },
+    { code = "BAA", perk = "Axe", label = "Axe" },
+    { code = "BUA", perk = "Blunt", label = "Blunt" },
+    { code = "SBU", perk = "SmallBlunt", label = "SmallBlunt" },
+    { code = "LBA", perk = "LongBlade", label = "LongBlade" },
+    { code = "SBA", perk = "SmallBlade", label = "SmallBlade" },
+    { code = "SPE", perk = "Spear", label = "Spear" },
+    { code = "SPR", perk = "Sprinting", label = "Sprinting" },
+    { code = "LFT", perk = "Lightfoot", label = "Lightfooted" },
+    { code = "NIM", perk = "Nimble", label = "Nimble" },
+    { code = "SNE", perk = "Sneak", label = "Sneaking" },
 }
+VHSQueueShared.SKILLS = SKILLS
+
+local SKILL_BY_CODE = {}
+for _, spec in ipairs(SKILLS) do SKILL_BY_CODE[spec.code] = spec end
 
 local MEDIA_EFFECT_CODES = {
     BOR = true, STS = true, FAT = true, PAN = true,
 }
 
-local mediaKindCache = {}
+local mediaInfoCache = {}
 
-local function mediaKindCacheKey(item)
+local function mediaInfoCacheKey(item)
     local id = VHSQueueShared.safeCall(item, "getID")
     if id == nil then id = VHSQueueShared.safeCall(item, "getIDUnique") end
     if id == nil then id = VHSQueueShared.safeCall(item, "getItemID") end
@@ -396,12 +438,15 @@ local function mediaKindCacheKey(item)
     return tostring(id) .. ":" .. tostring(VHSQueueShared.safeCall(item, "getRecordedMediaIndex"))
 end
 
-local function readMediaKind(item)
+-- Returns the classification and whether the media data could be resolved
+-- (unresolved results are not cached so a later call can retry).
+local function readMediaInfo(item)
+    local info = { kind = VHSQueueShared.MEDIA_KIND_OTHER, skills = {}, recipe = false }
     local media = VHSQueueShared.mediaDataForItem(item)
-    if not media then return VHSQueueShared.MEDIA_KIND_OTHER end
+    if not media then return info, false end
 
     local count = tonumber(VHSQueueShared.safeCall(media, "getLineCount")) or 0
-    if count <= 0 then return VHSQueueShared.MEDIA_KIND_OTHER end
+    if count <= 0 then return info, true end
 
     -- Java exposes getLine(int) as a zero-based index. Probe once so a future
     -- binding change cannot silently turn every tape into "other".
@@ -409,8 +454,8 @@ local function readMediaKind(item)
     if not VHSQueueShared.safeCall(media, "getLine", 0) then start = 1 end
 
     local hasBoredom = false
-    local hasSkill = false
     local hasUnknown = false
+    local found = {}
     for index = start, start + count - 1 do
         local line = VHSQueueShared.safeCall(media, "getLine", index)
         local codes = line and VHSQueueShared.safeCall(line, "getCodes") or ""
@@ -421,9 +466,9 @@ local function readMediaKind(item)
                 if prefix then
                     prefix = string.upper(prefix)
                     if prefix == "RCP" and string.find(code, "=", 1, true) then
-                        hasSkill = true
-                    elseif MEDIA_SKILL_CODES[prefix] then
-                        hasSkill = true
+                        info.recipe = true
+                    elseif SKILL_BY_CODE[prefix] then
+                        found[prefix] = true
                     elseif prefix == "BOR" then
                         hasBoredom = true
                     elseif MEDIA_EFFECT_CODES[prefix] then
@@ -436,18 +481,72 @@ local function readMediaKind(item)
         end
     end
 
-    if hasSkill then return VHSQueueShared.MEDIA_KIND_LEARN end
-    if hasBoredom and not hasUnknown then return VHSQueueShared.MEDIA_KIND_RELAX end
-    return VHSQueueShared.MEDIA_KIND_OTHER
+    for _, spec in ipairs(SKILLS) do
+        if found[spec.code] then info.skills[#info.skills + 1] = spec.code end
+    end
+
+    if #info.skills > 0 or info.recipe then
+        info.kind = VHSQueueShared.MEDIA_KIND_LEARN
+    elseif hasBoredom and not hasUnknown then
+        info.kind = VHSQueueShared.MEDIA_KIND_RELAX
+    end
+    return info, true
+end
+
+local EMPTY_INFO = { kind = VHSQueueShared.MEDIA_KIND_OTHER, skills = {}, recipe = false }
+
+-- { kind = "learn"|"relax"|"other", skills = {code, ...}, recipe = bool }
+-- Treat the result as read-only: it is cached per tape.
+function VHSQueueShared.mediaInfo(item)
+    if not item then return EMPTY_INFO end
+    local key = mediaInfoCacheKey(item)
+    if key and mediaInfoCache[key] then return mediaInfoCache[key] end
+    local info, resolved = readMediaInfo(item)
+    if key and resolved then mediaInfoCache[key] = info end
+    return info
 end
 
 function VHSQueueShared.mediaKind(item)
-    if not item then return VHSQueueShared.MEDIA_KIND_OTHER end
-    local key = mediaKindCacheKey(item)
-    if key and mediaKindCache[key] then return mediaKindCache[key] end
-    local kind = readMediaKind(item)
-    if key then mediaKindCache[key] = kind end
-    return kind
+    return VHSQueueShared.mediaInfo(item).kind
+end
+
+function VHSQueueShared.skillCategory(code)
+    return VHSQueueShared.SKILL_PREFIX .. tostring(code)
+end
+
+-- Returns the skill code of a "skill:<CODE>" category, or nil.
+function VHSQueueShared.categorySkill(category)
+    local prefix = VHSQueueShared.SKILL_PREFIX
+    if type(category) ~= "string" or string.sub(category, 1, #prefix) ~= prefix then return nil end
+    local code = string.sub(category, #prefix + 1)
+    if SKILL_BY_CODE[code] then return code end
+    return nil
+end
+
+function VHSQueueShared.validCategory(category)
+    return category == VHSQueueShared.CATEGORY_ALL
+        or category == VHSQueueShared.MEDIA_KIND_LEARN
+        or category == VHSQueueShared.MEDIA_KIND_RELAX
+        or category == VHSQueueShared.CATEGORY_RECIPE
+        or VHSQueueShared.categorySkill(category) ~= nil
+end
+
+function VHSQueueShared.infoMatchesCategory(info, category)
+    if category == nil or category == VHSQueueShared.CATEGORY_ALL then return true end
+    if category == VHSQueueShared.MEDIA_KIND_LEARN or category == VHSQueueShared.MEDIA_KIND_RELAX then
+        return info.kind == category
+    end
+    if category == VHSQueueShared.CATEGORY_RECIPE then return info.recipe == true end
+    local code = VHSQueueShared.categorySkill(category)
+    if not code then return false end
+    for _, have in ipairs(info.skills) do
+        if have == code then return true end
+    end
+    return false
+end
+
+function VHSQueueShared.matchesCategory(item, category)
+    return VHSQueueShared.infoMatchesCategory(VHSQueueShared.mediaInfo(item), category)
 end
 
 function VHSQueueShared.mediaKindLabelKey(kind)
@@ -456,10 +555,87 @@ function VHSQueueShared.mediaKindLabelKey(kind)
     return "IGUI_VHSQueue_KindOther"
 end
 
-function VHSQueueShared.mediaKindLabel(kind)
-    return VHSQueueShared.text(VHSQueueShared.mediaKindLabelKey(kind), kind or "other")
+function VHSQueueShared.skillLabel(code)
+    local spec = SKILL_BY_CODE[code]
+    if not spec then return tostring(code) end
+    return VHSQueueShared.text("IGUI_perks_" .. spec.label, spec.label)
 end
 
+-- Short tab / row label of a play category.
+function VHSQueueShared.categoryLabel(category)
+    if category == nil or category == VHSQueueShared.CATEGORY_ALL then
+        return VHSQueueShared.text("IGUI_VHSQueue_TabAll", "All")
+    end
+    if category == VHSQueueShared.MEDIA_KIND_RELAX then
+        return VHSQueueShared.text("IGUI_VHSQueue_TabRelax", "Entertainment")
+    end
+    if category == VHSQueueShared.MEDIA_KIND_LEARN then
+        return VHSQueueShared.text("IGUI_VHSQueue_TabSkills", "All skills")
+    end
+    if category == VHSQueueShared.CATEGORY_RECIPE then
+        return VHSQueueShared.text("IGUI_VHSQueue_TabRecipe", "Recipes")
+    end
+    local code = VHSQueueShared.categorySkill(category)
+    if code then return VHSQueueShared.skillLabel(code) end
+    return tostring(category)
+end
+
+function VHSQueueShared.mediaKindLabel(kind)
+    if kind == VHSQueueShared.MEDIA_KIND_LEARN or kind == VHSQueueShared.MEDIA_KIND_RELAX
+        or kind == VHSQueueShared.MEDIA_KIND_OTHER or kind == nil then
+        return VHSQueueShared.text(VHSQueueShared.mediaKindLabelKey(kind), kind or "other")
+    end
+    return VHSQueueShared.categoryLabel(kind)
+end
+
+-- A book bonus is the XP multiplier the game keeps per perk after a skill book
+-- was read (vanilla shows it as the arrows in the skill list).
+function VHSQueueShared.skillHasBonus(player, code)
+    local spec = SKILL_BY_CODE[code]
+    if not spec or not player or not Perks then return false end
+    local perk = Perks[spec.perk]
+    if not perk then return false end
+    local xp = VHSQueueShared.safeCall(player, "getXp")
+    local multiplier = xp and VHSQueueShared.safeCall(xp, "getMultiplier", perk)
+    return type(multiplier) == "number" and multiplier > 0
+end
+
+function VHSQueueShared.bonusCodes(player)
+    local list = {}
+    for _, spec in ipairs(SKILLS) do
+        if VHSQueueShared.skillHasBonus(player, spec.code) then list[#list + 1] = spec.code end
+    end
+    return list
+end
+
+-- Network lists are untrusted: keep only known skill codes.
+function VHSQueueShared.bonusSet(list)
+    local set = {}
+    if type(list) ~= "table" then return set end
+    for _, code in ipairs(list) do
+        if type(code) == "string" and SKILL_BY_CODE[code] then set[code] = true end
+    end
+    return set
+end
+
+-- True (plus the skills that were checked) when the tape grants skill XP for
+-- the played category but the player holds no book bonus for any of them.
+-- Entertainment, recipe-only and unclassified tapes never need a bonus.
+function VHSQueueShared.lacksBonus(info, category, bonus)
+    local relevant = info.skills
+    local only = VHSQueueShared.categorySkill(category)
+    if only then
+        relevant = {}
+        for _, code in ipairs(info.skills) do
+            if code == only then relevant[1] = code end
+        end
+    end
+    if #relevant == 0 then return false, relevant end
+    for _, code in ipairs(relevant) do
+        if bonus and bonus[code] then return false, relevant end
+    end
+    return true, relevant
+end
 VHSQueueShared.INSTALL_ITEMS = {
     { key = "powerBar",     label = "Power Bar",         labelKey = "ContextMenu_VHSQueue_ItemPowerBar",     match = {"BASEPOWERBAR"} },
     { key = "receiver",     label = "Radio Receiver",    labelKey = "ContextMenu_VHSQueue_ItemReceiver",     match = {"RADIORECEIVER"} },
