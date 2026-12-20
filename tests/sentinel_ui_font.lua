@@ -141,7 +141,7 @@ local closes = 0
 function SNSNetWindow.close() closes = closes + 1 end
 
 local F = dofile(FIX_PATH)
-assertTrue(F and F.VERSION == "0.3.36", "fix module returned, version 0.3.36")
+assertTrue(F and F.VERSION == "0.3.37", "fix module returned, version 0.3.37")
 
 -- sizes per font
 setFont(14, 20)
@@ -358,7 +358,7 @@ function SNTMinePanel.prerender(self) minePre = minePre + 1 end
 function SNTMinePanel.render(self) mineRender = mineRender + 1 end
 SNS = { Client = { mineAt = 5, objectsAt = 5 } }
 local P = dofile(MINE_PATH)
-assertTrue(P and P.VERSION == "0.3.36", "mine page module returned")
+assertTrue(P and P.VERSION == "0.3.37", "mine page module returned")
 
 local SUMMARY = "12 个物体  -  2 个警报  -  1 个已空  -  3 个弹药不足  -  1 个受损"
 local function mkMine(pw, ph, admin)

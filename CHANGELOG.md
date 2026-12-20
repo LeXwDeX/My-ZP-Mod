@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.37（2026-12-20）
+
+- 修复：废车场哨兵（SentinelTurrets）把被拖拽的尸体当成活僵尸瞄准射击，导致区域任务（AreaTasks）“移至容器/地面”刚抓起尸体就停止，提示“拖拽过程中无法到达选定的尸体目的地”（受阻 N）。
+  - 根因：B42 里被拖拽的尸体是一个 `reanimatedForGrappleOnly = true` 的 IsoZombie，在 cell 僵尸列表里、未死亡、直立，哨兵的目标筛选当它是僵尸，炮塔转向并开火，打断拖拽；区域任务随后判定目的地不可达而停止。
+  - 新增 `shared/MZTSentinelDraggedCorpse.lua`：包装上游已有的“NPC 豁免”入口 `SNT.NPC.isNpc` / `SNT.NPC.hostile`，被拖拽的尸体视为“不敌对的 NPC”；炮塔默认立场（豁免非敌对 NPC）以及迫击炮、弹簧、特斯拉塔、无人机共用的 `Server._spared` 都会跳过它。传感器网络仍按原判断（`SNS.isNpc` 指回原函数），拖拽的尸体对传感器仍是僵尸。
+  - 未改：管理员把某个炮塔的“NPC 立场”设为“射击所有 NPC”时，上游在询问 `isNpc` 之前就决定射击，该炮塔仍会打被拖拽的尸体。
+  - 测试：新增 `tests/sentinel_dragged_corpse.lua`。
+- 修复：区域任务框选时绿色/蓝色选区矩形拖动时闪烁，鼠标停下后常常消失，需要反复拖动才能看到范围。
+  - 根因：选区面板（`AreaTasks.SelectionUI`，屏幕外 1×1 的面板）在 `prerender()` 里每个 UI 帧调用 `addAreaHighlightForPlayer` 画矩形；引擎只保留“本 UI 帧添加”的高亮（`FBORenderAreaHighlights` 丢弃时间戳不等于 `UIManager.uiRenderTimeMS` 的项）。PZ_Optimization 的 `uiRetained` 在窗口自认没变化时回放上一帧画面、不执行它的 Lua；选区面板什么都不画，鼠标不动时被判为“没变”，`prerender()` 被跳过，矩形随即消失，拖动时窗口偶尔刷新所以闪烁。
+  - 新增 `client/MZTAreaTasksSelectionHighlight.lua`：在每个 UI 帧都会触发、不被回放的 `OnPreUIDraw` 里，对每个活动选区面板调用它自己原来的 `prerender()`；同一帧引擎随后的 `prerender()` 调用被跳过，矩形不会重复叠加；`OnPostUIDraw` 清标记；原函数报错时保持引擎调用以便照常记日志。不改工坊文件，AreaTasks 未启用时不加载。
+  - 测试：新增 `tests/area_tasks_selection_highlight.lua`。
+- 版本号随 `mod.info` 提升到 0.3.37。
+
 ## 0.3.36（2026-12-20）
 
 - 新增：废车场哨兵（SentinelTurrets）对所有玩家开放，不再区分物品所属人。
