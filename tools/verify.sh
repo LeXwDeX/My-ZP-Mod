@@ -98,6 +98,54 @@ if [ -f "$ROOT/server/manifest.json" ]; then
   while IFS= read -r f; do python3 -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1], "exec")' "$f" 2>/dev/null || { pybad=$((pybad+1)); bad "Python 语法失败：${f#$ROOT/}"; }; done < <(find "$ROOT/server/scripts" -name '*.py' | sort)
   while IFS= read -r f; do bash -n "$f" 2>/dev/null || { shbad=$((shbad+1)); bad "bash -n 失败：${f#$ROOT/}"; }; done < <(find "$ROOT/server/scripts" -name '*.sh' | sort)
   say "服务端脚本：Python/Bash 语法检查完成"
+
+  # 5b-1. 仓库 manifest 必须与正式服一致（2026-12-15 正式服在仓库外升级 PZO / GeneratorWear，仓库 bundle 落后 5 天才发现）
+  #   正式服先于仓库改动 → FAIL，先把 jar/manifest 回收入库；仓库领先（新 jar 已提交、尚未部署）时设 MZT_MANIFEST_AHEAD="<理由>" 降为 WARN。
+  PROD="${PZ_PROD_ROOT:-/DATA/AppData/ProjectZomboid}"
+  pm=$(mktemp); ph=$(mktemp)
+  if sudo -n cat "$PROD/deploy/server-manifest.json" >"$pm" 2>/dev/null; then
+    python3 - "$ROOT/server/manifest.json" "$pm" >"$ph.jars" <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1], encoding="utf-8"))
+for a in m["agents"]:
+    print("%s\t%s/%s" % (a["jar"], a["location"], a["jar"]))
+PY
+    while IFS=$'\t' read -r jar rel; do
+      printf '%s\t%s\n' "$jar" "$(sudo -n sha256sum "$PROD/$rel" 2>/dev/null | cut -c1-64)"
+    done <"$ph.jars" >"$ph"
+    diffs=$(python3 - "$ROOT/server/manifest.json" "$pm" "$ph" <<'PY'
+import json, sys
+repo = json.load(open(sys.argv[1], encoding="utf-8"))
+prod = json.load(open(sys.argv[2], encoding="utf-8"))
+out = []
+for k in sorted(set(repo) | set(prod)):
+    if k != "agents" and repo.get(k) != prod.get(k):
+        out.append("%s: 仓库 %r / 正式服 %r" % (k, repo.get(k), prod.get(k)))
+ra = {a["name"]: a for a in repo["agents"]}
+pa = {a["name"]: a for a in prod["agents"]}
+for n in sorted(set(ra) | set(pa)):
+    if ra.get(n) != pa.get(n):
+        keys = sorted(k for k in set(ra.get(n, {})) | set(pa.get(n, {})) if ra.get(n, {}).get(k) != pa.get(n, {}).get(k))
+        out.append("agent %s 字段不同：%s" % (n, ",".join(keys) or "缺失"))
+for line in open(sys.argv[3], encoding="utf-8"):
+    jar, digest = line.rstrip("\n").split("\t")
+    want = next(a["sha256"] for a in repo["agents"] if a["jar"] == jar)
+    if digest != want:
+        out.append("正式服 %s 实际哈希 %s ≠ 仓库 manifest %s" % (jar, (digest or "读不到")[:16], want[:16]))
+print("\n".join(out))
+PY
+)
+    if [ -z "$diffs" ]; then
+      say "仓库 manifest 与正式服一致（$(wc -l <"$ph") 个 jar 哈希相同）"
+    elif [ -n "${MZT_MANIFEST_AHEAD:-}" ]; then
+      say "WARN  仓库 manifest 与正式服不同（MZT_MANIFEST_AHEAD=$MZT_MANIFEST_AHEAD）："; sed 's/^/      /' <<<"$diffs"
+    else
+      bad "仓库 manifest 与正式服不同（正式服改了就先回收入库；仓库领先待部署时设 MZT_MANIFEST_AHEAD=<理由>）："; sed 's/^/      /' <<<"$diffs"
+    fi
+  else
+    say "WARN  读不到正式服 manifest（需在服务端以 lex 运行、sudo -n 可用），跳过仓库/正式服一致性核对"
+  fi
+  rm -f "$pm" "$ph" "$ph.jars"
 else
   bad "缺少 server/manifest.json"
 fi

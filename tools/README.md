@@ -8,7 +8,7 @@
 | 组件 | 版本 | 位置 | 为什么是这个 |
 |---|---|---|---|
 | Lua / luac | 5.1.5 | `/usr/bin/lua5.1`、`/usr/bin/luac5.1` | PZ Build 42 运行时是 Lua 5.1（Kahlua）；`luac5.1 -p` 是语法闸门 |
-| JDK | 25.0.5.1 | `/opt/jdk25/usr/lib/jvm/java-25-openjdk-amd64` | agent 用 `javac --release 24`，编译产物 class major=68；系统默认 java 仍是 21，未改 update-alternatives |
+| JDK | 25.0.5.1 | `/opt/jdk25/usr/lib/jvm/java-25-openjdk-amd64` | agent 一般用 `javac --release 24`（class major=68），GeneratorWearAgent 用 `--release 25`（major=69），以 `server/build.sh` 的 `AGENTS` 表为准；系统默认 java 仍是 21，未改 update-alternatives |
 | Python | 3.x（系统自带） | `/usr/bin/python3` | `python3 -m json.tool` 校验翻译 JSON |
 | git | 2.43.0 | 系统包 | 拉取/提交 |
 

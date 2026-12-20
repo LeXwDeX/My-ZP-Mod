@@ -18,6 +18,12 @@
   - 测试：`tests/sixthsense_direction.lua` 的心情图标桩改为 MF 的形状（阈值、类方法、换档抖动），上游桩按真实距离档设值并画箭头；新增：0–9 格各距离档都固定为好 1 级、无箭头、出现和消失时都不抖动、无目标时隐藏、已有档位首次固定、重复固定不再设值、悬停描述为空。
   - 残余风险：实机未验证。验收：悬停图标只显示方位一行；靠近/远离时图标颜色不变、不抖动、没有箭头；`console.txt` 无 Lua 报错。图标出现/消失本身仍表示“约 16 格内有人/没有人”（这是天赋本身）。
 - 版本号随 `mod.info` 提升到 0.3.46。
+- 服务端制品（不进客户端包、不改正式服任何文件）：仓库 `server/manifest.json` 与 bundle 对齐正式服。
+  - 症状：带 `--bundle dist/server-bundle` 重建测试服时 `prepare.py` 报 `sha256 mismatch: .../server/PZOServerEngine.jar`；若用该 bundle 部署，会把正式服 PZOServerEngine 降回 3.0，并把 GeneratorWearAgent 换成在 42.23 上 `Disabled` 的旧版（jar 与 manifest 自洽，`prepare.py` 拦不住）。
+  - 根因：2026-12-15 游戏升到 42.23.0 时，正式服在仓库外升级了 PZOServerEngine 3.0 → 4.7.3（备份 `manual-pzo473-20261215T122145Z`），并按 42.23 的 `IsoGenerator.class` 指纹（`38e28010…`）以 `--release 25` 重编 GeneratorWearAgent（备份 `manual-generatorwear-42.23-20261215T122548Z`），都没回收入库；`verify.sh` 只核对仓库内部一致，不看正式服。
+  - 改动：`server/manifest.json` 内容改为正式服 `deploy/server-manifest.json`（`pz_build` 42.23.0、PZO 4.7.3、GeneratorWear 哈希 `5ac57ab7…`）；`patches/generator-wear/` 入库正式服 jar 原件，源码指纹改为 42.23，`--release 25` 重编与 jar 的 class 逐字节一致，`MANIFEST.MF` 与 jar 一致（不需要也没有 `Can-Retransform-Classes`：agent 只 `addTransformer`、不 retransform）；`server/build.sh` 每个 agent 单独指定 `--release`；`tools/verify.sh` 新增断言：仓库 manifest 与正式服 manifest 逐字段相同、正式服各 jar 实际哈希等于仓库 manifest，不同即 FAIL（仓库领先待部署时 `MZT_MANIFEST_AHEAD=<理由>` 降为 WARN）。正式服 `deploy/CarryWeightAgent.jar` 是改名前遗留，不在 vmArgs/`java-tool-options.env`，不入 manifest。
+  - 验证：bundle 4 个自研 jar 与正式服 `deploy/` 哈希逐个相同，manifest JSON 相同；正式服日志 `[PZO-Server] Version: 4.7.3`、`[GeneratorWear] Enabled: hourly wear roll 1/10000000`；测试服带 `--bundle` 重建 `ACCEPTANCE PASSED`，日志同样两行。
+  - 未覆盖边界：断言只在服务端（`sudo -n` 可读正式服）运行 `verify.sh` 时生效，别处只 WARN；NutritionScaleAgent 仍是“源码超前于 1.0.2 jar”，沿用原标记。
 
 ## 0.3.45（2026-12-20）
 
