@@ -104,12 +104,14 @@ if [ -f "$ROOT/server/manifest.json" ]; then
   PROD="${PZ_PROD_ROOT:-/DATA/AppData/ProjectZomboid}"
   pm=$(mktemp); ph=$(mktemp)
   if sudo -n cat "$PROD/deploy/server-manifest.json" >"$pm" 2>/dev/null; then
-    python3 - "$ROOT/server/manifest.json" "$pm" >"$ph.jars" <<'PY'
+    rc=0
+    python3 - "$ROOT/server/manifest.json" >"$ph.jars" <<'PY' || rc=$?
 import json, sys
 m = json.load(open(sys.argv[1], encoding="utf-8"))
 for a in m["agents"]:
     print("%s\t%s/%s" % (a["jar"], a["location"], a["jar"]))
 PY
+    [ -s "$ph.jars" ] || rc=1
     while IFS=$'\t' read -r jar rel; do
       printf '%s\t%s\n' "$jar" "$(sudo -n sha256sum "$PROD/$rel" 2>/dev/null | cut -c1-64)"
     done <"$ph.jars" >"$ph"
@@ -134,16 +136,20 @@ for line in open(sys.argv[3], encoding="utf-8"):
         out.append("正式服 %s 实际哈希 %s ≠ 仓库 manifest %s" % (jar, (digest or "读不到")[:16], want[:16]))
 print("\n".join(out))
 PY
-)
-    if [ -z "$diffs" ]; then
+) || rc=$?
+    if [ "$rc" -ne 0 ]; then
+      bad "仓库/正式服 manifest 核对脚本出错（rc=$rc，manifest 不是合法 JSON 或缺字段），不能当作一致"
+    elif [ -z "$diffs" ]; then
       say "仓库 manifest 与正式服一致（$(wc -l <"$ph") 个 jar 哈希相同）"
     elif [ -n "${MZT_MANIFEST_AHEAD:-}" ]; then
       say "WARN  仓库 manifest 与正式服不同（MZT_MANIFEST_AHEAD=$MZT_MANIFEST_AHEAD）："; sed 's/^/      /' <<<"$diffs"
     else
       bad "仓库 manifest 与正式服不同（正式服改了就先回收入库；仓库领先待部署时设 MZT_MANIFEST_AHEAD=<理由>）："; sed 's/^/      /' <<<"$diffs"
     fi
+  elif [ "$(hostname)" = "cat-server" ]; then
+    bad "在服务端却读不到正式服 manifest：$PROD/deploy/server-manifest.json（检查 sudo -n 与路径）"
   else
-    say "WARN  读不到正式服 manifest（需在服务端以 lex 运行、sudo -n 可用），跳过仓库/正式服一致性核对"
+    say "WARN  读不到正式服 manifest（不在服务端 cat-server），跳过仓库/正式服一致性核对"
   fi
   rm -f "$pm" "$ph" "$ph.jars"
 else

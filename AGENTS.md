@@ -604,7 +604,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 0.2.8：CarryWeightAgent 1.0.0（Java agent，不是 MOD）将原版结算后的玩家负重阈值乘 1.5；该倍率后来被 0.2.9 的 12 倍取代，仅保留历史。
 - 0.2.9：CarryWeightAgent 1.1.0（Java agent，不是 MOD）将玩家负重阈值乘 12，并放宽玩家主物品栏的拾取容量；42.22.2 测试服验证了力量/特质结算与 216/217 边界，正式服已部署。该 agent 随 MyZombieTweaks 交付，不单独发布，也不列入 `Mods`/`WorkshopItems`。
 - 2026-12-12：`CarryWeightAgent.jar`（1.1.0）更名升级为 `MyZombieTweaks.jar`（1.2.0，位于 `patches/myzombietweaks-agent/`），保留负重 ×12 与拾取容量，新增容器树状重量缓存与配方收藏星标缓存；共享发布目录拆分为 `MyZombieTweaks_lua/` 与 `MyZombieTweaks_jar/`。
-- 0.3.11 及之后的功能沿革以 `CHANGELOG.md` 为准，本节不再逐条追加（要用的“固定事实”在对应小节写）。`MyZombieTweaks.jar` 当前 1.2.2（面向 Build 42，现网 42.23.0 运行；版本见 `patches/myzombietweaks-agent/README.md`）。
+- 0.3.11 及之后的功能沿革以 `CHANGELOG.md` 为准，本节不再逐条追加（要用的“固定事实”在对应小节写）。`MyZombieTweaks.jar` 当前 1.2.3（面向 Build 42，现网 42.23.0 运行；版本见 `patches/myzombietweaks-agent/README.md`）。
 - **MOD 与 Java agent 区分**：PZ `Mods`/`WorkshopItems` 中的自研项只有 `MyZombieTweaks`；`MyZombieTweaks.jar`（原 `CarryWeightAgent`）、`NutritionScaleAgent`、`FoodRotAgent`、`ZombieBuddy`、`PZOServerEngine` 是 JVM agent/服务端补丁，不是 MOD，不写入 `Mods`/`WorkshopItems`。测试服按正式服实际部署加载。
 - 0.2.10：新增 `shared/MZTWorldContainerSync.lua` 和 `worldContainerPrune`；YAII 联机转移后由服务端核对精确源容器，把客户端仍残留的失效物品 ID 发给发起者，客户端仅移除对应条目并重绘拾取面板。Lua 回归用例覆盖混合批次、拒绝转移、容器定位、重试限频和客户端重绘。
 - 0.2.11：合并 Zombita Craftable Vehicle Armor 的 342 条简体中文翻译（275 IG_UI、3 ItemName、1 Recipes、63 Sandbox）；原版 Zombita 仍由工坊提供。正式服已部署 0.2.11。

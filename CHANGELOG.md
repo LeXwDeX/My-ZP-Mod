@@ -22,8 +22,15 @@
   - 症状：带 `--bundle dist/server-bundle` 重建测试服时 `prepare.py` 报 `sha256 mismatch: .../server/PZOServerEngine.jar`；若用该 bundle 部署，会把正式服 PZOServerEngine 降回 3.0，并把 GeneratorWearAgent 换成在 42.23 上 `Disabled` 的旧版（jar 与 manifest 自洽，`prepare.py` 拦不住）。
   - 根因：2026-12-15 游戏升到 42.23.0 时，正式服在仓库外升级了 PZOServerEngine 3.0 → 4.7.3（备份 `manual-pzo473-20261215T122145Z`），并按 42.23 的 `IsoGenerator.class` 指纹（`38e28010…`）以 `--release 25` 重编 GeneratorWearAgent（备份 `manual-generatorwear-42.23-20261215T122548Z`），都没回收入库；`verify.sh` 只核对仓库内部一致，不看正式服。
   - 改动：`server/manifest.json` 内容改为正式服 `deploy/server-manifest.json`（`pz_build` 42.23.0、PZO 4.7.3、GeneratorWear 哈希 `5ac57ab7…`）；`patches/generator-wear/` 入库正式服 jar 原件，源码指纹改为 42.23，`--release 25` 重编与 jar 的 class 逐字节一致，`MANIFEST.MF` 与 jar 一致（不需要也没有 `Can-Retransform-Classes`：agent 只 `addTransformer`、不 retransform）；`server/build.sh` 每个 agent 单独指定 `--release`；`tools/verify.sh` 新增断言：仓库 manifest 与正式服 manifest 逐字段相同、正式服各 jar 实际哈希等于仓库 manifest，不同即 FAIL（仓库领先待部署时 `MZT_MANIFEST_AHEAD=<理由>` 降为 WARN）。正式服 `deploy/CarryWeightAgent.jar` 是改名前遗留，不在 vmArgs/`java-tool-options.env`，不入 manifest。
-  - 验证：bundle 4 个自研 jar 与正式服 `deploy/` 哈希逐个相同，manifest JSON 相同；正式服日志 `[PZO-Server] Version: 4.7.3`、`[GeneratorWear] Enabled: hourly wear roll 1/10000000`；测试服带 `--bundle` 重建 `ACCEPTANCE PASSED`，日志同样两行。
-  - 未覆盖边界：断言只在服务端（`sudo -n` 可读正式服）运行 `verify.sh` 时生效，别处只 WARN；NutritionScaleAgent 仍是“源码超前于 1.0.2 jar”，沿用原标记。
+  - 验证（回读命令 → 输出）：
+    - `bash server/build.sh` → 4 个 agent “class 一致”（nutrition-scale 按原标记仅打包），`manifest 哈希核对：通过`。
+    - `sha256sum dist/server-bundle/deploy/*.jar` 对 `sudo -n sha256sum /DATA/AppData/ProjectZomboid/deploy/*.jar` → FoodRot `7baaef90…`、GeneratorWear `5ac57ab7…`、MyZombieTweaks `1b7b25d1…`、NutritionScale `6c979d52…` 逐个相同；`sudo -n sha256sum .../server/PZOServerEngine.jar` → `0472272c…` = manifest。
+    - `diff <(python3 -m json.tool server/manifest.json) <(sudo -n python3 -m json.tool .../deploy/server-manifest.json)` → 无输出。
+    - `unzip -p .../server/java/projectzomboid.jar zombie/iso/objects/IsoGenerator.class | sha256sum` → `38e28010…e9dd` = 源码指纹；`javac --release 25` 重编 class 与入库 jar `cmp` 相同。
+    - `docker logs --since <StartedAt> projectzomboid-pz-1 | grep -E 'GeneratorWear|PZO-Server\] Version'` → `[PZO-Server] Version: 4.7.3`、`[GeneratorWear] Enabled: hourly wear roll 1/10000000`。
+    - `sudo -n bash server/scripts/rebuild-test.sh --yes --keep --bundle dist/server-bundle` → `ACCEPTANCE PASSED`；测试容器日志同样两行，Lua ERROR 与正式服本轮相同（13 条 PZO `assertOwnerThread`、1 条原版 Mannequin zone），0 条 checksum 不匹配；随后 `docker compose down` 并清空测试根。
+    - `bash tools/verify.sh` → `仓库 manifest 与正式服一致（6 个 jar 哈希相同）`；改仓库 manifest 版本号 / 哈希、正式服 jar 变化或缺失、正式服 manifest 多 agent 或非法 JSON 均 FAIL。
+  - 未覆盖边界：断言只在服务端运行 `verify.sh` 时生效（在 cat-server 上读不到正式服即 FAIL，别处 WARN 跳过）；NutritionScaleAgent 仍是“源码超前于 1.0.2 jar”，沿用原标记。
 
 ## 0.3.45（2026-12-20）
 
