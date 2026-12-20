@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.47（2026-12-20）
+
+- 调整：第六感（SixthSense，2863908612）图标固定为红色，悬停只显示“第六感”和一句固定的话（“你感觉附近有动静……”），不再显示方位。用户需求（0.3.46 之后）：图标显示仍在变化；提示只要“第六感”加一句固定的话；只显示红色，不显示其他颜色。另外去掉 0.3.46 悬停框里的空白行。
+  - 改动：`client/MZTSixthSenseDirection.lua` 改名为 `client/MZTSixthSenseHint.lua` 并简化：不再包装 `SquareUpdate`/`resetCycle`、不再计算方位；保留游戏开始时替换 `OnPlayerUpdate` 处理函数、按 42.13 `hasSixthSense` 判断天赋。第六感图标实例的 `setValue` 把所有“显示”值固定为 0.0（MF 默认阈值下“坏 4 级”，全红；MF 42.20 的 `getMoodleARGB` 按 等级/4 把坏色混入灰色，而 `MF_Config` 把灰色设为白色，坏 1 级只是淡粉色，审查发现后改为 4 级；上游自己“近在咫尺”也用 0.0），“隐藏”值 0.5 照常通过（范围与抑制不变）；每次更新后清除箭头与抖动；当前等级的标题写 `IGUI_MZT_SixthSense_Title`（第六感），描述写 `IGUI_MZT_SixthSense_Hint`，两行都有内容，没有空白行。
+  - 翻译：删除 12 条方位键 `IGUI_MZT_SixthSense_{N,…,Unknown}`，新增 `IGUI_MZT_SixthSense_Title`、`IGUI_MZT_SixthSense_Hint`（CN/CH/EN）。
+  - 测试：`tests/sixthsense_direction.lua` 换成 `tests/sixthsense_hint.lua`（MF 形状的图标桩与 42.13 形状的上游桩；0.2–15 格各距离档与来回变化都是坏 4 级（全红）、同一级、固定标题与描述、无箭头、无抖动；超出范围与抑制时隐藏，隐藏/再出现不抖；已有绿色档位首次固定为红色、重复固定不再设值；重生后新图标实例、分屏两名玩家各自处理；无天赋不动作；`hasSixthSense` 缺失时退回 `Trait`；图标尚未创建时不报错；文本缓存；只替换不重复注册；无第六感、服务端不加载；三语两键齐全且旧方位键已删）。
+  - 残余风险：实机未验证。验收：靠近/远离时图标始终同一红色、不抖、无箭头；悬停两行“第六感 / 你感觉附近有动静……”；`console.txt` 有 `SixthSense: moodle is always red with a fixed hint` 且无 Lua 报错。上游在距离档变化时每帧仍会调一次 `setValue` 与 `getText`（值被固定后与它算出的档位不同），开销很小。图标出现/消失本身仍表示约 16 格内有没有人（天赋本身）。玩家若在 MoodleFramework 选项里关闭背景颜色，图标不显示红色（客户端个人设置）。
+- 版本号随 `mod.info` 提升到 0.3.47。
+
 ## 0.3.46（2026-12-20）
 
 - 调整：第六感（SixthSense，2863908612）图标不再透露任何远近，只剩方位。用户需求（0.3.43 之后）：把图标标题和远近箭头也去掉，也不显示抖动。
