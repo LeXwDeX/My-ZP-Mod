@@ -143,9 +143,6 @@ local function usernameKey(player)
 end
 
 local function adjustFoodHealing(player, factor)
-    if factor >= 0.999 then
-        return
-    end
     local bodyDamage = player:getBodyDamage()
     if not bodyDamage then
         return
@@ -156,6 +153,12 @@ local function adjustFoodHealing(player, factor)
     end
     local key = usernameKey(player)
     local previous = lastFoodHealing[key]
+    if factor >= 0.999 then
+        -- Not scaling now, but keep the baseline current: a stale one would turn
+        -- the next drain into a large "delta" and push the timer back up.
+        lastFoodHealing[key] = current
+        return
+    end
     if previous == nil then
         lastFoodHealing[key] = current
         return
@@ -171,8 +174,6 @@ local function adjustFoodHealing(player, factor)
     end
 end
 
-local lastUpdateMs = 0
-
 local function onPlayerUpdate(player)
     if not player or player ~= getPlayer() then
         return
@@ -182,14 +183,10 @@ local function onPlayerUpdate(player)
         return
     end
 
-    -- The food-healing timer only needs a few samples per second; running the
-    -- Java getters/setters on every frame showed up as mod script time in PZO.
-    local nowMs = getTimestampMs and getTimestampMs() or 0
-    if nowMs - lastUpdateMs < 250 then
-        return
-    end
-    lastUpdateMs = nowMs
-
+    -- Every update, not a throttled sample: vanilla drains the timer on each
+    -- update, so correcting only every few updates lets the displayed value
+    -- fall by the full vanilla drain and jump back (a saw-tooth in the UI).
+    -- The work is two Java getters and, only while the timer drains, one setter.
     local factor = computeFactor()
     adjustFoodHealing(player, factor)
 
