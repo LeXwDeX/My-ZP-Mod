@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.41（2026-12-20）
+
+- 修复（根因）：区域任务“移至容器”搬尸体，抓起尸体一走动就停，提示“已完成0，已跳过0，受阻N。拖拽过程中无法到达选定的尸体目的地”；手动拖尸体时队列里的动作也会被清掉。
+  - 现象（0.3.40 诊断日志，2026-12-20 19:3x 实机）：尸体 23198 抓起后 f:2109 排上走向容器的 `ISWalkToTimedAction`（drag=true），f:2118 队列被重置，此时 drag=false、grapAnim=true，寻路仍是 Working，没有 Queued Actions 清队列；同一会话第二个任务的 `ISDropCorpseAction` 也以“尸体不再被拖拽”取消。
+  - 根因：42.23 的 `IsoGameCharacter.isDraggingCorpse()` 除了 `isGrappling()`、拖拽对象是带 `reanimatedForGrappleOnly` 的僵尸，还要求动画变量 `isDraggingCorpse`（字段，由动画节点的 `FlagWhileAlive` 事件按引用计数设置，计数归零即置 false）。原版 8 个拖尸体节点（`draggingBody-*` 的 Idle/Walk）都带这个事件；工坊 DBFaster25（3393821407，拖尸体加速 25%）覆盖了 4 个 Walk 文件，除把 `SpeedScale` 改为 1.00 外还缺了这个事件（按旧版原版改的）。于是人物一走动、Idle 节点淡出后标记归零，`PlayerDraggingCorpse.execute` 判定没在拖尸体，调用 `StopAllActionQueue()`，正在走的动作被取消，Area Tasks 对 storageApproach 阶段的取消一律判“受阻”。手动拖时队列为空，看不出来。0.3.40 的被拖尸体过滤对本机玩家也用了 `isDraggingCorpse()`，走动时尸体会回到僵尸列表。
+  - 修复：MyZombieTweaks 自带这 4 个 Walk 动画（`common/media/AnimSets/player/draggingBody-{HeadEnd,LegsEnd}-{onBack,onFront}/GrappleBwdDrag*Walk.xml`），内容为原版 42.23 文件，只把 `SpeedScale` 改为 1.00：保留 DBFaster25 的加速，补回 `FlagWhileAlive isDraggingCorpse`。MZT 最后加载，覆盖 DBFaster25 的版本。不改工坊文件，不改 Java。
+  - 修复：`MZTDraggedCorpse` 判断“谁在拖”改用 `isGrappling()` + 拖拽对象带标记，不再依赖动画标记。区域任务诊断增加 `grappling=` 字段。
+  - 测试：新增 `tests/drag_walk_animsets.lua`，逐行比对 MZT 的 4 个文件与 `tests/fixtures/vanilla-42.23-dragwalk/` 原版快照，只允许 `SpeedScale` 一行不同，并断言带 `FlagWhileAlive isDraggingCorpse`；`tests/dragged_corpse_filter.lua` 增加“走动时动画标记为 false 仍隐藏”。变异：删去事件或改回 `isDraggingCorpse()`，对应测试失败。
+  - 验证：`tools/verify.sh` VERIFY_OK 0.3.41（43/0）；独立审查两轴 PASS（无 hard finding；核对了 4 个副本与客户端原版逐字节只差速度一行、DBFaster25 只有这 4 个 Walk 文件丢了事件、`ZomboidFileSystem` 后加载的模组覆盖同路径文件、安装脚本对全部文件做哈希）；新增 `.gitattributes` 让 XML 保持 LF。实机待确认：客户端与服务端日志出现 `mod "MyZombieTweaks" overrides media/AnimSets/player/draggingBody-...Walk.xml`；区域任务搬尸体时 `[MZT-ATDiag]` 在 storageApproach 阶段 drag=true，任务完成。
+  - 残余风险：游戏更新后原版若改动这 4 个文件，会被 MZT 副本盖住，需用新原版刷新快照并重跑测试；若移除 DBFaster25，须同时删除这 4 个文件（否则加速仍在）；原版骷髅拖拽的 1.2 倍速在 DBFaster25 下本就丢失，此处保持一致。
+- 版本号随 `mod.info` 提升到 0.3.41。
+
 ## 0.3.40（2026-12-20）
 
 - 修复（底层）：被拖拽的尸体被各个模组当成活僵尸。

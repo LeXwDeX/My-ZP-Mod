@@ -22,9 +22,10 @@ while someone drags one, the callers get a copy of the list without the dragged
 corpses, built at most once per tick.
 
 Who drags: every player (online players on a server or client, the local players in
-single player) whose isDraggingCorpse() is true; getGrapplingTarget() names the
-corpse. A side that has no grapple link for a player (the server for a remote player,
-a client for someone else's drag) looks at the 3x3 squares around that player for a
+single player) whose isGrappling() is true and whose getGrapplingTarget() is a
+reanimatedForGrappleOnly zombie (not isDraggingCorpse(), which also depends on an
+animation flag; see collect()). A side that has no grapple link for a player (the
+server for a remote player, a client for someone else's drag) looks at the 3x3 squares around that player for a
 zombie with isReanimatedForGrappleOnly() instead, since the corpse is held next to the
 one who drags it. That is 9 squares per player at most once per tick, never a scan of
 the zombie list.
@@ -139,9 +140,12 @@ local function probeAround(p, targets)
 end
 
 -- dragged corpses that are in the world right now (normally 0, one per dragging player).
--- The engine's isDraggingCorpse() is true only while getGrapplingTarget() is a
--- reanimatedForGrappleOnly zombie, so the link answers where it exists; elsewhere the
--- squares around each remote player are probed (a local player's link is authoritative).
+-- The grapple link answers where it exists: isGrappling() and a reanimatedForGrappleOnly
+-- target. isDraggingCorpse() is not used: in 42.23 it also needs the animation flag
+-- "isDraggingCorpse", which the drag walk animations set only when they carry the
+-- FlagWhileAlive event (see media/AnimSets/player/draggingBody-*), so it can read false
+-- while the player walks with the corpse. Elsewhere the squares around each remote player
+-- are probed (a local player's link is authoritative).
 function M.collect()
     local targets, visited = {}, {}
     eachPlayer(function(p, isLocal)
@@ -149,7 +153,7 @@ function M.collect()
             if visited[i] == p then return end
         end
         visited[#visited + 1] = p
-        if method(p, "isDraggingCorpse") == true then
+        if method(p, "isGrappling") == true then
             local t = method(p, "getGrapplingTarget")
             if t ~= nil and isZombie(t) and M.isDragged(t) then
                 addOnce(targets, t)

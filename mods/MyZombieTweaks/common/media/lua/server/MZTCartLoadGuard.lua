@@ -25,7 +25,7 @@ early; too low is the dangerous side, so every constant leans high. See the tabl
 local M = _G.MZTCartLoadGuard or {}
 _G.MZTCartLoadGuard = M
 
-M.VERSION = "0.3.40"
+M.VERSION = "0.3.41"
 M.MODULE = "MyZombieTweaks"
 M.COMMAND = "cartTooFull"
 

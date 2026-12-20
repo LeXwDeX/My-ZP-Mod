@@ -77,9 +77,13 @@ local function installEngine()
 end
 
 local players
-local function player(dragging, target)
+-- grappling: isGrappling(); animFlag: what isDraggingCorpse() answers (42.23 also needs the
+-- animation flag, false while walking with DBFaster25's drag walk animations)
+local function player(grappling, target, animFlag)
+    if animFlag == nil then animFlag = grappling end
     return {
-        isDraggingCorpse = function() return dragging end,
+        isGrappling = function() return grappling end,
+        isDraggingCorpse = function() return animFlag end,
         getGrapplingTarget = function() return target end,
     }
 end
@@ -166,6 +170,12 @@ local nextTick = cell:getZombieList()
 release()
 assertTrue(nextTick ~= got and not contains(nextTick, corpse), "rebuilt next tick")
 assertEq(#printed, 0, "same corpse not reported again")
+
+-- walking with the corpse: isDraggingCorpse() reads false (animation flag), still hidden
+installPlayers({ player(true, corpse, false) })
+handlers.tick()
+got = cell:getZombieList()
+assertTrue(got ~= zombieList and not contains(got, corpse), "hidden while walking (animation flag false)")
 
 -- the drag ends: back to the live list on the next tick
 installPlayers({ player(false, nil) })

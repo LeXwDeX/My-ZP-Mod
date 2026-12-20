@@ -106,9 +106,10 @@ local function state(job)
     if type(pathAction) == "table" then
         pathText = actionName(pathAction) .. "/" .. tostring(pathAction.result)
     end
-    return string.format("pos=%s,%s,%s drag=%s grapAnim=%s queue=%s active=%s path=%s",
+    return string.format("pos=%s,%s,%s drag=%s grappling=%s grapAnim=%s queue=%s active=%s path=%s",
         num(call(p, "getX")), num(call(p, "getY")), num(call(p, "getZ")),
-        tostring(call(p, "isDraggingCorpse")), tostring(call(p, "isPerformingGrappleAnimation")),
+        tostring(call(p, "isDraggingCorpse")), tostring(call(p, "isGrappling")),
+        tostring(call(p, "isPerformingGrappleAnimation")),
         queueText, job.activeAction and actionName(job.activeAction) or "-", pathText)
 end
 M.state = state
