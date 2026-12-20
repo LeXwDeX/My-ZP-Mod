@@ -16,10 +16,14 @@ turret stance: spare every NPC that is not hostile); the mortar, spring, tesla
 and drone code reuse the same Server._spared. This patch wraps those two
 functions: a dragged corpse counts as an NPC that is not hostile.
 
-Not changed: a turret whose "NPC stance" admin setting is "shoot every NPC"
-(rec.npc == 1) still shoots them, because upstream decides that before it asks
-isNpc. Sensors keep their own answer (SNS.isNpc is pointed at the original
-SNT.NPC.isNpc), so a dragged corpse still counts as a zombie for sensor nets.
+Since 0.3.40 shared/MZTDraggedCorpse.lua takes dragged corpses out of
+cell:getZombieList() for every Lua caller, which is where turrets, mortars, spikes,
+springs, tesla towers, drones and sensors find their zombies; that also covers a
+turret whose "NPC stance" is "shoot every NPC" (rec.npc == 1, decided before isNpc
+is asked) and the spike barricade (no NPC check at all). This patch stays as the
+second line: a zombie object reached some other way (a square's moving objects)
+is still spared. Sensors keep their own answer to isNpc (SNS.isNpc is pointed at
+the original SNT.NPC.isNpc).
 
 Lives in shared/ because turret targeting runs on the server (and in single
 player, where server and client are one).

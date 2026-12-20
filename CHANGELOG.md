@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.40（2026-12-20）
+
+- 修复（底层）：被拖拽的尸体被各个模组当成活僵尸。
+  - 现象：拖着丧尸尸体时，第六感（SixthSense）提示“有人离我不到0.2米”；此前 0.3.37 处理过哨兵炮台瞄准被拖的尸体；区域任务“移至容器”抓起第一具尸体走一格就停，提示“已完成0，已跳过0，受阻10。拖拽过程中无法到达选定的尸体目的地”（2026-12-20 18:5x 实机，尸体 18565 在 12067,2208 抓起、12066,2208 松手）。
+  - 根因：B42 原版拖尸体时把尸体临时变成一个 `reanimatedForGrappleOnly = true` 的 IsoZombie，松手再变回尸体（每抓一次就是一个新僵尸编号，松手时客户端与服务端各记一次“死亡”，日志 `SQTailorCorpse` 的 18556/18557/18564/18565）。它在 `IsoCell.getZombieList()` 和格子的移动对象里，未死亡、直立，任何按“附近有没有僵尸”扫描、又不检查这个标记的代码都会当它是活僵尸。服务器 114 个工坊条目里有 26 个读僵尸列表或格子移动对象。0.3.37 只补了炮台一个入口，还漏了“射击所有 NPC”立场（`SNT_Server.lua:774`，在询问 NPC 之前就决定射击）、尖刺路障（`SNT_Server.lua:2387`，不经过任何豁免）和客户端 4 处扫描。
+  - 修复：新增 `shared/MZTDraggedCorpse.lua`，作为“是否被拖的尸体”的唯一判断（`isReanimatedForGrappleOnly()`），并替换 Lua 方法表里的 `IsoCell.getZombieList`（`__classmetatables[IsoCell.class].__index`）：所有 Lua 调用方拿到的僵尸列表不含被拖的尸体；引擎 Java 代码不走这张表，拖拽、渲染、碰撞、服务端模拟不变。没人拖尸体时原样返回原列表（不复制、不产生垃圾）；有人拖时每个 tick 最多复制一次。被拖的尸体由各玩家 `isDraggingCorpse()` + `getGrapplingTarget()` 得出；本端没有这名玩家的拖拽关联时（服务端看远程玩家、客户端看别人拖），改查该玩家周围 3×3 格里带标记的僵尸（每 tick 最多每人 9 格，不扫僵尸列表）。炮台、迫击炮、尖刺、弹簧、特斯拉塔、无人机、传感器都从这个列表取僵尸，上面三个漏口一并覆盖。游戏开始/服务端启动时自检一次调用是否真的经过方法表，结果写日志（`filter active` / `NOT reached`）。
+  - 修复：新增 `client/MZTSixthSenseDraggedCorpse.lua`：SixthSense 经 `IsoGridSquare.getMovingObjects` 找僵尸（这个列表表示“格子上有没有东西”，放篝火、喂食槽等检查要用，不做全局过滤），对被拖的尸体 `SixthSense.getDistance` 返回它自己的“没找到”距离 1000。
+  - 新增诊断：`client/MZTAreaTasksCorpseDiag.lua`，区域任务搬尸体期间在 `console.txt` 记录 `[MZT-ATDiag]`：任务开始/结束（计数与受阻原因）、每次决策变化（阶段、结果、原因）、每个完成/取消的原生动作（类型、pathFailed、targetStillValid、actionStarted）、Queued Actions 清空队列与队列重置、被拖尸体被击中/死亡，以及人物坐标、拖拽状态、队列头、当前动作与寻路结果。不改行为，用于确认“受阻”是谁打断的。
+  - `shared/MZTSentinelDraggedCorpse.lua` 保留作为第二道防线，只改注释。
+  - 测试：新增 `tests/dragged_corpse_filter.lua`（无人拖时原列表、拖拽时副本去掉尸体且原列表不变、同 tick 缓存、下 tick 重建、无拖拽关联时查周围 3×3 格（只隐藏相邻的带标记僵尸）、同一玩家每 tick 只查一次、拖动物不隐藏、引擎调用报错、过滤失败回退原列表、方法表自检通过/被绕过/无 cell 时延后、重复加载不重复包装、缺少类表时不动作、单机本地玩家、无 OnTick 时不缓存）、`tests/sixthsense_dragged_corpse.lua`、`tests/areatasks_corpse_diag.lua`。
+  - 验证：`tools/verify.sh` VERIFY_OK；三个新测试均做过变异（去掉移除尸体、去掉 tick 缓存、去掉 SixthSense 距离判断，对应测试失败）；独立审查两轴 PASS（无 hard finding），按其建议补了无拖拽关联时的周围格探查与事件回调的 pcall。实机未验证，验收看：客户端与服务端 `console.txt` 有 `dragged-corpse filter active`、拖尸体时有 `dragged corpse hidden from getZombieList`、没有 `filter failed`/`NOT reached`，第六感不再提示，区域任务搬尸体的 `[MZT-ATDiag]` 行。
+  - 残余风险：PZ_Optimization 的 luaJit 若绕过 Lua 方法表直接链接 Java 方法，客户端侧过滤不生效（日志会出现 `NOT reached`），需实机确认；读僵尸列表的 21 个模组里，需要看到被拖尸体的会受影响（已核对：跟踪尸体衣物的 SuQingTailorCorpseCoop 与尸体装车的 UnifiedCarts 都不读僵尸列表；TerziMasasi 衣物修正、ImmersiveSnow 积雪对被拖尸体暂停，松手后恢复），待实机验收。
+- 版本号随 `mod.info` 提升到 0.3.40。
+
 ## 0.3.39（2026-12-20）
 
 - 修复：联机时 Area Tasks 的任何区域任务（例如“移至容器”搬运尸体）一开始执行就中止，屏幕提示“移至容器因错误而停止. 详情请查看console.txt.”，`console.txt` 里是 `AreaTasks native action left the queue without a terminal callback`。

@@ -438,8 +438,8 @@ local function loadBoth(order)
 end
 
 local C, F, P = loadBoth("page-first")
-assertEq(F.VERSION, "0.3.39", "frame fix version")
-assertEq(P.VERSION, "0.3.39", "net page version")
+assertEq(F.VERSION, "0.3.40", "frame fix version")
+assertEq(P.VERSION, "0.3.40", "net page version")
 assertTrue(C._mztNetPageApplied == true, "page patch applied when its file loads before the frame fix")
 C, F, P = loadBoth("fix-first")
 assertTrue(C._mztNetPageApplied == true, "page patch applied when its file loads after the frame fix")
