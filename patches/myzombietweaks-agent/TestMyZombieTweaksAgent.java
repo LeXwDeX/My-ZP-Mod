@@ -100,9 +100,108 @@ public final class TestMyZombieTweaksAgent {
             MyZombieTweaksRuntime.getCanSeeSuppressed() - before == 2L);
     }
 
+    private static InventoryItem makeNamedItem(String fullType, String original) throws Exception {
+        InventoryItem item = makeItem(1.0f);
+        setField(InventoryItem.class, item, "fullType", fullType);
+        setField(InventoryItem.class, item, "originalName", original);
+        setField(InventoryItem.class, item, "name", original);
+        return item;
+    }
+
+    // Real LuaManager.init + real Kahlua: the bridge is reached from Lua exactly like MZTL10nHook does.
+    private static Object lua(String code) throws Exception {
+        Object closure = se.krka.kahlua.luaj.compiler.LuaCompiler.loadstring(code, "test", zombie.Lua.LuaManager.env);
+        return zombie.Lua.LuaManager.thread.call(closure, new Object[0]);
+    }
+
+    private static void testItemNames() throws Exception {
+        boolean prevClient = GameClient.client;
+        try {
+            zombie.ZomboidFileSystem.instance.init();
+            zombie.core.Languages.instance.init();
+            zombie.Lua.LuaManager.init();
+            assertTrue("MZTNative installed", zombie.Lua.LuaManager.env.rawget("MZTNative") != null);
+            assertTrue("prepare from Lua", Boolean.TRUE.equals(lua("return MZTNative.prepare()")));
+
+            assertTrue("English default name of a type", "Apple".equals(MyZombieTweaksRuntime.englishName(makeNamedItem("Base.Apple", "x"))));
+            assertTrue("unknown fragment", lua("return MZTNative.text('No Such Fragment', true)") == null);
+            // The test JVM runs in English, so a known fragment has no Chinese text either.
+            assertTrue("fragment without Chinese text", lua("return MZTNative.text('Apple', true)") == null);
+            // Kahlua strings are characters, not bytes: run the mod's own hasCJK here, lua5.1 cannot catch a bad range.
+            String l10n = java.nio.file.Files.readString(java.nio.file.Path.of(System.getProperty("mzt.l10nLua")));
+            java.util.regex.Matcher cjk = java.util.regex.Pattern.compile("function M\\.hasCJK\\(text\\)\\R(.*?)\\Rend", java.util.regex.Pattern.DOTALL).matcher(l10n);
+            assertTrue("hasCJK found", cjk.find());
+            String probe = "local f = function(text) " + cjk.group(1) + " end; ";
+            zombie.Lua.LuaManager.env.rawset("mztProbe", "\u7c73\u996d Rice");
+            assertTrue("hasCJK in Kahlua: Chinese", Boolean.TRUE.equals(lua(probe + "return f(mztProbe)")));
+            assertTrue("hasCJK in Kahlua: English", Boolean.FALSE.equals(lua(probe + "return f('Rice (Cooked)')")));
+            assertTrue("bad arguments", lua("return MZTNative.text(nil) or MZTNative.englishName()") == null);
+
+            GameClient.client = false;
+            InventoryItem apple = makeNamedItem("Base.Apple", "\u82f9\u679c");
+            apple.setName("Apple");
+            assertTrue("not a client: name untouched", "Apple".equals(apple.getDisplayName()));
+
+            GameClient.client = true;
+            apple.setName("Apple");
+            assertTrue("English default name -> client default name: " + apple.getDisplayName(), "\u82f9\u679c".equals(apple.getDisplayName()));
+            apple.setName("Base.Apple");
+            assertTrue("full type -> client default name", "\u82f9\u679c".equals(apple.getDisplayName()));
+            apple.setName("\u6211\u7684\u82f9\u679c");
+            assertTrue("a Chinese custom name is kept", "\u6211\u7684\u82f9\u679c".equals(apple.getDisplayName()));
+            assertTrue("nothing queued so far", lua("return MZTNative.poll()") == null);
+
+            InventoryItem mag = makeNamedItem("Base.Magazine", "\u6742\u5fd7");
+            mag.setName("GameZ: August 1987");
+            assertTrue("unknown name kept until solved", "GameZ: August 1987".equals(mag.getDisplayName()));
+            zombie.Lua.LuaManager.env.rawset("testItem", mag);
+            zombie.Lua.LuaManager.env.rawset("testText", "\u6e38\u620f\u5fd7");
+            assertTrue("queued with its raw name", Boolean.TRUE.equals(lua(
+                "local i, raw = MZTNative.poll(); if i ~= testItem or raw ~= 'GameZ: August 1987' then return false end "
+                + "MZTNative.remember(i, raw, testText); return MZTNative.poll() == nil")));
+            InventoryItem twin = makeNamedItem("Base.Magazine", "\u6742\u5fd7");
+            twin.setName("GameZ: August 1987");
+            assertTrue("remembered name applied at once", "\u6e38\u620f\u5fd7".equals(twin.getDisplayName()));
+            InventoryItem other = makeNamedItem("Base.Book", "\u4e66");
+            other.setName("GameZ: August 1987");
+            assertTrue("the item type is part of the key", "GameZ: August 1987".equals(other.getDisplayName()));
+            lua("local i, raw = MZTNative.poll(); MZTNative.remember(i, raw, nil)");
+            other.setName("GameZ: August 1987");
+            assertTrue("a name without translation is queued only once", lua("return MZTNative.poll()") == null);
+            lua("MZTNative.remember(testItem, 'GameZ: August 1987')");
+            lua("MZTNative.remember()");
+
+            for (int i = 0; i < MyZombieTweaksRuntime.NAME_QUEUE_LIMIT + 50; i++) {
+                other.setName("Unknown " + i);
+            }
+            int drained = 0;
+            while (MyZombieTweaksRuntime.pollPendingName() != null) {
+                drained++;
+            }
+            assertEq("queue bounded", MyZombieTweaksRuntime.NAME_QUEUE_LIMIT, drained);
+
+            // load(): the wire form of an item whose baked name is English.
+            GameClient.client = true;
+            java.nio.ByteBuffer wire = java.nio.ByteBuffer.allocate(256);
+            wire.putInt(7).put((byte) 64).putInt(8);
+            zombie.GameWindow.WriteString(wire, "GameZ: August 1987");
+            wire.flip();
+            InventoryItem received = makeNamedItem("Base.Magazine", "\u6742\u5fd7");
+            MyZombieTweaksRuntime.rememberName(received, "GameZ: August 1987", "\u6e38\u620f\u5fd7");
+            received.load(wire, 252);
+            assertTrue("baked English name localized on load: " + received.getDisplayName(), "\u6e38\u620f\u5fd7".equals(received.getDisplayName()));
+
+            zombie.Lua.LuaManager.init();
+            twin.setName("GameZ: August 1987");
+            assertTrue("a Lua reset forgets remembered names", "GameZ: August 1987".equals(twin.getDisplayName()));
+        } catch (Throwable error) {
+            throw new AssertionError("item names: " + error, error);
+        } finally {
+            GameClient.client = prevClient;
+        }
+    }
+
     private static void testContainerIdRecovery() throws Exception {
-        // GameClient's static init pulls ServerOptions, which needs the game RNG.
-        zombie.core.random.RandStandard.INSTANCE.init();
         boolean prevClient = GameClient.client;
         int prevNum = IsoPlayer.numPlayers;
         IsoPlayer prevPlayer0 = IsoPlayer.players[0];
@@ -285,6 +384,9 @@ public final class TestMyZombieTweaksAgent {
 
         // 10. IsoPlayer.checkCanSeeClient(IsoPlayer) null-sprite NPE guard
         testCanSeeGuard();
+
+        // 11. Item names localized on setName/load + MZTNative Lua bridge
+        testItemNames();
 
         System.out.println("ALL TESTS PASSED!");
     }

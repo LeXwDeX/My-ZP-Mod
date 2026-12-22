@@ -1,6 +1,6 @@
 # MyZombieTweaks Java Agent（MyZombieTweaks.jar）
 
-`MyZombieTweaks.jar` 1.2.3 面向 Project Zomboid Build 42.23.0（revision bda9fe80f6；第 6 项的方法签名与字节码形状已对 42.23.0 的 `projectzomboid.jar` 重新核对），由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
+`MyZombieTweaks.jar` 1.2.4 面向 Project Zomboid Build 42.23.0（revision bda9fe80f6；第 6 项的方法签名与字节码形状已对 42.23.0 的 `projectzomboid.jar` 重新核对），由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
 
 1. **人物负重倍率 ×12（原 CarryWeightAgent）**
    - `BodyDamage.UpdateStrength`：按原版结算力量、状态与特质后，将玩家超重阈值乘 12（如 12→144、18→216、20→240）。
@@ -35,6 +35,12 @@
    - 只是止住“存档被抹掉”这个后果：不放大引擎缓冲区，也不管序列化为什么失败（推车过大由 MOD 的 `MZTCartLoadGuard` 在拿起前拒绝）。
    - 行为测试（不需要游戏 jar）：`p1test/`，见下“构建与校验”，`tools/verify.sh` 已包含。
 
+7. **物品名在写入时汉化（InventoryItem.setName / load、LuaManager.init，1.2.4 新增，仅联机客户端生效）**
+   - 服务端为英文，`ItemStatsPacket`（食物每次状态更新）、`InventoryItem.save/load`（物品转移、重新同步）和 `SyncItemFieldsPacket` 会把英文名写回客户端已汉化的物品。
+   - `setName` 入口与 `load` 返回前调用 `MyZombieTweaksRuntime.localizeItemName`：英文默认名 → 客户端默认名；已解过的（类型, 英文名）→ 记住的中文；未知 → 保留并排队。不在此调用 Lua（`load` 可能在加载线程）。
+   - `LuaManager.init` 返回前在 Lua 环境放入 `MZTNative`：`prepare()` 读英文默认名表，`poll()` 取一个（物品, 英文名），`remember(物品, 英文名, 译文|nil)` 记住结果。`text(英文, 是否只查物品名)` 按英文反查客户端译文，`englishName(物品)` 返回该类型的英文默认名。每次 Lua 重置清空。翻译逻辑全部在 `MZTL10n` 的 Provider 里。
+   - 名字钩子与第 2、3 项分两次独立变换，任一失配只影响自己；名字钩子未装上时不放 `MZTNative`，Lua 自动退回周期扫描。
+
 ## 构建与校验
 
 使用 JDK 25，在本目录执行：
@@ -60,7 +66,8 @@ java -Xverify:all -cp t/agent:t/test TestServerPlayerDbPatch t/stub
 ```sh
 mkdir -p testbuild
 javac --release 24 -cp "/path/to/projectzomboid.jar:/path/to/java/*:MyZombieTweaks.jar" -d testbuild TestMyZombieTweaksAgent.java
-java -Xverify:all -Dmzt.weightCacheMs=50 -javaagent:MyZombieTweaks.jar -cp "testbuild:/path/to/projectzomboid.jar:/path/to/java/*" TestMyZombieTweaksAgent
+# 工作目录需有游戏的 stdlib.lua 与 media/lua/shared/Translate（物品名用例会真的执行 LuaManager.init）
+java -Xverify:all -Dmzt.weightCacheMs=50 -Dmzt.l10nLua=../../mods/MyZombieTweaks/common/media/lua/shared/MZTL10n.lua -javaagent:MyZombieTweaks.jar -cp "testbuild:/path/to/projectzomboid.jar:/path/to/java/*" TestMyZombieTweaksAgent
 ```
 
 ## 启用、开关与回滚
@@ -74,12 +81,15 @@ Windows 客户端将 `MyZombieTweaks.jar` 放到游戏目录（与 `ProjectZombo
 可选 JVM 系统属性（应急开关）：
 - `-Dmzt.weightCacheMs=0`：关闭容器重量缓存（默认 `300` ms）
 - `-Dmzt.favCacheMs=0`：关闭配方收藏星标缓存（默认 `500` ms）
+- `-Dmzt.localizeNames=0`：关闭物品名写入时汉化，退回 Lua 周期扫描
 
-启动成功日志应包含 6 条补丁记录（客户端）；服务端加载 `ServerPlayerDB` 时再多第 7 条：
+启动成功日志应包含 8 条补丁记录（客户端）；服务端加载 `ServerPlayerDB` 时再多 1 条：
 - `[MyZombieTweaks] Patched BodyDamage.UpdateStrength: player carry x12`
 - `[MyZombieTweaks] Patched ItemContainer.getCapacity: player pickups use carry threshold`
 - `[MyZombieTweaks] Patched ItemContainer: weight cache (ttl=300ms, capHooks=2, mutatorHooks=18)`
 - `[MyZombieTweaks] Patched InventoryItem: weight invalidation (3 hooks) + fav-recipe cache (ttl=500ms)`
+- `[MyZombieTweaks] Patched InventoryItem: names localized on setName/load (client only)`
+- `[MyZombieTweaks] Patched LuaManager.init: MZTNative bridge (client only)`（连接服务器时再出现 `English item names: N loaded in M ms`）
 - `[MyZombieTweaks] Patched ContainerID.findObject: client bag fallback + remote player error suppression`
 - `[MyZombieTweaks] Patched IsoPlayer.checkCanSeeClient(IsoPlayer): null-sprite NPE guard`
 - `[MyZombieTweaks] Patched ServerPlayerDB.serverUpdateNetworkCharacterInt: skip save when buffer is null (keep previous row)`（仅服务端）

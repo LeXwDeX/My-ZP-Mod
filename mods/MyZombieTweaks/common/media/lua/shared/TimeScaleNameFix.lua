@@ -498,6 +498,7 @@ end
 
 MZTL10n.register({
     id = "name-fix",
+    allowCJK = true, -- also repairs partly Chinese names
     source = "vanilla",
     priority = 20,
     cacheLimit = 4000,

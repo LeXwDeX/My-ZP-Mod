@@ -44,5 +44,18 @@
   "ContextMenu_UnifiedCarts_FunnelNo": "背包内放一个漏斗可加快 25%%。",
   "ContextMenu_Guns93Parts_MarlinCar": "(马林自动短步枪)",
   "ContextMenu_Guns93Naming_Carbine": "短步枪",
-  "ContextMenu_Guns93Parts_M1Car": "(M1短步枪)"
+  "ContextMenu_Guns93Parts_M1Car": "(M1短步枪)",
+  "ContextMenu_JPL_PickUpLadder": "收起梯子",
+  "ContextMenu_JPL_PickUpMany": "收起 %1 架%2",
+  "ContextMenu_JPL_PickUpOne": "收起%1",
+  "ContextMenu_JPL_PlaceLadder": "放置梯子",
+  "ContextMenu_JPL_PullUpLadder": "拉上梯子",
+  "ContextMenu_JPL_PullUpMany": "拉上 %1 架%2",
+  "ContextMenu_JPL_PullUpOne": "拉上%1",
+  "ContextMenu_TombStockings_MakeGlossy": "改为亮面",
+  "ContextMenu_TombStockings_MakeBasic": "改为普通款",
+  "ContextMenu_UnifiedCarts_DropTravois": "丢下拖橇",
+  "ContextMenu_UnifiedCarts_Hitch_Dropped": "拖橇已解开并留在原地。",
+  "ContextMenu_UnifiedCarts_Hitch_NoJump": "马拖着重物时不可能跳跃。（V 键轮盘：丢下拖橇）",
+  "ContextMenu_UnifiedCarts_HoseFillTank": "加注 %1（%2 / %3 升）"
 }

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.48（2026-12-22）
+
+- 修复：物品名使用中、移动中变回英文；汉化改为“引擎写入名字的那一刻替换”，不再靠每 2 秒扫描补救。用户需求：汉化在使用/移动时会变回英文，希望加载 Lua 完成时就替换，减少开销。
+  - 根因（42.23.0 字节码）：正式服 `language=EN`，英文名会反复推给客户端——(1) `ItemStatsPacket` 对每个食物无条件带上服务端 `getDisplayName()`，客户端 `applyItemStats` 不看 `isCustomName` 直接 `food.setName(英文)`，变质更新、吃一部分、烹饪、加料都会触发；(2) `InventoryItem.save/load` 在名字不等于默认名时传写死的英文名（杂志、书、报纸、铭牌、车钥匙、鱼、家具、成品餐），每次转移/重新同步都覆盖一次；(3) `SyncItemFieldsPacket` 对自定义名物品写回英文名。旧做法只在物品栏刷新前和 2 秒扫描时改回来，中间和其他界面会看到英文。
+  - Java（`MyZombieTweaks.jar` 1.2.4，仅联机客户端）：`InventoryItem.setName` 入口与 `load` 返回前调用 `localizeItemName`：等于该类型英文默认名 → 客户端默认名；（类型, 英文名）已解过 → 直接用记住的中文；没见过 → 保留原文并排队（上限 4096，弱引用）。英文默认名表用引擎自己的 `Translator` 读取函数，在连接服务器加载 Lua 时读一次。`LuaManager.init` 返回前放入 `MZTNative.prepare/poll/remember/text/englishName`；每次 Lua 重置清空。服务端、单机不生效；`-Dmzt.localizeNames=0` 可关闭。两处钩子独立于原有的重量/收藏补丁，任一失配不影响另一项。
+  - Lua：`client/MZTL10nHook.lua` 每 tick 最多取 40 个未解名字交给原有 Provider，结果（含“没有译文”）交还给 Java；兜底扫描从 2 秒降到 30 秒。没有新 jar 或单机时与旧版完全相同。`shared/MZTL10n.lua` 新增 `lookup`/`englishName`（查上述英文表）、`onRenamed` 回调与 Provider 选项 `memo = false`（结果不只由类型和英文名决定时使用）。
+  - `Translate/EN/ItemName.json`（新文件，228 条）：这些物品（主要是 Meat Expansion 2.0 的变质肉）没有英文翻译键，英文名只写在脚本 `DisplayName` 里；补成同样的英文，供上面的英文默认名表识别，显示不变。
+- 汉化：补齐引擎在服务端用英文拼出来的名字（审查发现：原来没有译法，会一直是英文）。
+  - 食物（`TimeScaleMealNameFix.lua`）：装碗 `Bowl of X`、切片 `X Slice`、`X with <调料>`、`Coffee Beverage`；屠宰肉的等级 `Beef (Prime Cut)` 以前被当成引擎状态去掉、只剩“牛肉”，现在保留为“牛肉 (上等肉块)”。
+  - 其他（新文件 `client/MZTEngineNames.lua`）：证件、名片（职业）、传单、照片、食谱剪报、图纸、股票、雪花球、吊坠、带鱼饵的鱼竿、刮刮乐、钥匙圈、信件。不写死词表：Java 在读英文默认名表时，顺带用引擎的 `Translator` 读 IG_UI/Print_Media/Print_Text/Recipes/ContextMenu 的英文文本，`MZTNative.text` 按英文反查客户端译文；人名保留原文；玩家自己命名的物品（`isCustomName`，引擎自己设此标记的股票除外）不动。
+- 修复：`MZTL10n.hasCJK` 在游戏里一直返回 false（审查发现，早于本版）：Kahlua 把 `\ddd` 按 UTF-8 解码，`[\228-\233]` 变成无效字符范围；标准 lua5.1 按字节匹配，测试看不出来。改为完整字符范围，名字已是中文时不再逐个询问只处理英文的 Provider；名牌 Provider 显式 `allowCJK`，行为不变；已是中文的杂志/书名不再被改写。`TestMyZombieTweaksAgent` 用真实 Kahlua 执行这个函数。
+- 汉化：按正式服 `Mods=` 顺序合并原版与全部模组的 EN/CN 翻译逐键比对，新增 1357 条 CN（ItemName 486、IG_UI 278、Recipes 239、Tooltip 153、Sandbox 131、UI 57、ContextMenu 13），不改动 MZT 已有键；其中 14 个 UI 键覆盖其他模组 CN 文件里仍是英文的文本。
+  - 覆盖：Tomb's Stockings、Kenshi Arsenal、Constelar Motorhome、Simple Suppressors、Cye's Push Doors、Whose Key Is This（含 Light Keys）、Julle's Portable Ladders、Skully's Zombie Collision、Visible Item Storage、Tomb's Goth Makeup、Meat Expansion 2.0、ZombieBuddy、Unified Carts、Zombie Visibility Fix、Neat Crafting、Queued Actions、Sixth Sense Moodle、Livestock Panel Plus、Sentinel Turrets、Minidoracat 自动驾驶/小地图等。占位符 `%1`、`%%`、`<…>`、换行逐条与英文核对一致。
+  - 没有翻译：ImmersiveSnow / HydeCoUnderGround 的内部贴图与地块名、Unified Carts 水管分段、人名、品牌；少数直接写在上游 Lua 里的英文（见残余风险）。第三方模组的新增条目只有 CN，没有 CH。
+- 测试：新增 `tests/engine_names.lua`（上述各种拼接名、玩家命名不动、没有译文不动、没有新 jar 时不报错）。新增 `tests/l10n_native.lua`（取队列→改名→交还、无译文只记一次、排队后已改名的不动、每 tick 上限、坏物品隔离、面板改名也交还、30 秒/2 秒扫描间隔、单机不用、`memo = false`）。`TestMyZombieTweaksAgent` 新增物品名用例，用真实 `LuaManager.init` + Kahlua 从 Lua 调用桥，并去掉 42.23 已不存在的 `RandStandard.init()` 调用；对原版 `projectzomboid.jar` 和本机 pzopt 覆盖类各跑一遍均通过。
+- 残余风险：实机联机客户端未验证。验收：客户端日志有 `names localized on setName/load`、`MZTNative bridge`、`English item names: N loaded`；吃一部分食物、烹饪、在容器间移动杂志/成品餐时名字始终是中文；无 Lua 报错。某个英文名在本次会话中第一次出现时，通常晚 1 个 tick 变中文（每 tick 处理 40 个，一次涌入更多时顺延；队列满 4096 时由面板刷新或兜底扫描补上）。绕过物品栏面板、又没有经过 `setName`/`load` 的名字（如 `Moveable.ReadFromWorldSprite` 直接写字段）最长 30 秒才改（原 2 秒）。玩家给物品起的名字若与引擎的英文名逐字相同，可能被当成引擎名显示为中文。传单标题约一半在各汉化包里没有中文，仍为英文。以下上游硬编码英文仍为英文：Water Pipes 信息窗标题、Manage Containers 的 `<No category set>`、Mini Health Panel 的 `No action available`、Shelter Hold 蜂箱的 `Stop`、HydeCo 日志选项、Julle's Liquid Tankers 预览窗。
+- 版本号随 `mod.info` 提升到 0.3.48。
+
 ## 0.3.47（2026-12-20）
 
 - 调整：第六感（SixthSense，2863908612）图标固定为红色，悬停只显示“第六感”和一句固定的话（“你感觉附近有动静……”），不再显示方位。用户需求（0.3.46 之后）：图标显示仍在变化；提示只要“第六感”加一句固定的话；只显示红色，不显示其他颜色。另外去掉 0.3.46 悬停框里的空白行。

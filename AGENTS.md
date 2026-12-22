@@ -281,7 +281,8 @@ local text = getText("ContextMenu_VHSQueue_Start")
 `Translate/*.json` 够不到的名字（创建时就写死进 `InventoryItem.name` 的杂志/书、拾取后的家具、成品餐、鱼、报纸等）统一走运行时汉化层，不再各写一份“扫描 + 节流 + 缓存”：
 
 - 核心 `shared/MZTL10n.lua`：缓存（按 Provider 分表、有上限、失败也缓存）、已含中文跳过、`pcall` 隔离、条目预算、统计 `MZTL10n.report()`、预载。
-- 作用点 `client/MZTL10nHook.lua`：在 `ISInventoryPane:refreshContainer` **之前**改名（首帧即中文）；`OnGameStart` 预载与扫描；`"end"` 事件兜底扫描并 `setDrawDirty`。
+- 写入点（jar 1.2.4+，仅联机客户端）：`InventoryItem.setName/load` 写入英文名时由 Java 立即换成中文；没见过的（类型, 英文名）排队，`MZTL10nHook` 在 `OnTick` 用 Provider 解一次并通过 `MZTNative.remember` 交还。Provider 仍是唯一的翻译逻辑。没有该 jar 时只靠下面的作用点。
+- 作用点 `client/MZTL10nHook.lua`：在 `ISInventoryPane:refreshContainer` **之前**改名（首帧即中文）；`OnGameStart` 预载与扫描；`"end"` 事件兜底扫描（有 `MZTNative` 时 30 秒一次，否则 2 秒）并 `setDrawDirty`。
 - 新增一个 MOD / 补丁 / 原生内容的汉化 = 写一个 Provider，不碰核心：
   ```lua
   require "MZTL10n"
@@ -294,7 +295,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
       preload = function() ... end,              -- 可选，OnGameStart 时执行一次
   })
   ```
-- 规则：只改显示名（`setName`），不改 modData/物品数据；中文来自翻译 JSON（`MZTL10n.tr` / `getText`），不写进 Lua 字符串；已含中文的名字核心会直接跳过（例外：provider 设 `allowCJK = true` 才会收到含中文的名字，如成品餐 `Food:getName()` 带的 `(状态)` 后缀；这类 provider 必须自己拒绝主体已是中文的名字，且 `setName` 只写主体、绝不把状态写进名字）；结果取决于什么，key 里就必须有什么（物品类型、标题 key、种类……）。
+- 规则：只改显示名（`setName`），不改 modData/物品数据；中文来自翻译 JSON（`MZTL10n.tr` / `getText`），不写进 Lua 字符串；已含中文的名字核心会直接跳过（例外：provider 设 `allowCJK = true` 才会收到含中文的名字，如成品餐 `Food:getName()` 带的 `(状态)` 后缀；这类 provider 必须自己拒绝主体已是中文的名字，且 `setName` 只写主体、绝不把状态写进名字）；结果取决于什么，key 里就必须有什么（物品类型、标题 key、种类……）；结果不能只由（物品类型, 英文名）决定的 Provider 必须设 `memo = false`。
 - 性能约定：同一个 key 见过一次后，每个名字每次刷新只花一次 `match` 加一次表查找，不再调用 `getText` / `Translator`。新增 Provider 必须在 `tests/l10n_layer.lua` 风格的用例里断言这一点。
 
 ---

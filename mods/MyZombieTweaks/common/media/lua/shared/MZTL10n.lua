@@ -28,7 +28,9 @@ Layers
   2. Core      (this file) owns what makes it fast and safe: per-provider bounded memo with
                negative caching, CJK short-circuit, pcall isolation, per-call item budget,
                stats, preload. Providers never loop over containers themselves.
-  3. Surface   (client/MZTL10nHook.lua) decides WHEN it runs: before ISInventoryPane builds its
+  3. Surface   (client/MZTL10nHook.lua) decides WHEN it runs: when the engine writes a name (the Java
+               agent hands over every (item type, English name) it has not seen and remembers the
+               answer, so the next item is Chinese from the start), before ISInventoryPane builds its
                rows (first draw is already final), at game start / player creation, and as a
                throttled fallback scan that redraws containers it changed.
 
@@ -40,6 +42,9 @@ Rules for providers
     sets allowCJK = true: Food:getName() appends a translated state "(...)" to an English baked
     name, so such a provider must itself reject names whose base is already Chinese.
   * Same output for the same key; anything the result depends on must be in the key.
+  * The Java agent remembers results per (item type, English name). A provider whose result depends on
+    anything else (modData that does not show in the name, condition ...) must set memo = false,
+     and must be registered while its file loads (names solved before that are already remembered).
 
 Performance contract: after a key was seen once, a name costs one match() call and one table
 lookup per provider; no getText / Translator call is made again until the memo is reset.
@@ -48,18 +53,23 @@ lookup per provider; no getText / Translator call is made again until the memo i
 MZTL10n = MZTL10n or {}
 local M = MZTL10n
 
-M.VERSION = "0.3.16"
+M.VERSION = "0.3.48"
 M.MAX_ITEMS = 1500
 M.DEFAULT_CACHE_LIMIT = 2000
 
 M.providers = M.providers or {}
 M.stats = M.stats or { containers = 0, items = 0, renamed = 0, capped = 0 }
+-- M.onRenamed(item, englishName, text): set by the client surface when the Java agent is present.
+-- M.memoSafe turns false as soon as one provider declares memo = false.
+if M.memoSafe == nil then M.memoSafe = true end
 
 local preloaded = false
 local cappedLogged = false
 
+-- Whole characters U+4E00-U+9FFF: Kahlua decodes "\ddd" escapes as UTF-8, so a range of lone lead bytes
+-- ("[\228-\233]", used until 0.3.47) never matched in the game.
 function M.hasCJK(text)
-    return type(text) == "string" and text:find("[\228-\233]") ~= nil
+    return type(text) == "string" and text:find("[\228\184\128-\233\191\191]") ~= nil
 end
 
 function M.active()
@@ -95,6 +105,21 @@ function M.tr(key)
     return cached or nil
 end
 
+-- English fragment -> client text, answered by the Java agent from the game's own translation files; nil without
+-- the agent. itemsOnly: look the fragment up as an item name, otherwise as a title / place / job / recipe text.
+function M.lookup(text, itemsOnly)
+    local native = MZTNative
+    if type(native) ~= "table" or not native.text or type(text) ~= "string" then return nil end
+    return native.text(text, itemsOnly == true)
+end
+
+-- English default name of the item's type, nil without the agent.
+function M.englishName(item)
+    local native = MZTNative
+    if type(native) ~= "table" or not native.englishName then return nil end
+    return native.englishName(item)
+end
+
 local function sortProviders()
     table.sort(M.providers, function(a, b)
         if a.priority ~= b.priority then return a.priority < b.priority end
@@ -106,6 +131,7 @@ function M.register(def)
     if type(def) ~= "table" or type(def.id) ~= "string" or def.id == "" then return nil end
     if type(def.match) ~= "function" or type(def.translate) ~= "function" then return nil end
     if def.enabled and not def.enabled() then return nil end
+    if def.memo == false then M.memoSafe = false end
     local provider = {
         id = def.id,
         source = def.source or "unknown",
@@ -177,6 +203,9 @@ function M.fixItem(item, name)
             if value and value ~= name then
                 if pcall(function() item:setName(value) end) then
                     provider.stats.renamed = provider.stats.renamed + 1
+                    if M.onRenamed and M.memoSafe and not cjk then
+                        pcall(M.onRenamed, item, name, value)
+                    end
                     return 1
                 end
             end

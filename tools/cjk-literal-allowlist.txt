@@ -5,3 +5,4 @@ mods/MyZombieTweaks/common/media/lua/client/WhatItDoesCN.lua            # 汉化
 mods/MyZombieTweaks/common/media/lua/client/MeatExpansionHuntingCN.lua  # 汉化 Meat Expansion / Hunting 动物名对照表（仅客户端显示）
 mods/MyZombieTweaks/common/media/lua/shared/TimeScaleNameFix.lua        # 十进制转义的中文字节串（\229\159...）：服务端读不到翻译文件，创建物品时直接写中文名
 mods/MyZombieTweaks/common/media/lua/shared/TimeScaleMealNameFix.lua    # 同上：食材/菜式词表，转义字节串，服务端写名字用
+mods/MyZombieTweaks/common/media/lua/shared/MZTL10n.lua                 # 不是文本：hasCJK 的字符范围 U+4E00-U+9FFF（Kahlua 必须写完整字符）

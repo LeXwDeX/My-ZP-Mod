@@ -4,8 +4,15 @@ import java.lang.invoke.MethodType;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
 
 public final class MyZombieTweaksRuntime {
     private static final int CONTAINER_SETS = 512;
@@ -34,6 +41,9 @@ public final class MyZombieTweaksRuntime {
     private static final AtomicLong REMOTE_CONTAINER_SUPPRESSED = new AtomicLong();
     private static final AtomicLong CAN_SEE_SUPPRESSED = new AtomicLong();
     private static final AtomicLong CHARACTER_SAVE_SKIPPED = new AtomicLong();
+
+    private static final AtomicLong NAMES_LOCALIZED = new AtomicLong();
+    private static final AtomicLong NAMES_QUEUED = new AtomicLong();
 
     private static volatile boolean reflectionInit;
     private static volatile MethodHandle mhContainingItem;
@@ -75,7 +85,8 @@ public final class MyZombieTweaksRuntime {
             long rec = CONTAINER_RECOVERED.get(), sup = REMOTE_CONTAINER_SUPPRESSED.get();
             long seen = CAN_SEE_SUPPRESSED.get();
             long skipped = CHARACTER_SAVE_SKIPPED.get();
-            if (ch + cm + kh + km + fh + fm + rec + sup + seen + skipped > 0L) {
+            long named = NAMES_LOCALIZED.get(), queued = NAMES_QUEUED.get();
+            if (ch + cm + kh + km + fh + fm + rec + sup + seen + skipped + named + queued > 0L) {
                 System.out.println("[MyZombieTweaks] cache stats: contents=" + ch + "/" + (ch + cm)
                     + " capacity=" + kh + "/" + (kh + km)
                     + " favRecipe=" + fh + "/" + (fh + fm)
@@ -83,7 +94,9 @@ public final class MyZombieTweaksRuntime {
                     + " containerRecovered=" + rec
                     + " remoteSuppressed=" + sup
                     + " canSeeSuppressed=" + seen
-                    + " characterSaveSkipped=" + skipped);
+                    + " characterSaveSkipped=" + skipped
+                    + " namesLocalized=" + named
+                    + " namesQueued=" + queued);
             }
         }, "MZT-CacheStats"));
     }
@@ -655,5 +668,301 @@ public final class MyZombieTweaksRuntime {
         }
         invokeDebugLog(msg);
         return null;
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // Item names (client only, 1.2.4)
+    //
+    // The server runs in English: ItemStatsPacket (every food update), InventoryItem.save/load (every transfer or
+    // resync of an item with a baked name) and SyncItemFieldsPacket all push English names into items the client had
+    // already localized. InventoryItem.setName and load call localizeItemName, so the English text is replaced at the
+    // moment it is written:
+    //   1. English default name of the item type  -> the client's own default name (originalName);
+    //   2. (item type, English name) already solved by the Lua providers -> the remembered text;
+    //   3. unknown -> kept, and queued once for the Lua providers (MZTL10nHook drains the queue on OnTick).
+    // Lua is never called from here: load can run on a world streaming thread.
+    // ------------------------------------------------------------------------------------------------
+    static final int NAME_MEMO_LIMIT = 8192;
+    static final int NAME_QUEUE_LIMIT = 4096;
+    private static final boolean NAMES_ENABLED = !"0".equals(System.getProperty("mzt.localizeNames", "1").trim());
+    private static final String NO_TRANSLATION = "\0";
+
+    private record PendingName(WeakReference<Object> item, String raw) {
+    }
+
+    private static final ConcurrentHashMap<String, String> NAME_MEMO = new ConcurrentHashMap<>();
+    private static final ConcurrentLinkedQueue<PendingName> NAME_QUEUE = new ConcurrentLinkedQueue<>();
+    private static final AtomicInteger NAME_QUEUE_SIZE = new AtomicInteger();
+    private static volatile Map<String, String> enItemNames;
+    // English fragment -> client text source: "I" item type, "R" recipe id, "T" translation key.
+    private static volatile Map<String, String> enItemReverse = Map.of();
+    private static volatile Map<String, String> enTextReverse = Map.of();
+    private static Method mTranslatorItemName;
+    private static Method mTranslatorRecipeName;
+    private static Method mTranslatorText;
+    private static volatile boolean nameHooksInstalled;
+    private static volatile boolean nameBridgeReady;
+    private static MethodHandle mhNameIsClient;
+    private static MethodHandle mhItemOriginalName;
+    private static MethodHandle mhItemFullType;
+
+    public static void noteNameHooksInstalled() {
+        nameHooksInstalled = true;
+    }
+
+    public static long getNamesLocalized() { return NAMES_LOCALIZED.get(); }
+    public static long getNamesQueued() { return NAMES_QUEUED.get(); }
+
+    // Same idea as MZTL10n.hasCJK: any CJK character means the name is already Chinese.
+    private static boolean hasCjk(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c >= '\u4000' && c <= '\u9fff') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static String localizeItemName(Object item, String raw) {
+        if (!nameBridgeReady || raw == null || raw.isEmpty()) {
+            return raw;
+        }
+        try {
+            if (!(boolean) mhNameIsClient.invokeExact()) {
+                return raw;
+            }
+            String original = (String) mhItemOriginalName.invokeExact(item);
+            if (raw.equals(original) || hasCjk(raw)) {
+                return raw;
+            }
+            String fullType = (String) mhItemFullType.invokeExact(item);
+            if (fullType == null) {
+                return raw;
+            }
+            if (original != null && !original.isEmpty()) {
+                Map<String, String> english = enItemNames;
+                if ((english != null && raw.equals(english.get(fullType))) || raw.equals(fullType)) {
+                    NAMES_LOCALIZED.incrementAndGet();
+                    return original;
+                }
+            }
+            String known = NAME_MEMO.get(nameKey(fullType, raw));
+            if (known != null) {
+                if (known.equals(NO_TRANSLATION)) {
+                    return raw;
+                }
+                NAMES_LOCALIZED.incrementAndGet();
+                return known;
+            }
+            if (NAME_QUEUE_SIZE.get() < NAME_QUEUE_LIMIT) {
+                NAME_QUEUE_SIZE.incrementAndGet();
+                NAME_QUEUE.add(new PendingName(new WeakReference<>(item), raw));
+                NAMES_QUEUED.incrementAndGet();
+            }
+        } catch (Throwable ignored) {
+        }
+        return raw;
+    }
+
+    private static String nameKey(String fullType, String raw) {
+        return fullType + '\0' + raw;
+    }
+
+    static Object[] pollPendingName() {
+        PendingName next;
+        while ((next = NAME_QUEUE.poll()) != null) {
+            NAME_QUEUE_SIZE.decrementAndGet();
+            Object item = next.item().get();
+            if (item != null) {
+                return new Object[] {item, next.raw()};
+            }
+        }
+        return null;
+    }
+
+    // text == null: the providers have no translation for this name, do not queue it again.
+    static void rememberName(Object item, String raw, String text) throws Throwable {
+        if (item == null || raw == null || hasCjk(raw)) {
+            return;
+        }
+        String fullType = (String) mhItemFullType.invokeExact(item);
+        if (fullType == null) {
+            return;
+        }
+        if (NAME_MEMO.size() >= NAME_MEMO_LIMIT) {
+            NAME_MEMO.clear();
+        }
+        NAME_MEMO.put(nameKey(fullType, raw), text == null || text.isEmpty() ? NO_TRANSLATION : text);
+    }
+
+    // English default names exactly as the server resolves them: the engine's own loader, base game then active mods.
+    static synchronized boolean prepareEnglishNames() {
+        if (enItemNames != null) {
+            return true;
+        }
+        long start = System.nanoTime();
+        Map<String, String> names = new HashMap<>(16384);
+        Map<String, String> items = new HashMap<>(16384);
+        Map<String, String> texts = new HashMap<>(32768);
+        String problem = null;
+        try {
+            Class<?> translator = Class.forName("zombie.core.Translator");
+            Class<?> language = Class.forName("zombie.core.Language");
+            Class<?> fileSystem = Class.forName("zombie.ZomboidFileSystem");
+            Method fromFile = translator.getDeclaredMethod("tryFillMapFromFile",
+                String.class, String.class, Map.class, language, Function.class);
+            Method fromMods = translator.getDeclaredMethod("tryFillMapFromMods", String.class, Map.class, language);
+            fromFile.setAccessible(true);
+            fromMods.setAccessible(true);
+            Object english = translator.getMethod("getDefaultLanguage").invoke(null);
+            Field instance = fileSystem.getDeclaredField("instance");
+            instance.setAccessible(true);
+            Field base = fileSystem.getDeclaredField("base");
+            base.setAccessible(true);
+            Object folder = base.get(instance.get(null));
+            Field canonical = folder.getClass().getDeclaredField("canonicalFile");
+            canonical.setAccessible(true);
+            String root = ((java.io.File) canonical.get(folder)).getPath();
+            fromFile.invoke(null, root, "ItemName", names, english, Function.identity());
+            fromMods.invoke(null, "ItemName", names, english);
+            for (Map.Entry<String, String> entry : new java.util.TreeMap<>(names).entrySet()) {
+                items.putIfAbsent(entry.getValue(), "I" + entry.getKey());
+            }
+            mTranslatorItemName = translator.getMethod("getItemNameFromFullType", String.class);
+            mTranslatorRecipeName = translator.getMethod("getRecipeName", String.class);
+            mTranslatorText = translator.getMethod("getTextOrNull", String.class, Object[].class);
+            for (String category : List.of("IG_UI", "Print_Media", "Print_Text", "Recipes", "ContextMenu")) {
+                Map<String, String> part = new HashMap<>();
+                fromFile.invoke(null, root, category, part, english, Function.identity());
+                fromMods.invoke(null, category, part, english);
+                String kind = category.equals("Recipes") ? "R" : "T";
+                for (Map.Entry<String, String> entry : new java.util.TreeMap<>(part).entrySet()) {
+                    String text = entry.getValue();
+                    if (text != null && text.length() >= 2 && text.length() <= 160 && text.indexOf('%') < 0) {
+                        String source = kind + entry.getKey();
+                        // The same English text under several keys: the first one that has a Chinese text wins.
+                        String known = texts.putIfAbsent(text, source);
+                        if (known != null && translate(known) == null) {
+                            texts.put(text, source);
+                        }
+                    }
+                }
+            }
+        } catch (Throwable error) {
+            Throwable cause = error.getCause() != null ? error.getCause() : error;
+            problem = cause.toString();
+        }
+        enItemReverse = items;
+        enTextReverse = texts;
+        enItemNames = names;
+        System.out.println("[MyZombieTweaks] English item names: " + names.size() + " (+" + texts.size() + " texts) loaded in "
+            + (System.nanoTime() - start) / 1_000_000L + " ms" + (problem == null ? "" : " (incomplete: " + problem + ")"));
+        return true;
+    }
+
+    // Client text of one English fragment (an item name, or a title / place / job / recipe the engine put into a baked
+    // name). null when the fragment is unknown or has no Chinese text.
+    static String localText(String english, boolean itemsOnly) throws Exception {
+        String source = (itemsOnly ? enItemReverse : enTextReverse).get(english);
+        return source == null ? null : translate(source);
+    }
+
+    private static String translate(String source) throws Exception {
+        String key = source.substring(1);
+        Object text = switch (source.charAt(0)) {
+            case 'I' -> mTranslatorItemName.invoke(null, key);
+            case 'R' -> mTranslatorRecipeName.invoke(null, key);
+            default -> mTranslatorText.invoke(null, key, new Object[0]);
+        };
+        return text instanceof String result && hasCjk(result) ? result : null;
+    }
+
+    static String englishName(Object item) throws Throwable {
+        Map<String, String> english = enItemNames;
+        String fullType = item == null ? null : (String) mhItemFullType.invokeExact(item);
+        return english == null || fullType == null ? null : english.get(fullType);
+    }
+
+    // Called at the end of LuaManager.init(): every Lua reset gets a fresh bridge table and forgets cached names,
+    // because the active mods and the language may have changed.
+    public static void onLuaInit() {
+        try {
+            nameBridgeReady = false;
+            NAME_MEMO.clear();
+            NAME_QUEUE.clear();
+            NAME_QUEUE_SIZE.set(0);
+            enItemNames = null;
+            enItemReverse = Map.of();
+            enTextReverse = Map.of();
+            if (!NAMES_ENABLED || !nameHooksInstalled
+                || Class.forName("zombie.network.GameServer").getField("server").getBoolean(null)) {
+                return;
+            }
+            MethodHandles.Lookup lookup = MethodHandles.lookup();
+            Class<?> itemClass = Class.forName("zombie.inventory.InventoryItem");
+            Field original = itemClass.getDeclaredField("originalName");
+            original.setAccessible(true);
+            mhNameIsClient = lookup.unreflectGetter(Class.forName("zombie.network.GameClient").getField("client"));
+            mhItemOriginalName = lookup.unreflectGetter(original).asType(MethodType.methodType(String.class, Object.class));
+            mhItemFullType = lookup.unreflect(itemClass.getMethod("getFullType"))
+                .asType(MethodType.methodType(String.class, Object.class));
+
+            Class<?> luaManager = Class.forName("zombie.Lua.LuaManager");
+            Object platform = luaManager.getField("platform").get(null);
+            Object env = luaManager.getField("env").get(null);
+            Class<?> tableType = Class.forName("se.krka.kahlua.vm.KahluaTable");
+            Method rawset = tableType.getMethod("rawset", Object.class, Object.class);
+            Object bridge = Class.forName("se.krka.kahlua.vm.Platform").getMethod("newTable").invoke(platform);
+            for (String name : List.of("prepare", "poll", "remember", "text", "englishName")) {
+                rawset.invoke(bridge, name, luaFunction(name));
+            }
+            rawset.invoke(env, "MZTNative", bridge);
+            nameBridgeReady = true;
+        } catch (Throwable error) {
+            System.err.println("[MyZombieTweaks] MZTNative bridge not installed, Lua falls back to scanning: " + error);
+        }
+    }
+
+    // prepare() -> true; poll() -> item, rawName | nil; remember(item, rawName, text | nil)
+    // text(english, itemsOnly) -> client text | nil; englishName(item) -> English default name of its type | nil
+    private static Object luaFunction(String name) throws Exception {
+        Class<?> functionType = Class.forName("se.krka.kahlua.vm.JavaFunction");
+        Class<?> frameType = Class.forName("se.krka.kahlua.vm.LuaCallFrame");
+        Method get = frameType.getMethod("get", int.class);
+        Method push = frameType.getMethod("push", Object.class);
+        Method push2 = frameType.getMethod("push", Object.class, Object.class);
+        return Proxy.newProxyInstance(functionType.getClassLoader(), new Class<?>[] {functionType}, (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "toString": return "MZTNative." + name;
+                case "hashCode": return System.identityHashCode(proxy);
+                case "equals": return proxy == args[0];
+                default: break;
+            }
+            Object frame = args[0];
+            int count = (Integer) args[1];
+            try {
+                if (name.equals("poll")) {
+                    Object[] pending = pollPendingName();
+                    return pending == null ? 0 : (Integer) push2.invoke(frame, pending[0], pending[1]);
+                }
+                if (name.equals("prepare")) {
+                    return (Integer) push.invoke(frame, (Object) prepareEnglishNames());
+                }
+                if (name.equals("text") || name.equals("englishName")) {
+                    Object first = count >= 1 ? get.invoke(frame, 0) : null;
+                    Object result = name.equals("englishName") ? englishName(first)
+                        : first instanceof String english
+                            ? localText(english, count >= 2 && Boolean.TRUE.equals(get.invoke(frame, 1))) : null;
+                    return result == null ? 0 : (Integer) push.invoke(frame, result);
+                }
+                if (count >= 2 && get.invoke(frame, 1) instanceof String raw) {
+                    rememberName(get.invoke(frame, 0), raw, count >= 3 && get.invoke(frame, 2) instanceof String text ? text : null);
+                }
+            } catch (Throwable error) {
+                System.err.println("[MyZombieTweaks] MZTNative." + name + " failed: " + error);
+            }
+            return 0;
+        });
     }
 }

@@ -149,6 +149,7 @@ local recipeSuffixes = {
     ["Bowl of Oatmeal"] = "\231\135\149\233\186\166\231\137\135",
     ["Ice Cream Cone"] = "\231\148\156\231\173\146\229\134\176\230\183\135\230\183\139",
     ["Hotdog"] = "\231\131\173\231\139\151",
+    ["Beverage"] = "\233\165\174\230\150\153",
 }
 
 -- Recipes whose Chinese word goes in front of the ingredients (roast + body).
@@ -232,7 +233,52 @@ local function translateBody(body)
     return table.concat(parts, "\229\146\140")
 end
 
-local function translateMealUncached(name)
+-- Butchered meat bakes its grade into the name, "Beef (Prime Cut)" (ButcheringUtil.lua, IGUI_AnimalMeat).
+-- That "(...)" is part of the name, not a state the engine appends.
+local gradeKeys = { ["Prime Cut"] = "PrimeCut", ["Average Cut"] = "MediumCut", ["Poor Cut"] = "PoorCut" }
+local meatKeys = { ["Pork Chop"] = "PorkChop", ["Rabbit Meat"] = "Rabbit" }
+
+local translateMealUncached
+
+-- A meal name, or the plain name of an item ("Bowl of Rice", "Cake Slice").
+local function translatePart(name)
+    local text = translateMealUncached(name)
+    if text ~= name then return text end
+    return MZTL10n.lookup(name, true)
+end
+
+-- Names the engine builds around another food name (RecipeCodeOnCreate, ISAddItemInRecipe, ButcheringUtil).
+local function translateWrapped(name)
+    local meat, grade = name:match("^(.+) %((%a+ Cut)%)$")
+    if meat and gradeKeys[grade] then
+        local gradeText = MZTL10n.tr("IGUI_AnimalMeat_" .. gradeKeys[grade])
+        local meatText = MZTL10n.tr("IGUI_AnimalMeat_" .. (meatKeys[meat] or meat)) or translatePart(meat)
+        if gradeText and meatText then return meatText .. " " .. gradeText end
+        return nil
+    end
+    local inner = name:match("^Bowl of (.+)$")
+    if inner then
+        local text = translatePart(inner)
+        return text and getText("Tooltip_food_Bowl", text) or nil
+    end
+    inner = name:match("^(.+) Slice$")
+    if inner then
+        local text = translatePart(inner)
+        if not text then return nil end
+        -- The Chinese text of this key has no %1.
+        local sliced = getText("Tooltip_food_Slice", text)
+        if not sliced:find(text, 1, true) then sliced = text .. sliced end
+        return sliced
+    end
+    local dish, spices = name:match("^(.+) with (.+)$")
+    if dish then
+        local dishText, spiceText = translatePart(dish), translateBody(spices)
+        if dishText and spiceText then return dishText .. " (\229\138\160" .. spiceText .. ")" end
+    end
+    return nil
+end
+
+translateMealUncached = function(name)
     if type(name) ~= "string" then
         return name
     end
@@ -244,6 +290,8 @@ local function translateMealUncached(name)
     if recipeSuffixes[name] then
         return recipeSuffixes[name]
     end
+    local wrapped = translateWrapped(name)
+    if wrapped then return wrapped end
     for _, suffix in ipairs(suffixOrder) do
         local body = name:match("^(.-) " .. suffix:gsub("%p", "%%%0") .. "$")
         if body then
@@ -293,7 +341,8 @@ end
 -- translated with the client language, so on a Chinese client the suffix is already CJK.
 -- Only the base name is ever stored with setName(); the engine adds the state again.
 local function baseName(name)
-    local head = name:match("^(.-) %([^%(%)]+%)$")
+    local head, state = name:match("^(.-) %(([^%(%)]+)%)$")
+    if head and gradeKeys[state] then return name end
     return head or name
 end
 

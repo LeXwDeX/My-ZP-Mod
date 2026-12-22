@@ -32,6 +32,7 @@ public final class MyZombieTweaksAgent {
     private static final String DEBUG_TYPE = "zombie/debug/DebugType";
     private static final String DEBUG_LOG = "zombie/debug/DebugLog";
     private static final String SERVER_PLAYER_DB = "zombie/savefile/ServerPlayerDB";
+    private static final String LUA_MANAGER = "zombie/Lua/LuaManager";
 
     private static final ClassDesc CONTAINER_TYPE = ClassDesc.of("zombie.inventory.ItemContainer");
     private static final ClassDesc CONTAINER_ID_TYPE = ClassDesc.of("zombie.network.fields.ContainerID");
@@ -60,6 +61,9 @@ public final class MyZombieTweaksAgent {
         "(Ljava/lang/Object;Ljava/lang/String;[Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;");
     private static final MethodTypeDesc RECOVER_WORLD_CONTAINER_DESC = MethodTypeDesc.ofDescriptor(
         "(Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;");
+
+    private static final MethodTypeDesc LOCALIZE_NAME_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/String;");
+    private static final MethodTypeDesc VOID_DESC = MethodTypeDesc.ofDescriptor("()V");
 
     private static final int MULTIPLIER = 12;
 
@@ -98,7 +102,8 @@ public final class MyZombieTweaksAgent {
         for (Class<?> loaded : instrumentation.getAllLoadedClasses()) {
             String name = loaded.getName().replace('.', '/');
             if (BODY_DAMAGE.equals(name) || CONTAINER.equals(name)
-                || INVENTORY_ITEM.equals(name) || CONTAINER_ID.equals(name) || SERVER_PLAYER_DB.equals(name)) {
+                || INVENTORY_ITEM.equals(name) || CONTAINER_ID.equals(name) || SERVER_PLAYER_DB.equals(name)
+                || LUA_MANAGER.equals(name)) {
                 try {
                     instrumentation.retransformClasses(loaded);
                 } catch (Exception error) {
@@ -375,6 +380,77 @@ public final class MyZombieTweaksAgent {
         }
     }
 
+    // InventoryItem.setName(String): the argument is localized before the original body stores it.
+    private static final class SetNameTransform implements CodeTransform {
+        private final int[] matches;
+
+        private SetNameTransform(int[] matches) {
+            this.matches = matches;
+        }
+
+        @Override
+        public void atStart(CodeBuilder code) {
+            code.aload(0)
+                .aload(1)
+                .invokestatic(RUNTIME_TYPE, "localizeItemName", LOCALIZE_NAME_DESC)
+                .astore(1);
+            matches[0]++;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            code.with(element);
+        }
+    }
+
+    // InventoryItem.load(ByteBuffer, int): the name that was just read is localized before the method returns.
+    private static final class LoadNameTransform implements CodeTransform {
+        private final int[] matches;
+        private boolean counted;
+
+        private LoadNameTransform(int[] matches) {
+            this.matches = matches;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            if (element instanceof Instruction instruction && instruction.opcode() == Opcode.RETURN) {
+                code.aload(0)
+                    .aload(0)
+                    .aload(0)
+                    .getfield(INVENTORY_ITEM_TYPE, "name", STRING_TYPE)
+                    .invokestatic(RUNTIME_TYPE, "localizeItemName", LOCALIZE_NAME_DESC)
+                    .putfield(INVENTORY_ITEM_TYPE, "name", STRING_TYPE);
+                if (!counted) {
+                    matches[0]++;
+                    counted = true;
+                }
+            }
+            code.with(element);
+        }
+    }
+
+    private static final class LuaInitTransform implements CodeTransform {
+        private final int[] matches;
+        private boolean counted;
+
+        private LuaInitTransform(int[] matches) {
+            this.matches = matches;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            if (element instanceof Instruction instruction && instruction.opcode() == Opcode.RETURN) {
+                code.invokestatic(RUNTIME_TYPE, "onLuaInit", VOID_DESC);
+                if (!counted) {
+                    matches[0]++;
+                    counted = true;
+                }
+            }
+            code.with(element);
+        }
+    }
+
     private static final class ContainerIdFindObjectTransform implements CodeTransform {
         private final int[] invMatches;
         private final int[] worldMatches;
@@ -541,7 +617,10 @@ public final class MyZombieTweaksAgent {
                 return transformContainer(loader, bytes);
             }
             if (INVENTORY_ITEM.equals(className)) {
-                return transformInventoryItem(loader, bytes);
+                // Two independent passes: a shape change in one must not disable the other.
+                byte[] weight = transformInventoryItem(loader, bytes);
+                byte[] names = transformItemNames(loader, weight != null ? weight : bytes);
+                return names != null ? names : weight;
             }
             if (CONTAINER_ID.equals(className)) {
                 return transformContainerId(loader, bytes);
@@ -551,6 +630,9 @@ public final class MyZombieTweaksAgent {
             }
             if (SERVER_PLAYER_DB.equals(className)) {
                 return transformServerPlayerDb(loader, bytes);
+            }
+            if (LUA_MANAGER.equals(className)) {
+                return transformLuaManager(loader, bytes);
             }
             return null;
         }
@@ -729,6 +811,68 @@ public final class MyZombieTweaksAgent {
                 return patched;
             } catch (RuntimeException error) {
                 System.err.println("[MyZombieTweaks] Could not patch InventoryItem: " + error);
+                return null;
+            }
+        }
+
+        private byte[] transformItemNames(ClassLoader loader, byte[] bytes) {
+            try {
+                ClassFile classFile = classFileFor(loader);
+                ClassModel target = classFile.parse(bytes);
+                int[] setMatches = {0};
+                int[] loadMatches = {0};
+                byte[] patched = classFile.transformClass(target, (builder, element) -> {
+                    if (element instanceof MethodModel method
+                        && method.methodName().equalsString("setName")
+                        && method.methodType().equalsString("(Ljava/lang/String;)V")) {
+                        builder.transformMethod(method, MethodTransform.transformingCode(
+                            CodeTransform.ofStateful(() -> new SetNameTransform(setMatches))));
+                    } else if (element instanceof MethodModel method
+                        && method.methodName().equalsString("load")
+                        && method.methodType().equalsString("(Ljava/nio/ByteBuffer;I)V")) {
+                        builder.transformMethod(method, MethodTransform.transformingCode(
+                            CodeTransform.ofStateful(() -> new LoadNameTransform(loadMatches))));
+                    } else {
+                        builder.with(element);
+                    }
+                });
+                if (setMatches[0] != 1 || loadMatches[0] != 1) {
+                    System.err.println("[MyZombieTweaks] Unexpected InventoryItem name hooks: setName=" + setMatches[0]
+                        + " load=" + loadMatches[0]);
+                    return null;
+                }
+                MyZombieTweaksRuntime.noteNameHooksInstalled();
+                System.out.println("[MyZombieTweaks] Patched InventoryItem: names localized on setName/load (client only)");
+                return patched;
+            } catch (RuntimeException error) {
+                System.err.println("[MyZombieTweaks] Could not patch InventoryItem names: " + error);
+                return null;
+            }
+        }
+
+        private byte[] transformLuaManager(ClassLoader loader, byte[] bytes) {
+            try {
+                ClassFile classFile = classFileFor(loader);
+                ClassModel target = classFile.parse(bytes);
+                int[] matches = {0};
+                byte[] patched = classFile.transformClass(target, (builder, element) -> {
+                    if (element instanceof MethodModel method
+                        && method.methodName().equalsString("init")
+                        && method.methodType().equalsString("()V")) {
+                        builder.transformMethod(method, MethodTransform.transformingCode(
+                            CodeTransform.ofStateful(() -> new LuaInitTransform(matches))));
+                    } else {
+                        builder.with(element);
+                    }
+                });
+                if (matches[0] != 1) {
+                    System.err.println("[MyZombieTweaks] Expected 1 match in LuaManager.init(), found " + matches[0]);
+                    return null;
+                }
+                System.out.println("[MyZombieTweaks] Patched LuaManager.init: MZTNative bridge (client only)");
+                return patched;
+            } catch (RuntimeException error) {
+                System.err.println("[MyZombieTweaks] Could not patch LuaManager: " + error);
                 return null;
             }
         }
