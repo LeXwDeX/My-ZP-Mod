@@ -64,6 +64,10 @@ def ensure_world():
 
 
 ensure_world()
+# The test root inherits production's PauseEmpty (false since 2026-12-21); the check needs it on.
+inherited_off = re.search(r"^PauseEmpty=false\s*$", ini_path.read_text(encoding="utf-8-sig"), re.M)
+if inherited_off:
+    print("inherited PauseEmpty=false:", rcon("changeoption PauseEmpty true"), flush=True)
 check_option(True)
 a = snapshot("paused A")
 time.sleep(45)
@@ -86,4 +90,7 @@ time.sleep(45)
 e = snapshot("paused again B")
 if d != e:
     raise RuntimeError("World clock changed after re-enabling PauseEmpty")
+if inherited_off:
+    print(rcon("changeoption PauseEmpty false"), flush=True)
+    check_option(False)
 print("PASS: empty-world freeze, advancing control, and freeze after re-enable", flush=True)

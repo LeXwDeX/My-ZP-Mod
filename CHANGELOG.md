@@ -17,6 +17,7 @@
 - 测试：新增 `tests/engine_names.lua`（上述各种拼接名、玩家命名不动、没有译文不动、没有新 jar 时不报错）。新增 `tests/l10n_native.lua`（取队列→改名→交还、无译文只记一次、排队后已改名的不动、每 tick 上限、坏物品隔离、面板改名也交还、30 秒/2 秒扫描间隔、单机不用、`memo = false`）。`TestMyZombieTweaksAgent` 新增物品名用例，用真实 `LuaManager.init` + Kahlua 从 Lua 调用桥，并去掉 42.23 已不存在的 `RandStandard.init()` 调用；对原版 `projectzomboid.jar` 和本机 pzopt 覆盖类各跑一遍均通过。
 - 残余风险：实机联机客户端未验证。验收：客户端日志有 `names localized on setName/load`、`MZTNative bridge`、`English item names: N loaded`；吃一部分食物、烹饪、在容器间移动杂志/成品餐时名字始终是中文；无 Lua 报错。某个英文名在本次会话中第一次出现时，通常晚 1 个 tick 变中文（每 tick 处理 40 个，一次涌入更多时顺延；队列满 4096 时由面板刷新或兜底扫描补上）。绕过物品栏面板、又没有经过 `setName`/`load` 的名字（如 `Moveable.ReadFromWorldSprite` 直接写字段）最长 30 秒才改（原 2 秒）。玩家给物品起的名字若与引擎的英文名逐字相同，可能被当成引擎名显示为中文。传单标题约一半在各汉化包里没有中文，仍为英文。以下上游硬编码英文仍为英文：Water Pipes 信息窗标题、Manage Containers 的 `<No category set>`、Mini Health Panel 的 `No action available`、Shelter Hold 蜂箱的 `Stop`、HydeCo 日志选项、Julle's Liquid Tankers 预览窗。
 - 版本号随 `mod.info` 提升到 0.3.48。
+- 测试服验收脚本 `server/scripts/test-pause.py`：正式服现为 `PauseEmpty=false`，测试服继承后验收报 `Unexpected PauseEmpty setting, expected true`。改为继承到 false 时在测试服内先打开再测，测完还原；不改正式服设置。
 
 ## 0.3.47（2026-12-20）
 
