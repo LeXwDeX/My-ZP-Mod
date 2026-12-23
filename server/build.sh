@@ -21,6 +21,7 @@ AGENTS=(
   "food-rot|patches/food-rot|FoodRotAgent.jar|24"
   "nutrition-scale|patches/nutrition-scale|NutritionScaleAgent.jar|24"
   "myzombietweaks-agent|patches/myzombietweaks-agent|MyZombieTweaks.jar|24"
+  "snow-ramp|patches/snow-ramp|SnowRampAgent.jar|24"
 )
 
 TMP="$(mktemp -d)"

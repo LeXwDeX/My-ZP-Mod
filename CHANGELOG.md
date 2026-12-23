@@ -17,6 +17,11 @@
 - 测试：新增 `tests/engine_names.lua`（上述各种拼接名、玩家命名不动、没有译文不动、没有新 jar 时不报错）。新增 `tests/l10n_native.lua`（取队列→改名→交还、无译文只记一次、排队后已改名的不动、每 tick 上限、坏物品隔离、面板改名也交还、30 秒/2 秒扫描间隔、单机不用、`memo = false`）。`TestMyZombieTweaksAgent` 新增物品名用例，用真实 `LuaManager.init` + Kahlua 从 Lua 调用桥，并去掉 42.23 已不存在的 `RandStandard.init()` 调用；对原版 `projectzomboid.jar` 和本机 pzopt 覆盖类各跑一遍均通过。
 - 残余风险：实机联机客户端未验证。验收：客户端日志有 `names localized on setName/load`、`MZTNative bridge`、`English item names: N loaded`；吃一部分食物、烹饪、在容器间移动杂志/成品餐时名字始终是中文；无 Lua 报错。某个英文名在本次会话中第一次出现时，通常晚 1 个 tick 变中文（每 tick 处理 40 个，一次涌入更多时顺延；队列满 4096 时由面板刷新或兜底扫描补上）。绕过物品栏面板、又没有经过 `setName`/`load` 的名字（如 `Moveable.ReadFromWorldSprite` 直接写字段）最长 30 秒才改（原 2 秒）。玩家给物品起的名字若与引擎的英文名逐字相同，可能被当成引擎名显示为中文。传单标题约一半在各汉化包里没有中文，仍为英文。以下上游硬编码英文仍为英文：Water Pipes 信息窗标题、Manage Containers 的 `<No category set>`、Mini Health Panel 的 `No action available`、Shelter Hold 蜂箱的 `Stop`、HydeCo 日志选项、Julle's Liquid Tankers 预览窗。
 - 版本号随 `mod.info` 提升到 0.3.48。
+- 新增服务端 `SnowRampAgent` 1.0.0（2026-12-23，0.3.48 发布之后；只改服务端 agent，MOD 与客户端 jar 不变，所以版本号不变、客户端不用更新）：积雪逐步变厚。用户反馈：雪地过一阵子就整片突然变成新的样貌。
+  - 根因（42.23.0 字节码）：`ClimateManager.updateSnow` 把一小时的降雪攒到整点才一次性加进 `snowFracNow`，客户端按它画整片地面，所以每个游戏小时（现实约 75 秒）整片跳一次。ImmersiveSnow 只分档显示减少，增加时立即跟随。
+  - 改动：`patches/snow-ramp/` 在 `updateSnow` 末尾把增量分到 :10–:50 共 5 步；服务端本来就每 10 个游戏分钟同步一次，客户端直接按新值画。不在客户端用 Lua 改雪量：客户端原版每帧都写雪量，pzopt 又把 Lua 限到每秒 60 次，会重现两种雪量来回闪。真实雪量 `snowStrength`、融雪、强制下雪不变。
+  - 测试：`patches/snow-ramp/test/`（五步、融雪立即、小变化步数更少、重启续接、时间快进、方法改名或换类型时不改），并对真实 `ClimateManager` 转换和校验字节码；已接入 `tools/verify.sh`。
+  - 残余风险：画面未实机验证。显示的雪比真实雪量最多晚一个游戏小时；下大雪时每小时由重画 1 次变为最多 5 次，低配电脑可能感到轻微卡顿。游戏更新后若 `updateSnow` 用到的字段、方法变化，只打一行日志并恢复原版行为；验收时要看启动日志有 `[SnowRampAgent] Patched`。每小时涨幅小于约 6% 时步数少于 4（每步至少 2%）；全员睡觉快进时这几次重画会挤在很短的现实时间里。
 - 测试服验收脚本 `server/scripts/test-pause.py`：正式服现为 `PauseEmpty=false`，测试服继承后验收报 `Unexpected PauseEmpty setting, expected true`。改为继承到 false 时在测试服内先打开再测，测完还原；不改正式服设置。
 
 ## 0.3.47（2026-12-20）

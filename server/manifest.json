@@ -80,6 +80,18 @@
       "order": 60,
       "origin": "patches/myzombietweaks-agent",
       "sha256": "8693113053affd8f8a40f22779a4ab66577b8e46860313db0d5c2765f0715478"
+    },
+    {
+      "name": "SnowRampAgent",
+      "version": "1.0.0",
+      "jar": "SnowRampAgent.jar",
+      "location": "deploy",
+      "inject": "vmargs",
+      "arg": "/deploy/SnowRampAgent.jar",
+      "args": null,
+      "order": 70,
+      "origin": "patches/snow-ramp",
+      "sha256": "381c2a3dd819beb37bd9c3977cad3e5f1b1524372dd9454b2c1ec0f99add19f5"
     }
   ],
   "system_properties": {

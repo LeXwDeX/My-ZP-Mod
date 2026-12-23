@@ -1,0 +1,4 @@
+Manifest-Version: 1.0
+Premain-Class: SnowRampAgent
+Implementation-Title: SnowRampAgent
+Implementation-Version: 1.0.0

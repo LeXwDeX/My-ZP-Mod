@@ -17,6 +17,7 @@
 | 数值缩放 | 统一缩放因子（放慢 5 倍）：饥饿/口渴、火源燃料、水泵损耗、食物治疗计时器；Java agent 侧：营养、食物腐烂 | `shared/MZTTimeScale.lua`（唯一定义）、`shared/TimeScaleGlobals.lua`、`server/TimeScaleFire.lua`、`server/TimeScaleWaterPumpFix.lua`、`client/TimeScaleStats.lua`、`patches/nutrition-scale/`、`patches/food-rot/` |
 | 数值微调 | 车辆电瓶 3 倍充电；Zombita 护甲额外油耗 ×0.1 | `server/TimeScaleVehicleBattery.lua`、`server/MZTZombitaArmorGasScale.lua` |
 | Java 补丁 | `MyZombieTweaks.jar`（原 `CarryWeightAgent` 升级更名，不是 MOD）：玩家负重阈值 ×12 与拾取容量放宽、容器树状重量缓存（写时冒泡标脏 + 300ms TTL 兜底）、物品栏配方收藏星标缓存 | `patches/myzombietweaks-agent/`，随共享 `MyZombieTweaks_jar/` 交付 |
+| 积雪 | 新下的雪在一个游戏小时内分步铺开，不再整点整片突变（服务端 Java agent `SnowRampAgent.jar`，客户端不装） | `patches/snow-ramp/` |
 | 战斗/弹药 | 枪械免弹匣、有限散弹池、总弹药 HUD；近战范围/群攻/硬直增强；枪械磨损 ×3、近战 ×4；消音器无磨损 | `shared/MZTCombatTuning.lua`、`client/MZTCombatTuningClient.lua`、`client/MZTAmmoHUD.lua`、`server/MZTCombatTuningServer.lua` |
 | 汉化补丁 | 物品/配方/流体/UI/右键菜单、What It Does、Zombita 车辆装甲、Project Cook 熟食、杂志书籍、鱼/采集物/报纸、可移动物件 | `shared/Translate/*`、`client/WhatItDoesCN.lua`、`shared/TimeScale*Fix.lua` |
 | UI 修复 | 服装面板破洞红色、补丁黄色；库存拖拽后刷新；容器移入后备箱后背包内容刷新；动物拖车右键移除；消音器拆除位置兼容；CSN 普通物品假耐久隐藏；WaterPipes 水槽右键刷新；Project Cook 微波炉/炉具开关兼容 | `client/GarmentHoleRed.lua`、`client/TimeScaleInventoryFix.lua`、`client/AnimalTrailerFix.lua`、`client/SimpleSuppressorsFix.lua`、`server/CSNConditionFix.lua`、`shared/WaterPipesRefresh.lua`、`client/ProjectCookMicrowaveFix.lua` |

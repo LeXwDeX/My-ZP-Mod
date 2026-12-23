@@ -86,6 +86,31 @@ if [ -x "$JDK/bin/javac" ] && [ -d "$P1" ]; then
   rm -rf "$p1"
 fi
 
+# 5a-2. SnowRampAgent 行为测试（桩类 + 真 transformer；能读到正式服游戏 jar 时再对真实 ClimateManager 转换并校验）
+SR="$ROOT/patches/snow-ramp"
+if [ -x "$JDK/bin/javac" ] && [ -d "$SR/test" ]; then
+  sr=$(mktemp -d); sr_real=()
+  if sudo -n cat "${PZ_PROD_ROOT:-/DATA/AppData/ProjectZomboid}/server/java/projectzomboid.jar" >"$sr/pz.jar" 2>/dev/null \
+     && unzip -qo "$sr/pz.jar" zombie/iso/weather/ClimateManager.class -d "$sr/real" 2>/dev/null; then
+    sr_real=("$sr/real/zombie/iso/weather/ClimateManager.class" "$sr/pz.jar")
+  elif [ "$(hostname)" = "cat-server" ]; then
+    bad "在服务端却读不到游戏 jar，SnowRampAgent 没有对真实 ClimateManager 校验"
+  fi
+  mapfile -t sr_stubs < <(find "$SR/test/zombie" -name '*.java')
+  if "$JDK/bin/javac" --release 24 -d "$sr/agent" "$SR/SnowRampAgent.java" 2>"$sr/err" \
+     && "$JDK/bin/javac" --release 24 -d "$sr/stub" "${sr_stubs[@]}" 2>>"$sr/err" \
+     && "$JDK/bin/javac" --release 24 -cp "$sr/agent" -d "$sr/test" "$SR/test/TestSnowRamp.java" 2>>"$sr/err"; then
+    if srout=$("$JDK/bin/java" -Xverify:all -cp "$sr/agent:$sr/test" TestSnowRamp "$sr/stub" "${sr_real[@]}" 2>&1); then
+      say "Java agent：SnowRampAgent 行为测试通过（真实 ClimateManager：$([ ${#sr_real[@]} -gt 0 ] && echo 已校验 || echo 跳过)）"
+    else
+      bad "SnowRampAgent 行为测试失败：$(printf '%s' "$srout" | grep -m1 -E 'AssertionError|Exception')"
+    fi
+  else
+    bad "SnowRampAgent 测试编译失败：$(tail -3 "$sr/err")"
+  fi
+  rm -rf "$sr"
+fi
+
 # 5b. 服务端制品（manifest + agent 构建 + 脚本语法）
 if [ -f "$ROOT/server/manifest.json" ]; then
   python3 -m json.tool "$ROOT/server/manifest.json" >/dev/null && say "server/manifest.json：有效" || bad "server/manifest.json 不是合法 JSON"
