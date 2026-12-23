@@ -111,6 +111,14 @@ if [ -x "$JDK/bin/javac" ] && [ -d "$SR/test" ]; then
   rm -rf "$sr"
 fi
 
+# 5a-3. 推车守卫对真实游戏类（真实 Kahlua、脚本、物品）：方法在 Lua 里是否可用、估算不低于引擎实际写出的字节。
+#   约 15 秒，放后台跑，在第 6 段收结果。2026-12-23：getByteData 被引擎 @HiddenFromLua 隐藏，桩测试看不出来。
+CG_LOG=$(mktemp); CG_PID=""
+if [ "$(hostname)" = "cat-server" ]; then
+  bash "$ROOT/tests/cartguard/run.sh" "$MOD/common/media/lua/server/MZTCartLoadGuard.lua" >"$CG_LOG" 2>&1 &
+  CG_PID=$!
+fi
+
 # 5b. 服务端制品（manifest + agent 构建 + 脚本语法）
 if [ -f "$ROOT/server/manifest.json" ]; then
   python3 -m json.tool "$ROOT/server/manifest.json" >/dev/null && say "server/manifest.json：有效" || bad "server/manifest.json 不是合法 JSON"
@@ -211,6 +219,14 @@ for f in "$ROOT"/tests/*.py; do
   if [ $? -eq 0 ]; then tpass=$((tpass+1)); else tfail=$((tfail+1)); bad "用例失败：$(basename "$f")  $(printf '%s' "$out" | grep -m1 '^FAIL' || printf '%s' "$out" | tail -1)"; fi
 done
 say "测试用例：通过 $tpass / 失败 $tfail"
+if [ -z "$CG_PID" ]; then
+  say "WARN  不在服务端 cat-server，跳过推车守卫的真实游戏类测试"
+elif wait "$CG_PID" && grep -q '^CARTGUARD OK' "$CG_LOG"; then
+  say "推车守卫（真实游戏类）：$(grep -m1 '^CARTGUARD OK' "$CG_LOG")"
+else
+  bad "推车守卫真实游戏类测试失败：$(grep -m3 '^CARTGUARD FAIL' "$CG_LOG" | tr '\n' ' ' | grep . || tail -3 "$CG_LOG" | tr '\n' ' ')"
+fi
+rm -f "$CG_LOG"
 
 say "-----"
 if [ "$fail" -eq 0 ]; then say "VERIFY_OK  version=$VER"; else say "VERIFY_FAILED  问题 $fail 项"; fi

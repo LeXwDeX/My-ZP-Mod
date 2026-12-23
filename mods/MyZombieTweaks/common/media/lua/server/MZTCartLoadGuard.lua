@@ -16,16 +16,20 @@ Covered: the timed take (ISUnifiedCartTake:complete, which runs on the server), 
 direct hand take (UnifiedCarts.CartMove.toInventory / toHands, and their ISUnifiedCartTake aliases).
 Not covered: filling a cart that is already carried or on the floor.
 
-The byte estimate is an upper bound read off the save layout (InventoryItem.save / CompressIdenticalItems.save,
-build 42.23.0) and calibrated on the incident chunk (1,077,407 bytes for 18,593 items, 14,049 of them carrying a
-modData table with the key "customName", 61..112 bytes each, typically 66..73). Too high only refuses a cart
-early; too low is the dangerous side, so every constant leans high. See the table below.
+The byte estimate leans high: it is read off the save layout (InventoryItem.save and its subclasses,
+CompressIdenticalItems.save, build 42.23.0), calibrated on the incident chunk (1,077,407 bytes for 18,593 items,
+14,049 of them carrying a modData table with the key "customName", 61..112 bytes each, typically 66..73), and
+tests/cartguard/CartGuardApiTest.java compares it with what the engine really writes for every vanilla item type.
+Too high only refuses a cart early; too low is the dangerous side.
+
+The engine hides some public methods from Lua (@HiddenFromLua): InventoryItem.getByteData and MapItem.getSymbols in
+42.23.0 are nil here. So no single item method is trusted to exist: see `read`.
 ]]--
 
 local M = _G.MZTCartLoadGuard or {}
 _G.MZTCartLoadGuard = M
 
-M.VERSION = "0.3.41"
+M.VERSION = "0.3.49"
 M.MODULE = "MyZombieTweaks"
 M.COMMAND = "cartTooFull"
 
@@ -36,29 +40,32 @@ M.maxBytes = M.maxBytes or 600000
 M.HARD_MAX_BYTES = 700000
 M.DEFAULT_BYTES = 600000
 
--- Estimate constants (bytes in the engine's save format):
+-- Estimate constants (bytes in the engine's save format; "seen" = largest of all vanilla item types, freshly made):
 --   item record      int identical(4) + int size(4) + short type(2) + byte(1) + int id(4) + bit header(1) = 16,
---                    and a second 4-byte bit header as soon as any optional field exists; the second header is
---                    common even on plain items in the incident data, so every distinct item pays both: 20
---   same-type neighbour with nothing special: the engine writes only the 4-byte id when two neighbours are
---                    byte-identical; neighbours of the same type that differ in a field we cannot see from Lua
---                    pay the full 20. 8 is a hedge between the two, it is only granted to a plain item whose
---                    condition is untouched and whose type is not food/weapon/drainable; the error is at most
---                    12 bytes per such item and maxItems bounds it (12,000 x 12 = 144 KB, under half of the
---                    headroom that is left when the budget is 600,000)
+--                    the second 4-byte bit header that comes with any optional field, and 20 for the optional
+--                    fields we do not look at (floor rotation 12, ammo, key id...): 40, and 4 when its uses are not 1
+--   same-type neighbour with nothing special: the engine writes only a 4-byte id for byte-identical items; items
+--                    of the same type that differ in a field we do not look at (floor rotation) pay the full
+--                    price. 8 is a hedge between the two, 36 below the worst case (44). maxItems bounds the error:
+--                    12,000 plain items take 528 KB at worst, and a cart that is just within the budget with 7,000
+--                    renamed items and 5,000 plain ones about 745 KB, which still leaves room for the character
 --   modData table    8 + sum(key + value); string = utf8 length + 3; number 9; boolean 2; nested table recursive
---   modData / renamed item floor 75: measured 61..112, typical 66..73 (a one-key {customName=...} item is
---                    20 + 41 = 61 by the layout, +8 for optional fields we cannot see = 69..80 with the
---                    scrap names, so the floor 75 is the typical-case figure the budget was sized with)
---   renamed (isCustomName) adds the name string, so an item that is both counted twice (upper bound)
---   clothing visual  +130 (item about 150; not measured)    byte data (maps, photos) +2048 (not measured)
---   food +40, weapon +64, drainable +16                      (not measured, deliberately high)
---   nested bag       +30 (container id 4 + weight reduction 4 + container header) plus its contents
+--   modData / renamed item floor 75: measured 61..112, typical 66..73
+--   name             written when it differs from the script's name (or the item was renamed)
+--   clothing visual  1 flag byte, 3 strings, up to 6 lists of 18 body parts, colours: 200
+--   entity parts     fluid container, attributes, durability...: 130 (seen 97 above the plain record)
+--   food             90, plus its spices and cook; a fertilized egg also carries every gene of the chick (seen 740
+--                    with the 12 genes of a chicken)
+--   WORLD_STATE      a corpse or a picked-up mannequin carries the saved world object with everything it wears;
+--                    the size cannot be read from Lua (InventoryItem.getByteData is hidden)
+--   MAP              drawn symbols cannot be counted from Lua either (MapItem.getSymbols is hidden)
+--   nested bag       reduction 4 + weight 4 + container header with its type name: 60, plus its contents
+--   UNREADABLE       charged when a method cannot be read: at least what the field usually adds when it is there
 M.BASE = 16
 M.FLAGS = 4
+M.OPTIONAL = 20
 M.MERGED = 8
 M.RICH_MIN = 75
-M.RICH_MARGIN = 8
 M.TABLE = 8
 M.STRING = 3
 M.NUMBER = 9
@@ -66,12 +73,42 @@ M.BOOL = 2
 M.OTHER = 32
 M.DEEP_TABLE = 512
 M.TRUNCATED = 4096
-M.VISUAL = 130
-M.BYTE_DATA = 2048
-M.CONTAINER = 30
+M.VISUAL = 200
+M.COMPONENTS = 130
+M.WORLD_STATE = 16384
+M.MAP = 1024
+M.CONTAINER = 60
+M.WEAPON_PART = 100
+M.USES = 4
+M.PATCH = 8
+M.EGG = 1536
+M.PAGE = 1024
+M.UNREADABLE_ITEM = 1024
 M.MAX_KEYS = 2000
 M.MAX_TABLE_DEPTH = 4
-M.CATEGORY_EXTRA = { Food = 40, Weapon = 64, Drainable = 16 }
+M.CATEGORY_EXTRA = { Food = 90, Weapon = 80, Clothing = 64, Literature = 40, AlarmClock = 40, Key = 16 }
+-- item classes that share the category "Item"; Radio is also a Moveable, so it comes first
+M.CLASS_EXTRA = { { "Radio", 320 }, { "MapItem", M.MAP }, { "Moveable", 64 }, { "AnimalInventoryItem", 4096 } }
+M.UNREADABLE = {
+    getModData = 512,
+    getName = 64,
+    isCustomName = 64,
+    getVisual = M.VISUAL,
+    hasComponents = M.COMPONENTS,
+    getCurrentUses = M.USES + 1,
+    getMaxUses = 1,
+    getCondition = 1,
+    getConditionMax = 1,
+    getCategory = 90,
+    getWorldSprite = M.WORLD_STATE,
+    getAllWeaponParts = 5 * M.WEAPON_PART,
+    getPatchesNumber = 18 * M.PATCH,
+    getCustomPages = 2 * M.PAGE,
+    seePage = M.PAGE,
+    isFertilized = M.EGG,
+    getSpices = 128,
+    getChef = 32,
+}
 M.warned = M.warned or {}
 
 local MAX_DEPTH = 6
@@ -164,48 +201,221 @@ valueBytes = function(value, depth)
     return M.OTHER
 end
 
--- bytes one item takes when it is written on its own, without what is inside it; second result is the item type
--- when it is plain enough to be merged with an identical neighbour, otherwise nil. Any call that fails raises:
--- an item API that changed must not turn into a silently low estimate (the caller lets the cart through and logs).
-function M.itemBytes(item)
-    local bytes = M.BASE + M.FLAGS
-    local rich = false
-    local special = false
-    if item:hasModData() then
-        bytes = bytes + valueBytes(item:getModData(), 1)
-        rich = true
+-- a failure inside the guard never blocks a take; it is logged once per kind, so a changed upstream shows up
+local function warnOnce(what, err, effect)
+    if M.warned[what] then
+        return
     end
-    if item:isCustomName() then
-        bytes = bytes + textBytes(item:getName()) + M.STRING
-        rich = true
+    M.warned[what] = true
+    print("[MZT] CartLoadGuard: " .. what .. ", " .. (effect or "guard skipped") .. " (" .. tostring(err) .. ")")
+end
+
+-- item[method](item, arg): value, true; or nil, false when Lua cannot see the method or the call fails. The caller
+-- then charges M.UNREADABLE[method], what the field usually adds, so that a hidden method does not void the estimate.
+local function read(item, method, arg)
+    local fn = item[method]
+    if fn == nil then
+        warnOnce("item method " .. method .. " is unreadable", "not available in Lua", "a flat size is charged instead")
+        return nil, false
     end
-    if rich then
-        bytes = bytes + M.RICH_MARGIN
-        if bytes < M.RICH_MIN then
-            bytes = M.RICH_MIN
+    local ok, value
+    if arg == nil then
+        ok, value = pcall(fn, item) -- Java methods reject a surplus argument, even a nil one
+    else
+        ok, value = pcall(fn, item, arg)
+    end
+    if not ok then
+        warnOnce("item method " .. method .. " is unreadable", value, "a flat size is charged instead")
+        return nil, false
+    end
+    return value, true
+end
+
+-- A corpse, or a mannequin that was picked up, carries a saved world object. Second result false: cannot be told.
+local function hasWorldState(item, fullType)
+    if string.find(fullType, "Corpse", 1, true) then
+        return true, true
+    end
+    if not instanceof(item, "Moveable") then
+        return false, true
+    end
+    local name, readable = read(item, "getWorldSprite")
+    if not readable then
+        return nil, false
+    end
+    if name == nil then
+        return false, true
+    end
+    local ok, mannequin = pcall(function()
+        local sprite = getSprite(name)
+        return sprite ~= nil and IsoMannequin.isMannequinSprite(sprite)
+    end)
+    if not ok then
+        warnOnce("mannequins cannot be told from other furniture", mannequin, "a flat size is charged instead")
+    end
+    return mannequin, ok
+end
+
+-- the name a new item of this type gets; one lookup per type
+local scriptNames = {}
+local function scriptName(item, fullType)
+    local name = scriptNames[fullType]
+    if name == nil then
+        local script = read(item, "getScriptItem")
+        name = script and read(script, "getDisplayName") or ""
+        scriptNames[fullType] = name
+    end
+    return name
+end
+
+-- what a dish or an egg adds to the flat food price
+local function foodBytes(item)
+    local bytes = 0
+    local fertilized, ok = read(item, "isFertilized")
+    if not ok or fertilized then
+        bytes = bytes + (ok and M.EGG or M.UNREADABLE.isFertilized)
+    end
+    local spices, spicesOk = read(item, "getSpices")
+    if not spicesOk then
+        bytes = bytes + M.UNREADABLE.getSpices
+    elseif spices then
+        for i = 0, spices:size() - 1 do
+            bytes = bytes + textBytes(spices:get(i)) + M.STRING
         end
     end
-    if item:getVisual() ~= nil then
-        bytes = bytes + M.VISUAL
+    local chef, chefOk = read(item, "getChef")
+    if not chefOk then
+        bytes = bytes + M.UNREADABLE.getChef
+    elseif chef then
+        bytes = bytes + textBytes(chef) + M.STRING
+    end
+    return bytes
+end
+
+-- text written into a notebook
+local function pageBytes(item)
+    local pages, ok = read(item, "getCustomPages")
+    if not ok then
+        return M.UNREADABLE.getCustomPages
+    end
+    local bytes = 0
+    if pages then
+        for i = 1, pages:size() do
+            local text, textOk = read(item, "seePage", i)
+            bytes = bytes + (textOk and textBytes(text) + M.STRING or M.UNREADABLE.seePage)
+        end
+    end
+    return bytes
+end
+
+-- bytes one item takes when it is written on its own, without what is inside it; second result is the item type
+-- when it is plain enough to be merged with an identical neighbour, otherwise nil.
+function M.itemBytes(item)
+    local bytes = M.BASE + M.FLAGS + M.OPTIONAL
+    local rich = false
+    local special = false
+    local function add(n)
+        bytes = bytes + n
         special = true
     end
-    if item:getByteData() ~= nil then
-        bytes = bytes + M.BYTE_DATA
-        special = true
+
+    -- (hasModData spares the engine the empty table that getModData creates; without it getModData answers too)
+    local value, ok = read(item, "hasModData")
+    if not ok or value then
+        value, ok = read(item, "getModData")
+        if not ok then
+            add(M.UNREADABLE.getModData)
+        elseif value ~= nil then
+            bytes = bytes + valueBytes(value, 1)
+        end
+        rich = true
     end
-    if item:getCondition() ~= item:getConditionMax() then
-        bytes = bytes + 1
-        special = true
+
+    local fullType = item:getFullType()
+    local name, custom, customOk
+    name, ok = read(item, "getName")
+    custom, customOk = read(item, "isCustomName")
+    if not ok then
+        add(M.UNREADABLE.getName)
+    elseif custom or name ~= scriptName(item, fullType) then
+        add(textBytes(name) + M.STRING)
     end
-    local extra = M.CATEGORY_EXTRA[item:getCategory()]
-    if extra then
-        bytes = bytes + extra
-        special = true
+    if not customOk then
+        add(M.UNREADABLE.isCustomName)
     end
+    if (rich or custom) and bytes < M.RICH_MIN then
+        bytes = M.RICH_MIN
+    end
+
+    value, ok = read(item, "getVisual")
+    if not ok then
+        add(M.UNREADABLE.getVisual)
+    elseif value ~= nil then
+        add(M.VISUAL)
+    end
+    value, ok = read(item, "hasComponents")
+    if not ok then
+        add(M.UNREADABLE.hasComponents)
+    elseif value then
+        add(M.COMPONENTS)
+    end
+
+    -- worn or part-used items are not merged with their neighbours
+    local full, fullOk = read(item, "getConditionMax")
+    value, ok = read(item, "getCondition")
+    if not (ok and fullOk) or value ~= full then
+        add(1)
+    end
+    full, fullOk = read(item, "getMaxUses")
+    value, ok = read(item, "getCurrentUses")
+    if not ok then
+        add(M.UNREADABLE.getCurrentUses)
+    else
+        if value ~= 1 then
+            bytes = bytes + M.USES
+        end
+        if not fullOk or value ~= full then
+            add(M.UNREADABLE.getMaxUses)
+        end
+    end
+
+    value, ok = read(item, "getCategory")
+    if not ok then
+        add(M.UNREADABLE.getCategory)
+    elseif M.CATEGORY_EXTRA[value] then
+        add(M.CATEGORY_EXTRA[value])
+    end
+    for i = 1, #M.CLASS_EXTRA do
+        if instanceof(item, M.CLASS_EXTRA[i][1]) then
+            add(M.CLASS_EXTRA[i][2])
+            break
+        end
+    end
+    value, ok = hasWorldState(item, fullType)
+    if not ok or value then
+        add(M.WORLD_STATE)
+    end
+
+    if instanceof(item, "Food") then
+        bytes = bytes + foodBytes(item)
+    elseif instanceof(item, "Clothing") then
+        value, ok = read(item, "getPatchesNumber")
+        bytes = bytes + (ok and value * M.PATCH or M.UNREADABLE.getPatchesNumber)
+    elseif instanceof(item, "HandWeapon") then
+        value, ok = read(item, "getAllWeaponParts")
+        if not ok then
+            add(M.UNREADABLE.getAllWeaponParts)
+        elseif value then
+            bytes = bytes + value:size() * M.WEAPON_PART
+        end
+    elseif instanceof(item, "Literature") then
+        bytes = bytes + pageBytes(item)
+    end
+
     if rich or special or instanceof(item, "InventoryContainer") then
         return bytes, nil
     end
-    return bytes, item:getFullType()
+    return bytes, fullType
 end
 
 -- estimated bytes of everything inside a cart (nested bags included), and the number of items counted
@@ -223,7 +433,11 @@ function M.estimateBytes(item)
         for i = 0, items:size() - 1 do
             local entry = items:get(i)
             count = count + 1
-            local bytes, plainType = M.itemBytes(entry)
+            local ok, bytes, plainType = pcall(M.itemBytes, entry)
+            if not ok then
+                warnOnce("estimating an item failed", bytes, "a flat size is charged instead")
+                bytes, plainType = M.UNREADABLE_ITEM, nil
+            end
             if plainType ~= nil and plainType == previous then
                 bytes = M.MERGED
             end
@@ -246,15 +460,6 @@ function M.estimateBytes(item)
     end
     walk(item:getInventory(), 1)
     return total, count
-end
-
--- a failure inside the guard never blocks a take; it is logged once per kind, so a changed upstream shows up
-local function warnOnce(what, err)
-    if M.warned[what] then
-        return
-    end
-    M.warned[what] = true
-    print("[MZT] CartLoadGuard: " .. what .. ", guard skipped (" .. tostring(err) .. ")")
 end
 
 -- Result table for one cart: { over, reason, count, bytes, budget, limit, remove }.
