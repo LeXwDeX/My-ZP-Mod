@@ -6,7 +6,15 @@ ROOT="${PZ_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 cd "$ROOT"
 max_wait=${PZ_ACCEPT_TIMEOUT:-1200}
 
-until docker compose logs --no-color pz 2>&1 | grep -F '*** SERVER STARTED' >/dev/null; do
+# this boot only: a restarted container keeps the SERVER STARTED lines of earlier boots
+started() {
+  local cid since
+  cid="$(docker compose ps -q pz)" && [[ -n "$cid" ]] || return 1
+  since="$(docker inspect -f '{{.State.StartedAt}}' "$cid")" || return 1
+  docker compose logs --no-color --since "$since" pz 2>&1 | grep -F '*** SERVER STARTED' >/dev/null
+}
+
+until started; do
   status="$(docker compose ps -q pz | xargs -r docker inspect --format '{{.State.Status}}' 2>/dev/null || true)"
   if (( SECONDS > max_wait )) || [[ "$status" != running ]]; then
     echo "Server did not reach ready state (status=${status:-none})"
@@ -45,5 +53,8 @@ PY
 if [[ "${PZ_SKIP_PAUSE:-0}" != "1" ]]; then
   python3 deploy/test-pause.py
 fi
+
+# last: waits until 65 s after SERVER STARTED, late startup work can still break a mod
+python3 deploy/check-lua-errors.py
 
 echo 'ACCEPTANCE PASSED'

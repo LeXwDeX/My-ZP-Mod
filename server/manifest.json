@@ -32,6 +32,18 @@
       "sha256": "eb79b9876332010733a8e0d7ce4fe0377846059a9e28859029e2a0fb449f6cf2"
     },
     {
+      "name": "PzoBridgeGuardAgent",
+      "version": "1.0.0",
+      "jar": "PzoBridgeGuardAgent.jar",
+      "location": "deploy",
+      "inject": "java_tool_options",
+      "arg": "/deploy/PzoBridgeGuardAgent.jar",
+      "args": null,
+      "order": 25,
+      "origin": "patches/pzo-bridge-guard",
+      "sha256": "410809f5cb31e6ec66b6fd98e4442b32307dfca3f2912f2438e14ac5d604e5c3"
+    },
+    {
       "name": "GeneratorWearAgent",
       "version": "1.0.0",
       "jar": "GeneratorWearAgent.jar",

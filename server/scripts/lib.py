@@ -55,7 +55,7 @@ def container_started_at():
     return info["State"]["StartedAt"]
 
 
-def compose_logs(since=None):
+def compose_logs(since=None, timestamps=False):
     """Logs of the current boot only: docker keeps logs across restarts, which
     would otherwise double-count workshop/mod lines from previous sessions."""
     if since is None:
@@ -66,6 +66,8 @@ def compose_logs(since=None):
     args = ["docker", "compose", "logs", "--no-color"]
     if since:
         args += ["--since", since]
+    if timestamps:
+        args.append("--timestamps")
     args.append("pz")
     return subprocess.run(
         args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True,

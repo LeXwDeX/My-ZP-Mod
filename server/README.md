@@ -14,7 +14,7 @@
 唯一事实源。每个 agent 记录 `name / version / jar / location / inject / arg / args / order / origin / sha256`：
 
 - `inject: vmargs` → 写进 `ProjectZomboid64.json` 的 `vmArgs`
-- `inject: java_tool_options` → 写进 `deploy/java-tool-options.env`，由 `start.sh` source（`GeneratorWearAgent` 走这条）
+- `inject: java_tool_options` → 写进 `deploy/java-tool-options.env`，由 `start.sh` source（`GeneratorWearAgent` 走这条；`PzoBridgeGuardAgent` 必须走这条，要早于 PZO 的 premain）
 - `origin: patches/...` → 自研，`build.sh` 重编比对；`third-party` / `workshop:<id>` → 只登记哈希，不入库
 - `sha256` 不符时 `prepare.py` 直接拒绝运行，杜绝“jar 改名了、配置没改”
 
@@ -38,6 +38,15 @@ python3 server/scripts/prepare.py    # 按 manifest 重写 vmArgs + java-tool-op
 ```
 
 部署时把 `dist/server-bundle/deploy/*` 与 `server/scripts/*` 同步到服务端 `/deploy/`，再跑一次 `prepare.py`（`PZ_ROOT` 指向目标服）。
+
+## 启动期 Lua 检查
+
+`acceptance.sh` 最后运行 `check-lua-errors.py`，只看本轮日志，等到 `SERVER STARTED` 后 65 秒再判断。以下任一情况即失败：
+
+- 启动到 `SERVER STARTED` 后 65 秒内有 Lua 异常（`LuaJit.reportLog> Exception thrown` 等）。这时某个模组可能没初始化完，要到下次重启才恢复。
+- 任何时候出现 `Lua code called from the wrong thread`。
+
+65 秒之后的 Lua 异常来自游玩过程，只列出，不判失败。装有 `PzoBridgeGuardAgent` 时，正常启动两项都是 0。没有它，4.7.3 几乎每次启动都有错误线程的记录，检查必然失败：回滚该 agent 时要连同 `deploy/acceptance.sh` 一起回滚。
 
 ## 已知边界
 

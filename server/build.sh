@@ -22,6 +22,7 @@ AGENTS=(
   "nutrition-scale|patches/nutrition-scale|NutritionScaleAgent.jar|24"
   "myzombietweaks-agent|patches/myzombietweaks-agent|MyZombieTweaks.jar|24"
   "snow-ramp|patches/snow-ramp|SnowRampAgent.jar|24"
+  "pzo-bridge-guard|patches/pzo-bridge-guard|PzoBridgeGuardAgent.jar|24"
 )
 
 TMP="$(mktemp -d)"

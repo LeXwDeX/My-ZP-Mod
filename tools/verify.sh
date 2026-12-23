@@ -111,6 +111,29 @@ if [ -x "$JDK/bin/javac" ] && [ -d "$SR/test" ]; then
   rm -rf "$sr"
 fi
 
+# 5a-2b. PzoBridgeGuardAgent 行为测试（桩类 + 真 transformer；能读到正式服 PZOServerEngine.jar 时再对真实类转换并校验）
+BG="$ROOT/patches/pzo-bridge-guard"
+if [ -x "$JDK/bin/javac" ] && [ -d "$BG/test" ]; then
+  bg=$(mktemp -d); bg_real=()
+  if sudo -n cat "${PZ_PROD_ROOT:-/DATA/AppData/ProjectZomboid}/server/PZOServerEngine.jar" >"$bg/pzo.jar" 2>/dev/null; then
+    bg_real=("$bg/pzo.jar")
+  elif [ "$(hostname)" = "cat-server" ]; then
+    bad "在服务端却读不到 PZOServerEngine.jar，PzoBridgeGuardAgent 没有对真实类校验"
+  fi
+  if "$JDK/bin/javac" --release 24 -d "$bg/agent" "$BG/PzoBridgeGuardAgent.java" 2>"$bg/err" \
+     && "$JDK/bin/javac" --release 24 -d "$bg/stub" "$BG"/test/com/pzoptimizer/*.java 2>>"$bg/err" \
+     && "$JDK/bin/javac" --release 24 -cp "$bg/agent" -d "$bg/test" "$BG/test/TestPzoBridgeGuard.java" 2>>"$bg/err"; then
+    if bgout=$("$JDK/bin/java" -Xverify:all -cp "$bg/agent:$bg/test" TestPzoBridgeGuard "$bg/stub" "${bg_real[@]}" 2>&1); then
+      say "Java agent：PzoBridgeGuardAgent 行为测试通过（真实 PZOServerEngine：$([ ${#bg_real[@]} -gt 0 ] && echo 已校验 || echo 跳过)）"
+    else
+      bad "PzoBridgeGuardAgent 行为测试失败：$(printf '%s' "$bgout" | grep -m1 -E 'AssertionError|Exception')"
+    fi
+  else
+    bad "PzoBridgeGuardAgent 测试编译失败：$(tail -3 "$bg/err")"
+  fi
+  rm -rf "$bg"
+fi
+
 # 5a-3. 推车守卫对真实游戏类（真实 Kahlua、脚本、物品）：方法在 Lua 里是否可用、估算不低于引擎实际写出的字节。
 #   约 15 秒，放后台跑，在第 6 段收结果。2026-12-23：getByteData 被引擎 @HiddenFromLua 隐藏，桩测试看不出来。
 CG_LOG=$(mktemp); CG_PID=""

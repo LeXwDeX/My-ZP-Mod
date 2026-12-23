@@ -20,6 +20,13 @@
   - 测试：`tests/anruisi_bag_room.lua`，客户端与服务端各跑：两种包装顺序、Void Storage 晚装或没装上、中间夹层、加载顺序颠倒、单独 AnruisiTown、停放的推车、事件重复触发、没有 AnruisiTown；`tools/verify.sh` 另用正式服装着的三个真实工坊文件跑同样的用例。
   - 残余风险：若有模组紧挨着 AnruisiTown 包装同一函数、只对自己的背包有特殊规则而其余放行，探测不到，那条规则对背包会失效（目前启用的模组里没有）。客户端未实机验证；验收看客户端 `console.txt` 有 `AnruisiTown bag room: bags and carts are asked the way they were before AnruisiTown again` 和 `Void Storage is in the restored function`。
 - 版本号随 `mod.info` 提升到 0.3.49。
+- 新增服务端 `PzoBridgeGuardAgent` 1.0.0（2026-12-24，0.3.49 发布之后；只改服务端 agent 与验收脚本，MOD 与客户端 jar 不变，所以版本号不变、客户端不用更新）：不让 PZOServerEngine 4.7.3 从自己的线程执行 Lua。
+  - 症状：2026-12-23 16:39 UTC 那次启动 `acceptance.sh` 通过，但末日铁道 `S.init` 报 `attempted index of non-table`（`IR_Rail.lua:56`），铁路功能到再次重启才恢复。
+  - 根因（4.7.3 字节码）：`PZOEngineBridge.initialize()` 启动线程 `PZO-Kahlua-Bridge-Hook`，把 `attemptAttach(true)` 交给 `GameThreadQueue`；专用服务器没有客户端主循环去取，60 秒后就在该线程里直接执行 Lua。启动超过 60 秒（工坊更新、机器忙）时主线程正好在加载模组，两个线程同时用一个 Lua 虚拟机，出错的位置是随机的。正式服容器日志里 190 次完成的启动有 12 次在启动期报 Lua 异常，12 次都在桥接执行的同一秒；其余 178 次为 0 条。
+  - 改动：`patches/pzo-bridge-guard/` 把该线程的线程体换成直接返回。它给服务端加的只有客户端主菜单界面；`PZOEngine` 全局变量仍由 `onLuaEnvCreated()` 在主线程绑定。4.7.3 没有开关；官方在 5.0.3 修复（PZO-Launcher issue 107），升级到该版本或更高时去掉本 agent。没有直接升级，因为 5.0 是大改版，12-20 之后两天内连发 7 版，风险比去掉一个线程大。
+  - 验收：新增 `server/scripts/check-lua-errors.py`，由 `acceptance.sh` 最后运行，启动期有 Lua 异常或任何时候有错误线程的 Lua 都判失败（见 `server/README.md`）。`acceptance.sh` 等待 `SERVER STARTED` 时改为只看本轮日志：容器重启后旧日志还在，原来会立刻误以为已启动（测试服第二次启动时发现）。
+  - 测试：`patches/pzo-bridge-guard/test/`（桩类先重现、再证明修复；改名或形状不同时不改；对真实 `PZOServerEngine.jar` 转换、校验，且只有这一个方法变化）和 `tests/check_lua_errors_test.py`，都由 `tools/verify.sh` 运行。检查脚本对正式服修复前那次启动判失败。
+  - 残余风险：PZO 换版本后若类的形状变化，只打一行 `[PzoBridgeGuard] PZOEngineBridge left unchanged` 并恢复原行为，由上面的验收检查发现。PZO 还有一处同样会退回自己线程的代码（`LuaModGuard` 的 `PZO-LuaModNotice`），只在 PZO 判定自己的 Lua 模组没装而整体停用时才走，正式服从未发生，没有处理，同样由验收检查发现。启动后 65 秒内就进服的玩家触发的 Lua 异常也会被算作启动失败。
 
 ## 0.3.48（2026-12-22）
 
