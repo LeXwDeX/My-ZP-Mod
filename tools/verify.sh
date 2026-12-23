@@ -205,13 +205,23 @@ else
 fi
 
 # 6. 测试用例
+#   anruisi_bag_room.lua 另用正式服当前装着的三个工坊文件跑一遍（不入库，只读复制到临时目录）；取不到的部分用同形状的模型。
+BR_DIR=$(mktemp -d); br_out=""
+br_ws="${PZ_PROD_ROOT:-/DATA/AppData/ProjectZomboid}/server/steamapps/workshop/content/108600"
+for spec in 3659676359/MilitaryStorageBackpackCapacity.lua 3815888665/TFC_VoidStorage_Shared.lua 3841311674/ParkedRoom.lua; do
+  src=$(sudo -n find "$br_ws/${spec%%/*}" -name "${spec##*/}" 2>/dev/null | sort -V | tail -1)
+  if [ -z "$src" ] && sudo -n test -d "$br_ws/${spec%%/*}" 2>/dev/null; then bad "工坊模组 ${spec%%/*} 里没有 ${spec##*/}（作者改了文件？MZTAnruisiBagRoom 要重新核对）"; fi
+  if [ -n "$src" ] && sudo -n cat "$src" >"$BR_DIR/.part" 2>/dev/null; then mv "$BR_DIR/.part" "$BR_DIR/${spec##*/}"; fi
+done
 tpass=0; tfail=0
 for f in "$ROOT"/tests/*.lua; do
   case "$(basename "$f")" in
     world_container_sync.lua) out=$(lua5.1 "$f" "$MOD/common/media/lua" 2>&1) ;;
+    anruisi_bag_room.lua) out=$(lua5.1 "$f" "$BR_DIR" 2>&1) ;;   # 分支里 out=$(…) 之后不能再有命令：下面用 $?
     *) out=$(lua5.1 "$f" 2>&1) ;;
   esac
   if [ $? -eq 0 ]; then tpass=$((tpass+1)); else tfail=$((tfail+1)); bad "用例失败：$(basename "$f")  $(printf '%s' "$out" | tail -1)"; fi
+  [ "$(basename "$f")" = anruisi_bag_room.lua ] && br_out=$out
 done
 for f in "$ROOT"/tests/*.py; do
   [ -e "$f" ] || continue
@@ -219,6 +229,11 @@ for f in "$ROOT"/tests/*.py; do
   if [ $? -eq 0 ]; then tpass=$((tpass+1)); else tfail=$((tfail+1)); bad "用例失败：$(basename "$f")  $(printf '%s' "$out" | grep -m1 '^FAIL' || printf '%s' "$out" | tail -1)"; fi
 done
 say "测试用例：通过 $tpass / 失败 $tfail"
+rm -rf "$BR_DIR"
+case "$br_out" in
+  *"real AnruisiTown, real Void Storage, real Unified Carts"*) say "AnruisiTown 容量兼容：已用三个真实工坊文件核对" ;;
+  *"anruisi_bag_room: OK"*) say "WARN  AnruisiTown 容量兼容：没有全部取到真实工坊文件（$br_out）" ;;
+esac
 if [ -z "$CG_PID" ]; then
   say "WARN  不在服务端 cat-server，跳过推车守卫的真实游戏类测试"
 elif wait "$CG_PID" && grep -q '^CARTGUARD OK' "$CG_LOG"; then

@@ -11,6 +11,13 @@
     - 估算常数用真实物品重新核对：原值对 5092 种原版物品中的 4330 种偏低（如罐头、收音机、带液体的容器）。普通物品 20 → 40 字节，并补上引擎写入的名字、液体/属性组件、收音机、地图、武器配件、衣服补丁、笔记本文字、调料与厨师名、受精蛋的基因（每枚约 880 字节，1,500 枚就超过 1 MB）、动物；用过一部分的物品不再按“相同物品”合并。12,000 件普通物品仍可拿起；上限（600,000 字节 / 12,000 件）不变。
   - 测试：新增 `tests/cartguard/`，在一次性容器里只读挂载正式服游戏文件，用真实 Kahlua、脚本和物品跑守卫：方法不可用、多传参数都会失败，5092 种原版物品以及改名、写字、炖菜、受精蛋、存满频道的收音机等的估算都不低于 `InventoryItem.save` 实际写出的字节，超限推车拒绝、正常推车放行；旧版守卫在此测试下失败。已接入 `tools/verify.sh`（只在 cat-server 运行）。`tests/cart_load_guard.lua` 的桩去掉 `getByteData`、多传参数报错，并对守卫读取的每个方法，用真正带有该数据的物品测“隐藏”和“抛错”，估算都不低于正常值。
   - 残余风险：估算比实际偏高，全是食物的推车约 4,600 件就会被拒（引擎会合并完全相同的物品，守卫只合并相邻的普通物品）。尸体、人体模型、画满标记的地图内容看不到，单件可能超过固定值。估算 12,000 件约需 0.3–0.5 秒，只在拿起推车时算一次。
+- 修复：AnruisiTown（工坊 3659676359）让背包和推车失去 Void Storage 的无限容量（`shared/MZTAnruisiBagRoom.lua`，新文件）。
+  - 症状（读代码发现，未在游戏内复现）：装了 AnruisiTown 后，背包、推车按自身容量拒收；箱子等世界容器不受影响。
+  - 根因：它的 `MilitaryStorageBackpackCapacity.lua` 只想改 `Base.MilitaryStorageBackpack`，却在 OnGameStart / OnServerStarted 替换 `ItemContainer.hasRoomFor`，对所有属于某件物品的容器都自己比重量，不再调用之前的函数；Void Storage（3815888665）、Unified Carts 的停放推车处理和原版规则一起失效。
+  - 改动：属于物品的容器重新由 AnruisiTown 之前的函数回答；军用背包由之前的函数或 AnruisiTown 任一允许即可；其他容器不变，`getEffectiveCapacity` 不动。没有启用 AnruisiTown 时什么都不装。
+  - 顺序不靠假设：加载文件时和 OnInitGlobalModData（42.23.0 字节码：在 `IsoWorld.init` 里触发，早于上述两个事件）各把自己的一层垫在下面，事件里再用两个探测对象查清各层顺序；探测到 AnruisiTown 压在我们这层上面时才改，其余情况（Void Storage 在它上面、中间夹着自己回答的模组、它没有替换）保持原样并记一行日志。日志同时写明取回的函数里有没有 Void Storage。
+  - 测试：`tests/anruisi_bag_room.lua`，客户端与服务端各跑：两种包装顺序、Void Storage 晚装或没装上、中间夹层、加载顺序颠倒、单独 AnruisiTown、停放的推车、事件重复触发、没有 AnruisiTown；`tools/verify.sh` 另用正式服装着的三个真实工坊文件跑同样的用例。
+  - 残余风险：若有模组紧挨着 AnruisiTown 包装同一函数、只对自己的背包有特殊规则而其余放行，探测不到，那条规则对背包会失效（目前启用的模组里没有）。客户端未实机验证；验收看客户端 `console.txt` 有 `AnruisiTown bag room: bags and carts are asked the way they were before AnruisiTown again` 和 `Void Storage is in the restored function`。
 - 版本号随 `mod.info` 提升到 0.3.49。
 
 ## 0.3.48（2026-12-22）
