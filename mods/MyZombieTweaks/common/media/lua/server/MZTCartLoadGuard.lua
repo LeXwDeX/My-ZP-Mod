@@ -56,6 +56,8 @@ M.DEFAULT_BYTES = 600000
 --   entity parts     fluid container, attributes, durability...: 130 (seen 97 above the plain record)
 --   food             90, plus its spices and cook; a fertilized egg also carries every gene of the chick (seen 740
 --                    with the 12 genes of a chicken)
+--   furniture        its sprite name and, for a lamp, bulb and colours: 120 (a lamp with a
+--                    45-character sprite: 90 above the plain record; the longest sprite name is 48)
 --   WORLD_STATE      a corpse or a picked-up mannequin carries the saved world object with everything it wears;
 --                    the size cannot be read from Lua (InventoryItem.getByteData is hidden)
 --   MAP              drawn symbols cannot be counted from Lua either (MapItem.getSymbols is hidden)
@@ -88,7 +90,7 @@ M.MAX_KEYS = 2000
 M.MAX_TABLE_DEPTH = 4
 M.CATEGORY_EXTRA = { Food = 90, Weapon = 80, Clothing = 64, Literature = 40, AlarmClock = 40, Key = 16 }
 -- item classes that share the category "Item"; Radio is also a Moveable, so it comes first
-M.CLASS_EXTRA = { { "Radio", 320 }, { "MapItem", M.MAP }, { "Moveable", 64 }, { "AnimalInventoryItem", 4096 } }
+M.CLASS_EXTRA = { { "Radio", 320 }, { "MapItem", M.MAP }, { "Moveable", 120 }, { "AnimalInventoryItem", 4096 } }
 M.UNREADABLE = {
     getModData = 512,
     getName = 64,
@@ -104,10 +106,20 @@ M.UNREADABLE = {
     getAllWeaponParts = 5 * M.WEAPON_PART,
     getPatchesNumber = 18 * M.PATCH,
     getCustomPages = 2 * M.PAGE,
+    getLearnedRecipes = 256,
     seePage = M.PAGE,
     isFertilized = M.EGG,
     getSpices = 128,
     getChef = 32,
+}
+-- getters that may rightly answer nil; nil from any other one means that the Java method threw (see `read`)
+M.NULLABLE = {
+    getVisual = true,
+    getWorldSprite = true,
+    getScriptItem = true,
+    getSpices = true,
+    getChef = true,
+    getLearnedRecipes = true,
 }
 M.warned = M.warned or {}
 
@@ -212,6 +224,8 @@ end
 
 -- item[method](item, arg): value, true; or nil, false when Lua cannot see the method or the call fails. The caller
 -- then charges M.UNREADABLE[method], what the field usually adds, so that a hidden method does not void the estimate.
+-- A Java method that throws does not fail the pcall: the engine logs the error and the answer is nil. For a getter
+-- in M.NULLABLE that looks like "nothing there" and is not charged.
 local function read(item, method, arg)
     local fn = item[method]
     if fn == nil then
@@ -226,6 +240,10 @@ local function read(item, method, arg)
     end
     if not ok then
         warnOnce("item method " .. method .. " is unreadable", value, "a flat size is charged instead")
+        return nil, false
+    end
+    if value == nil and not M.NULLABLE[method] then
+        warnOnce("item method " .. method .. " is unreadable", "no answer", "a flat size is charged instead")
         return nil, false
     end
     return value, true
@@ -292,14 +310,22 @@ local function foodBytes(item)
     return bytes
 end
 
--- text written into a notebook
+-- text written into a notebook, and the recipes a schematic was given when it was made (a magazine without its own
+-- answers with the list of its script, which the engine does not write: too high, up to 800 bytes)
 local function pageBytes(item)
+    local bytes = 0
+    local recipes, recipesOk = read(item, "getLearnedRecipes")
+    if not recipesOk then
+        bytes = M.UNREADABLE.getLearnedRecipes
+    elseif recipes then
+        for i = 0, recipes:size() - 1 do
+            bytes = bytes + textBytes(recipes:get(i)) + M.STRING
+        end
+    end
     local pages, ok = read(item, "getCustomPages")
     if not ok then
-        return M.UNREADABLE.getCustomPages
-    end
-    local bytes = 0
-    if pages then
+        bytes = bytes + M.UNREADABLE.getCustomPages
+    elseif pages then
         for i = 1, pages:size() do
             local text, textOk = read(item, "seePage", i)
             bytes = bytes + (textOk and textBytes(text) + M.STRING or M.UNREADABLE.seePage)

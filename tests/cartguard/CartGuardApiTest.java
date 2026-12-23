@@ -4,6 +4,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 import se.krka.kahlua.luaj.compiler.LuaCompiler;
 import zombie.Lua.LuaManager;
 import zombie.characterTextures.BloodBodyPartType;
@@ -19,6 +21,7 @@ import zombie.inventory.types.Moveable;
 import zombie.inventory.types.Radio;
 import zombie.scripting.ScriptManager;
 import zombie.scripting.objects.Item;
+import zombie.scripting.logic.ItemCodeOnCreate;
 
 /**
  * MZTCartLoadGuard.lua against the real game: real Kahlua, real scripts, real items, no server.
@@ -172,6 +175,33 @@ public final class CartGuardApiTest {
             notebook.addPage(i, "some text ".repeat(60));
         }
         covers(notebook, "written notebook");
+        // the engine gives them random recipes when they appear in the world; CreateItem alone does not do it here
+        Map<String, Consumer<Literature>> schematics = Map.of(
+            "Base.ExplosiveSchematic", ItemCodeOnCreate::onCreateExplosivesSchematic,
+            "Base.MeleeWeaponSchematic", ItemCodeOnCreate::onCreateMeleeWeaponSchematic,
+            "Base.ArmorSchematic", ItemCodeOnCreate::onCreateArmorSchematic,
+            "Base.BSToolsSchematic", ItemCodeOnCreate::onCreateBlacksmithToolsSchematic,
+            "Base.SurvivalSchematic", ItemCodeOnCreate::onCreateSurvivalSchematic,
+            "Base.CookwareSchematic", ItemCodeOnCreate::onCreateCookwareSchematic);
+        for (var schematic : schematics.entrySet()) {
+            int recipes = 0;
+            for (int i = 0; i < 300; i++) {
+                Literature item = (Literature) create(schematic.getKey());
+                schematic.getValue().accept(item);
+                recipes += item.getLearnedRecipes() == null ? 0 : item.getLearnedRecipes().size();
+                covers(item, schematic.getKey());
+            }
+            check(recipes >= 300, schematic.getKey() + ": made without recipes, nothing was tested");
+        }
+        Moveable lamp = (Moveable) create("Base.Moveable");
+        lamp.setWorldSprite("lighting_indoor_01_with_a_long_sprite_name_57");
+        lamp.setLight(true);
+        lamp.setLightUseBattery(true);
+        lamp.setLightHasBattery(true);
+        lamp.setLightBulbItem("Base.LightBulbMagenta");
+        lamp.setWorldZRotation(33);
+        lamp.setFavorite(true);
+        covers(lamp, "lamp");
         InventoryItem corpse = create("Base.CorpseMale");
         corpse.byteData = ByteBuffer.allocate(8000);
         covers(corpse, "corpse");

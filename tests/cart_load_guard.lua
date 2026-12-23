@@ -46,7 +46,7 @@ local function item(spec)
     it.getScriptItem = java(0, function() return script end)
     it.getCategory = java(0, function() return spec.category or "Item" end)
     it.hasModData = java(0, function() return spec.modData ~= nil end)
-    it.getModData = java(0, function() return spec.modData end)
+    it.getModData = java(0, function() return spec.modData or {} end) -- the engine creates it when missing
     it.isCustomName = java(0, function() return spec.customName == true end)
     it.getName = java(0, function() return name end)
     it.getVisual = java(0, function() return spec.visual end)
@@ -66,8 +66,9 @@ local function item(spec)
     elseif it.class == "HandWeapon" then
         it.getAllWeaponParts = java(0, function() return javaList(spec.parts or {}) end)
     elseif it.class == "Literature" then
-        it.getCustomPages = java(0, function() return spec.pages and javaList(spec.pages) or nil end)
+        it.getCustomPages = java(0, function() return javaList(spec.pages or {}) end)
         it.seePage = java(1, function(_, i) return spec.pages[i] end)
+        it.getLearnedRecipes = java(0, function() return spec.recipes and javaList(spec.recipes) or nil end)
     end
     return it
 end
@@ -224,6 +225,8 @@ b = est(cart({ item({ type = "Base.Notebook", class = "Literature", category = "
 assertEq(b, 40 + 40 + 3 + 3 + 5 + 3, "text written into a notebook")
 b = est(cart({ item({ type = "Base.Book", class = "Literature", category = "Literature" }) }))
 assertEq(b, 40 + 40, "a book without pages")
+b = est(cart({ item({ type = "Base.ArmorSchematic", class = "Literature", category = "Literature", recipes = { "MakeA", "MakeBC" } }) }))
+assertEq(b, 40 + 40 + 5 + 3 + 6 + 3, "recipes of a schematic")
 b = est(cart({ item({ type = "Base.LouisvilleMap1", class = "MapItem" }) }))
 assertEq(b, 40 + 1024, "map (its symbols cannot be read)")
 b = est(cart({ item({ type = "Base.HamRadio1", class = "Radio", sprite = "radio_01" }) }))
@@ -232,11 +235,11 @@ assertEq(b, 40 + 320, "radio, charged once although it is a Moveable too")
 b = est(cart({ item({ type = "Base.CorpseMale" }) }))
 assertEq(b, 40 + 16384, "corpse")
 b = est(cart({ item({ type = "Base.Moveable", class = "Moveable", sprite = "mannequin_01" }) }))
-assertEq(b, 40 + 64 + 16384, "mannequin")
+assertEq(b, 40 + 120 + 16384, "mannequin")
 b = est(cart({ item({ type = "Base.Moveable", class = "Moveable", sprite = "chair_01" }) }))
-assertEq(b, 40 + 64, "other furniture")
+assertEq(b, 40 + 120, "other furniture")
 b = est(cart({ item({ type = "Base.Moveable", class = "Moveable" }) }))
-assertEq(b, 40 + 64, "furniture without a sprite")
+assertEq(b, 40 + 120, "furniture without a sprite")
 assertEq(countLogs("CartLoadGuard: "), 0, "every method above was readable")
 -- nesting: inner bag = 40 + 60 + its items; outer items follow
 b, c = est(cart({ bag({ item({ type = "A" }), item({ type = "B" }) }, { type = "Base.Sack", category = "Container" }), item({ type = "C" }) }))
@@ -361,6 +364,7 @@ assertEq(countLogs("counting a cart failed"), 1, "counting error logged once")
 -- estimate, still covers what the field usually adds, and an oversized cart is still refused. Checked for every method the estimator reads,
 -- each on an item that really has the feature.
 local book = { class = "Literature", category = "Literature", pages = { string.rep("x", 500) } }
+local schematic = { class = "Literature", category = "Literature", recipes = { "Base.MakeSomething", "Base.MakeSomethingElse" } }
 local dish = { class = "Food", category = "Food", spices = { "Base.Salt", "Base.Pepper" }, chef = "Some Player" }
 local note = { modData = { note = string.rep("x", 300) } }
 local named = { name = "Old and rather long name", scriptName = "Hat", customName = true }
@@ -374,7 +378,7 @@ local fields = {
     { "getWorldSprite", { class = "Moveable", sprite = "mannequin_01" } },
     { "getAllWeaponParts", { class = "HandWeapon", category = "Weapon", parts = { {}, {}, {}, {} } } },
     { "getPatchesNumber", { class = "Clothing", category = "Clothing", patches = 18 } },
-    { "getCustomPages", book }, { "seePage", book },
+    { "getCustomPages", book }, { "getLearnedRecipes", schematic }, { "seePage", book },
     { "isFertilized", { class = "Food", category = "Food", fertilized = true } }, { "getSpices", dish }, { "getChef", dish },
 }
 local function brokenItems(n, field, spec, how)
@@ -382,15 +386,18 @@ local function brokenItems(n, field, spec, how)
     for i = 1, n do
         local it = item(spec)
         assertTrue(it[field] ~= nil, field .. " is a method of the stub")
-        if how == "hidden" then it[field] = nil else it[field] = function() error("changed") end end
+        if how == "hidden" then it[field] = nil
+        elseif how == "raises" then it[field] = function() error("changed") end
+        else it[field] = function() return nil end end -- what Kahlua gives back when the Java method threw
         list[i] = it
     end
     return list
 end
-for _, how in ipairs({ "hidden", "raises" }) do
+for _, how in ipairs({ "hidden", "raises", "answers nil" }) do
     for _, entry in ipairs(fields) do
         local field, spec = entry[1], entry[2] or {}
         local label = field .. " " .. how
+        if how ~= "answers nil" or not G.NULLABLE[field] then
         G.warned = {}
         logs = {}
         assertTrue(est(cart(brokenItems(1, field, spec, how))) >= est(cart({ item(spec) })), label .. ": not below the readable item")
@@ -400,6 +407,7 @@ for _, how in ipairs({ "hidden", "raises" }) do
         assertEq(sent[#sent].args.reason, "bytes", label .. ": by bytes")
         assertEq(countLogs("is unreadable"), 1, label .. ": logged only once")
         assertEq(countLogs("guard skipped"), 0, label .. ": the guard is not skipped")
+        end
     end
 end
 -- one item that cannot be estimated at all is charged a flat size
@@ -413,7 +421,7 @@ assertEq(countLogs("estimating an item failed"), 1, "logged")
 G.warned = {}
 local isMannequinSprite = IsoMannequin.isMannequinSprite
 IsoMannequin.isMannequinSprite = nil
-assertEq(est(cart({ item({ class = "Moveable", sprite = "chair_01" }) })), 40 + 64 + 16384, "furniture that cannot be checked counts as a mannequin")
+assertEq(est(cart({ item({ class = "Moveable", sprite = "chair_01" }) })), 40 + 120 + 16384, "furniture that cannot be checked counts as a mannequin")
 assertEq(countLogs("mannequins cannot be told from other furniture"), 1, "logged")
 IsoMannequin.isMannequinSprite = isMannequinSprite
 -- the contents cannot be walked for the estimate: let through and logged once
