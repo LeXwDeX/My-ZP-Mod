@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.51（2026-12-24）
+
+- 修复：技能达标就自动学会的配方，客户端学会了，服务端没学会，制作走完却没有成品（`server/MZTAutoLearnSync.lua`，新文件）。用户报告：制作 MadCrafter（工坊 3418701509）的电砍刀，动作做完，背包里还是原来的大砍刀。
+  - 证据：正式服存档里 rssss 是电工 7 级，配方要求 4 级，但已学配方里没有 `MakeElectricMachete`；原来那把大砍刀（同一物品 ID）还在，周围和身上都没有电砍刀；服务端没有报错。另一客户端的 `console.txt` 在进服时有 16 行 `Recipe AutoLearned AnySkills - Make…`（全是 MadCrafter 的配方），该角色在服务端的存档里同样一个都没有。
+  - 根因（42.23.0 字节码）：引擎只在升级时（`XpUpdate.lua`）和 `IsoWorld.init` 末尾检查 `AutoLearnAny` / `AutoLearnAll`，后者只查 `IsoPlayer.getInstance()`：联机客户端每次进服都会查，专用服务器从不查。中途加模组、技能早已达标的角色就只有客户端学会。制作由服务端执行，`CraftRecipeData.perform` 先问 `isValidRecipeForCharacter`，配方没学会就直接返回，不扣材料、不出成品，也不报错。
+  - 改动：服务端每游戏分钟看一次在线玩家，对每个新上线的角色（重新登录、新角色都算）执行一次引擎在 `IsoWorld.init` 里做的那两个检查（`checkAutoLearn`、`checkMetaRecipes`），学到了就用 `sendSyncPlayerFields` 同步配方。门槛仍由各配方自己规定，学到的不会比客户端进服时自己学会的多。对所有模组的这类配方都有效，不只电砍刀。
+  - 测试：`tests/auto_learn_sync.lua`（技能达标、不达标、每个角色只查一次、重新登录和换角色再查、死亡角色跳过、单个角色出错不影响其他人）。
+  - 残余风险：上线后第一个游戏分钟之内制作这类配方仍会失败。某个角色检查时出错就不再重试（重新登录才会），日志只记第一次。只在建造菜单里的配方（`getAllBuildableRecipes`）引擎的这项检查本来就不管，这里也不管。
+- 版本号随 `mod.info` 提升到 0.3.51（0.3.50 没有单独发布，随本版一起上线）。
+
 ## 0.3.50（2026-12-24）
 
 - 汉化：AnruisiTown（安瑞斯镇，工坊 3659676359）的街道名在世界地图、小地图和地图搜索里显示中文。用户需求：这张地图的街道名全是英文。
