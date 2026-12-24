@@ -236,15 +236,24 @@ for spec in 3659676359/MilitaryStorageBackpackCapacity.lua 3815888665/TFC_VoidSt
   if [ -z "$src" ] && sudo -n test -d "$br_ws/${spec%%/*}" 2>/dev/null; then bad "工坊模组 ${spec%%/*} 里没有 ${spec##*/}（作者改了文件？MZTAnruisiBagRoom 要重新核对）"; fi
   if [ -n "$src" ] && sudo -n cat "$src" >"$BR_DIR/.part" 2>/dev/null; then mv "$BR_DIR/.part" "$BR_DIR/${spec##*/}"; fi
 done
+#   anruisi_street_names.lua 同样用正式服装着的 AnruisiTown 街道表和 Minidoracat 小地图源码核对。
+SN_DIR=$(mktemp -d); sn_out=""
+for spec in 3659676359/maps/AnruisiTown/streets.xml 3763913359/client/MinidoracatMiniMap.lua 3763913359/client/MinidoracatMiniMap_StreetData.lua; do
+  src=$(sudo -n find "$br_ws/${spec%%/*}" -path "*/${spec#*/}" 2>/dev/null | sort -V | tail -1)
+  if [ -z "$src" ] && sudo -n test -d "$br_ws/${spec%%/*}" 2>/dev/null; then bad "工坊模组 ${spec%%/*} 里没有 ${spec#*/}（作者改了文件？MZTAnruisiStreetNames 要重新核对）"; fi
+  if [ -n "$src" ] && sudo -n cat "$src" >"$SN_DIR/.part" 2>/dev/null; then mv "$SN_DIR/.part" "$SN_DIR/${spec##*/}"; fi
+done
 tpass=0; tfail=0
 for f in "$ROOT"/tests/*.lua; do
   case "$(basename "$f")" in
     world_container_sync.lua) out=$(lua5.1 "$f" "$MOD/common/media/lua" 2>&1) ;;
     anruisi_bag_room.lua) out=$(lua5.1 "$f" "$BR_DIR" 2>&1) ;;   # 分支里 out=$(…) 之后不能再有命令：下面用 $?
+    anruisi_street_names.lua) out=$(lua5.1 "$f" "$SN_DIR" 2>&1) ;;
     *) out=$(lua5.1 "$f" 2>&1) ;;
   esac
   if [ $? -eq 0 ]; then tpass=$((tpass+1)); else tfail=$((tfail+1)); bad "用例失败：$(basename "$f")  $(printf '%s' "$out" | tail -1)"; fi
   [ "$(basename "$f")" = anruisi_bag_room.lua ] && br_out=$out
+  [ "$(basename "$f")" = anruisi_street_names.lua ] && sn_out=$out
 done
 for f in "$ROOT"/tests/*.py; do
   [ -e "$f" ] || continue
@@ -252,7 +261,11 @@ for f in "$ROOT"/tests/*.py; do
   if [ $? -eq 0 ]; then tpass=$((tpass+1)); else tfail=$((tfail+1)); bad "用例失败：$(basename "$f")  $(printf '%s' "$out" | grep -m1 '^FAIL' || printf '%s' "$out" | tail -1)"; fi
 done
 say "测试用例：通过 $tpass / 失败 $tfail"
-rm -rf "$BR_DIR"
+rm -rf "$BR_DIR" "$SN_DIR"
+case "$sn_out" in
+  *"real streets.xml, real Minidoracat"*) say "AnruisiTown 街道名：已用真实街道表和 Minidoracat 源码核对" ;;
+  *"anruisi_street_names: OK"*) say "WARN  AnruisiTown 街道名：没有全部取到真实工坊文件（$sn_out）" ;;
+esac
 case "$br_out" in
   *"real AnruisiTown, real Void Storage, real Unified Carts"*) say "AnruisiTown 容量兼容：已用三个真实工坊文件核对" ;;
   *"anruisi_bag_room: OK"*) say "WARN  AnruisiTown 容量兼容：没有全部取到真实工坊文件（$br_out）" ;;

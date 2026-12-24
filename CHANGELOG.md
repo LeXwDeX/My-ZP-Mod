@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.50（2026-12-24）
+
+- 汉化：AnruisiTown（安瑞斯镇，工坊 3659676359）的街道名在世界地图、小地图和地图搜索里显示中文。用户需求：这张地图的街道名全是英文。
+  - 根因：作者写了中文（`Translate/CN/Streets.json`），但引擎不读这个文件：`Translator` 只读固定分类；`WorldMapStreet.getTranslatedText()` 把原名直接交给 `Translator.getText()`，没有已知前缀的文字原样返回（42.23.0 字节码）。原版区域的街道是中文，是因为 B42Trans_CN 整份替换了原版 `streets.xml`。
+  - 改动：新文件 `client/MZTAnruisiStreetNames.lua`，把 32 个街道名和对应翻译键交给已启用的 Minidoracat 小地图（3763913359）的 `registerMaps`，由它在生成显示副本时换成中文；原名、导航和作者文件都不动。没有替换 `streets.xml`：那样作者改路后会一直显示旧路。译文沿用作者的 CN；CH 为对应繁体；EN 为原名。地图搜索结果的来源显示“安瑞斯镇”。已有别的地图包描述这张地图时让给它（两份同时登记会让 Minidoracat 两份都不用）。
+  - 翻译：新增 33 个键 `UI_MZT_Map_AnruisiTown`、`UI_MZT_Street_*`（CN/CH/EN）；`CH/UI.json`、`EN/UI.json` 为新文件。
+  - 同类检查：正式服启用的模组里，自带 `streets.xml` 的只有 AnruisiTown 和 B42Trans_CN（已是中文）。
+  - 测试：`tests/anruisi_street_names.lua`；`tools/verify.sh` 用正式服装着的真实街道表和 Minidoracat 源码跑：每条街道都有译文、登记通过它的校验、能查到中文；作者新增或改名街道时会失败提醒。
+  - 残余风险：客户端未实机验证。验收看 `console.txt` 有 `AnruisiTown street names: 32 names registered` 和 `street data prepared: AnruisiTown (CN, N display changes)`（N 大于 0），地图上街道名是中文。`registerMaps` 必须填图片名，而我们没有图片，所以每次打开世界地图或重建小地图，日志会多出 `map pack MyZombieTweaks missing AnruisiTown.pyramid.zip`（第一次打开约三行），无其他影响。作者以后新增的街道在补译之前仍是英文。
+- 版本号随 `mod.info` 提升到 0.3.50。
+
 ## 0.3.49（2026-12-23）
 
 - 修复：推车超重保护（`MZTCartLoadGuard`，0.3.32 起按字节估算）在正式服从未生效，每次估算都报错并放行。
