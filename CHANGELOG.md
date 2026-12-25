@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.55（2026-12-26）
+
+- 修复：联机时抽油、加油、装零件等车辆菜单动作，物品在背包里时会随机被跳过（队列面板显示 SKIP）（`client/MZTVehicleItemTransferFix.lua`，新文件）。
+  - 症状：桶在背包里时点“抽油”，时好时坏；失败后再点一次通常成功。
+  - 根因：原版 `ISVehiclePartMenu.toPlayerInventory` 排队一次物品事务，随后 `equipWeapon` 触发 YetAnotherInstantItemTransfer 立即让服务端搬走同一件物品；事务到达时物品已不在背包，被拒绝，整串动作取消。根据代码与客户端日志推断，未在游戏内复现。
+  - 修复：两步共用 YAII 的一次搬运，再等物品到位；同一次点击里不重复发送。不在玩家背包里的物品、主物品栏放不下的物品仍走原版。
+  - 测试：`tests/vehicle_item_transfer_fix.lua`。
+- 版本号随 `mod.info` 提升到 0.3.55。
+
 ## 0.3.54（2026-12-26）
 
 - 数值：金属盔甲和塑料/金属的外置护具（护肘、护膝、护腿、护肩、头盔等）防水值统一为 1.0，原版与模组都包括（`shared/MZTHardArmorWaterproof.lua`，新文件）。用户需求：“防水的衣服是 0.8，金属的是 1.0”“护肘 护腿 等塑料/金属外置的，都一律按照 1.0”。
