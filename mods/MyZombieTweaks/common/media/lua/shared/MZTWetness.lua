@@ -1,5 +1,5 @@
 --[[
-MZTWetness - characters get wet half as fast.
+MZTWetness - characters get wet at 1/5 of the vanilla speed.
 
 ZomboidGlobals.WetnessIncrease is the engine's one rate for sweat and rain
 (ClothingWetness.updateWetness, 42.23.0 bytecode); drying has its own constant,
@@ -7,11 +7,11 @@ WetnessDecrease, which stays as it is. Java copies the table in
 ZomboidGlobals.Load(), after all shared Lua files have run (see
 TimeScaleGlobals.lua), so one edit here is enough: no events, no per-tick code.
 
-This is a balance value, not part of MZTTimeScale. In multiplayer the server
+This is a balance value of its own, not MZTTimeScale.FACTOR (equal by chance). In multiplayer the server
 works out wetness, so the server's copy is the one that counts.
 ]]
 
-local FACTOR = 0.5
+local FACTOR = 0.2
 
 local value = ZomboidGlobals and ZomboidGlobals.WetnessIncrease
 if type(value) ~= "number" then
