@@ -15,7 +15,7 @@
 | 分类 | 功能 | 主要位置 |
 | --- | --- | --- |
 | 数值缩放 | 统一缩放因子（放慢 5 倍）：饥饿/口渴、火源燃料、水泵损耗、食物治疗计时器；Java agent 侧：营养、食物腐烂 | `shared/MZTTimeScale.lua`（唯一定义）、`shared/TimeScaleGlobals.lua`、`server/TimeScaleFire.lua`、`server/TimeScaleWaterPumpFix.lua`、`client/TimeScaleStats.lua`、`patches/nutrition-scale/`、`patches/food-rot/` |
-| 数值微调 | 车辆电瓶 3 倍充电；Zombita 护甲额外油耗 ×0.1；出汗和淋雨变湿的速度 ×0.2 | `server/TimeScaleVehicleBattery.lua`、`server/MZTZombitaArmorGasScale.lua`、`shared/MZTWetness.lua` |
+| 数值微调 | 车辆电瓶 3 倍充电；Zombita 护甲额外油耗 ×0.1；出汗和淋雨变湿的速度 ×0.2；金属甲与塑料/金属外置护具防水 1.0 | `server/TimeScaleVehicleBattery.lua`、`server/MZTZombitaArmorGasScale.lua`、`shared/MZTWetness.lua`、`shared/MZTHardArmorWaterproof.lua` |
 | Java 补丁 | `MyZombieTweaks.jar`（原 `CarryWeightAgent` 升级更名，不是 MOD）：玩家负重阈值 ×12 与拾取容量放宽、容器树状重量缓存（写时冒泡标脏 + 300ms TTL 兜底）、物品栏配方收藏星标缓存 | `patches/myzombietweaks-agent/`，随共享 `MyZombieTweaks_jar/` 交付 |
 | 积雪 | 新下的雪在一个游戏小时内分步铺开，不再整点整片突变（服务端 Java agent `SnowRampAgent.jar`，客户端不装） | `patches/snow-ramp/` |
 | 启动稳定性 | 不让 PZOServerEngine 4.7.3 从自己的线程执行 Lua、打断其他模组的初始化（服务端 Java agent `PzoBridgeGuardAgent.jar`，客户端不装） | `patches/pzo-bridge-guard/` |
@@ -267,6 +267,7 @@ mods/MyZombieTweaks/
     shared/
       TimeScaleGlobals.lua            # 饥饿/口渴基础常量 ÷5
       MZTWetness.lua                  # 变湿速度（出汗、淋雨）×0.2
+      MZTHardArmorWaterproof.lua      # 金属甲、塑料/金属外置护具与头盔 WaterResistance 1.0
       TimeScaleInventoryServer.lua    # YAII 批量拦截与回退解析
       WaterPipesRefresh.lua           # 水槽 sprite 兼容 + 右键刷新
       TimeScaleMealNameFix.lua        # Project Cook 熟食名
