@@ -4,7 +4,7 @@
 
 MZTCombatTuning = MZTCombatTuning or {}
 
-MZTCombatTuning.VERSION = "0.3.55"
+MZTCombatTuning.VERSION = "0.3.56"
 
 local DEFAULTS = {
     noMagazine = true,

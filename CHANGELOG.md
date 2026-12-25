@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.56（2026-12-26）
+
+- 调整：第六感（工坊 2863908612）的感知范围从 16 格缩短到 8 格（`client/MZTSixthSenseRange.lua`，新文件）。上游没有范围设置项，扫描范围同步从 17 格降到 8 格。测试：`tests/sixthsense_range.lua`。
+- 包含未单独上线的 0.3.55。
+- 版本号随 `mod.info` 提升到 0.3.56。
+
 ## 0.3.55（2026-12-26）
 
 - 修复：联机时抽油、加油、装零件等车辆菜单动作，物品在背包里时会随机被跳过（队列面板显示 SKIP）（`client/MZTVehicleItemTransferFix.lua`，新文件）。

@@ -1,0 +1,34 @@
+--[[
+MZTSixthSenseRange - Sixth Sense (workshop 2863908612, mod id SixthSenseMoodle) senses half as far.
+
+Upstream has no setting for the range: the moodle shows while the nearest target is under
+16 squares away, and the scan looks at squares up to SixthSense.maxCheckSquare = 17.
+
+Here the scan stops at M.RANGE squares. The scan covers a square area, so its corners are
+farther than that: SixthSense.getSixthSenseDistance answers 1000 (the mod's own "nothing
+found") from M.RANGE on. Both are looked up in the SixthSense table on every update.
+No workshop file is changed; without Sixth Sense nothing is done.
+]]
+
+if isServer() then return end
+
+MZTSixthSenseRange = MZTSixthSenseRange or {}
+local M = MZTSixthSenseRange
+
+M.RANGE = 8 -- squares; upstream 16
+local NOTHING = 1000
+
+function M.install()
+    if M.installed or not SixthSense or not SixthSense.maxCheckSquare or not SixthSense.getSixthSenseDistance then return end
+    M.installed = true
+    SixthSense.maxCheckSquare = M.RANGE
+    local getSixthSenseDistance = SixthSense.getSixthSenseDistance
+    function SixthSense.getSixthSenseDistance(playerObj)
+        local distance = getSixthSenseDistance(playerObj)
+        if distance >= M.RANGE then return NOTHING end
+        return distance
+    end
+    print("[MyZombieTweaks] SixthSense: range " .. M.RANGE .. " squares")
+end
+
+Events.OnGameStart.Add(M.install)
