@@ -66,12 +66,31 @@ do -- the cheapest goods are told apart at a glance
     local dung, shirt, trousers = p["Base.Dung_Rat"], p["Base.Tshirt_DefaultTEXTURE"], p["Base.Trousers_DefaultTEXTURE"]
     assert(dung <= 2 and shirt >= dung + 10 and trousers >= shirt + 8, "cheap goods are spread out")
 end
+do -- cards go by rarity, and sealed goods cost more than their cards sell for
+    local p, n = MZTShop.priceTable.price, 0
+    eq(p["PokemonTCG.BS046Charmander"], 10, "common card")
+    eq(p["PokemonTCG.BS004Charizard"], 300, "holo rare card")
+    eq(p["PokemonTCG.DF100Charizard"], 10000, "gold star card")
+    eq(p["PokemonTCG.WP009Mew"], 2000, "same name and picture as a cheaper promo card")
+    eq(p["PokemonTCG.HP107WaterEnergy"], 10, "basic energy")
+    for ft, price in pairs(p) do
+        local set = ft:match("^PokemonTCG%.Pack(%w+)$")
+        if set then
+            n = n + 1
+            assert(price >= 300 and math.abs(p["PokemonTCG.Box" .. set] - 36 * price) <= 100, "box of 36 packs: " .. set)
+        end
+    end
+    eq(n, 31, "every set has a pack")
+    assert(p["PokemonTCG.EmptyBoosterBox"] <= 2 and p["PokemonTCG.PTCGEmptyThemeDeck"] <= 2, "empty boxes are worthless")
+end
 for name in pairs(MZTShop.priceTable.car) do assert(name:find("^%w+%.%w"), "full vehicle name: " .. name) end
-MZTShop.priceTable = { price = { ["Base.PropaneTank"] = 665, ["Mod.Turret"] = 30000, ["Mod.Box"] = 100, ["Mod.Piece"] = 11, ["Mod.BrokenGlass"] = 13, ["Mod.ArmourA"] = 90, ["Mod.ArmourB"] = 90,
+MZTShop.priceTable = { price = { ["Base.PropaneTank"] = 665, ["Mod.Turret"] = 30000, ["PokemonTCG.PackBS"] = 335, ["Mod.Box"] = 100, ["Mod.Piece"] = 11, ["Mod.BrokenGlass"] = 13, ["Mod.ArmourA"] = 90, ["Mod.ArmourB"] = 90,
         [cards[1]] = 4, [cards[2]] = 4, [cards[3]] = 310 },
     cap = { ["Mod.Turret"] = 4400, ["Mod.ArmourA"] = 0 }, car = { ["Base.Car"] = 18000 }, byCategory = { Weapon = 195 } }
 assert(loadfile("mods/MyZombieTweaks/common/media/lua/shared/MZTZamazonPrices.lua"))()
+PTCGVendingData = { precio = { BS = 30 } }
 for _, f in ipairs(boot) do f() end
+eq(PTCGVendingData.precio.BS, 335, "card machine follows the shop")
 eq(Z.itemDisplayCategory("WepFire"), "Weapon", "renamed category")
 eq(Z.itemDisplayCategory("PokemonCard"), "PokemonCard", "unknown category kept")
 

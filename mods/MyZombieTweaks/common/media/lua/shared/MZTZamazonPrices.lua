@@ -150,6 +150,14 @@ function MZTShop.installPrices()
     local Z, T = Zamazon, MZTShop.priceTable
     if MZTShop.pricesInstalled or not (Z and Z.refreshEntryPrice and T) then return end
     MZTShop.pricesInstalled = true
+    -- the card machines sold packs for $20-30: cheaper than what the shop pays for the cards inside
+    local vending = PTCGVendingData and PTCGVendingData.precio
+    if vending then
+        for ft, listed in pairs(T.price) do
+            local set = string.match(ft, "^PokemonTCG%.Pack(%w+)$")
+            if set then vending[set] = listed end
+        end
+    end
     Z.FlatPrice = Z.FlatPrice or {}
 
     local function scaled(n) return math.floor(n * Z.sb("PriceMultiplier", 100) / 100 + 0.5) end
