@@ -1,0 +1,51 @@
+-- A batch sale uses one daily scanner use per kind of item, and nothing else changes.
+local function eq(a, b, msg) if a ~= b then error("ASSERTION FAILED: " .. msg .. " (" .. tostring(a) .. " ~= " .. tostring(b) .. ")") end end
+
+function isClient() return false end
+Events = setmetatable({}, { __index = function() return { Add = function() end } end })
+
+local used, sold, replies, fail = 0, 0, {}, false
+local S
+S = {
+    handlers = { sellBatch = function(p, a)
+        if fail then error("boom") end
+        sold = sold + #a.items
+        S.dailyCount(p, a.tier)
+    end },
+    dailyLeft = function(_, tier) if tier == "basic" then return 10 - used end end,
+    dailyCount = function(_, tier) if tier == "basic" then used = used + 1 end end,
+    reply = function(_, _, _, ok, code) table.insert(replies, { ok = ok, code = code }) end,
+}
+Zamazon = { Srv = S }
+local count = S.dailyCount
+
+assert(loadfile("mods/MyZombieTweaks/common/media/lua/server/MZTZamazonSellSlots.lua"))()
+MZTShop.limitSellSlots()
+MZTShop.limitSellSlots()
+
+local function items(n) local t = {} for i = 1, n do t[i] = {} end return t end
+S.handlers.sellBatch({}, { tier = "basic", items = items(4) })
+eq(used, 4, "one use per kind")
+S.handlers.sellBatch({}, { tier = "basic", items = items(7) })
+eq(used, 4, "refused sale costs nothing")
+eq(sold, 4, "refused sale sells nothing")
+eq(replies[1].code, "daily", "reason given")
+S.handlers.sellBatch({}, { tier = "basic", items = items(6) })
+eq(used, 10, "all slots used")
+S.handlers.sellBatch({}, { tier = "prime", items = items(50) })
+eq(sold, 60, "other scanners have no limit")
+used, fail = 0, true
+eq(pcall(S.handlers.sellBatch, {}, { tier = "basic", items = items(1) }), false, "errors still surface")
+eq(S.dailyCount, count, "counter restored after an error")
+
+-- a new day tells every online player about the restored uses, once
+local day, told = 1, 0
+function getGameTime() return { getDay = function() return day end } end
+function isServer() return true end
+function getOnlinePlayers() return { size = function() return 2 end, get = function() return {} end } end
+S.sendDaily = function() told = told + 1 end
+MZTShop.newDay(); MZTShop.newDay()
+eq(told, 2, "once per player")
+day = 2; MZTShop.newDay()
+eq(told, 4, "again on the next day")
+print("OK zamazon_sell_slots")

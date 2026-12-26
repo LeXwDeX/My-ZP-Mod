@@ -21,6 +21,11 @@ function Base:removeFromUIManager() end
 function Base:setVisible(v) self.visible = v end
 function Base:getIsVisible() return self.visible end
 function Base:setHeight(h) self.height = h end
+function Base:setWidth(w) self.width = w end
+function Base:setX(x) self.x = x end
+function Base:setY(y) self.y = y end
+function Base:setAlwaysOnTop() end
+function Base:getMouseY() return 0 end
 function Base:setDisplayBackground() end
 function Base:getMouseX() return 0 end
 function Base:isMouseOver() return false end
@@ -39,6 +44,9 @@ end
 ISTextEntryBox = class(Base, "ISTextEntryBox")
 function ISTextEntryBox:new(t, x, y, w, h) local o = Base.new(self, x, y, w, h); o.value = t; return o end
 function ISTextEntryBox:getInternalText() return self.value end
+function ISTextEntryBox:getText() return self.value end
+function ISTextEntryBox:unfocus() end
+function ISTextEntryBox:focus() end
 function ISTextEntryBox:setText(t) self.value = t end
 function ISTextEntryBox:isFocused() return false end
 NIVirtualScrollView = class(Base, "NIVirtualScrollView")
@@ -56,7 +64,14 @@ function getTexture() return {} end
 function getTextManager() return { getFontHeight = function() return 38 end, MeasureStringX = function(_, _, s) return #s * 10 end } end
 function getCore() return { getScreenWidth = function() return 3840 end, getScreenHeight = function() return 2019 end } end
 UIFont = { Small = 1, Medium = 2 }
-Events = { OnGameStart = { Add = function() end } }
+Events = setmetatable({}, { __index = function() return { Add = function() end } end })
+local mouse = { x = 0, y = 0, down = false }
+function getMouseX() return mouse.x end
+function getMouseY() return mouse.y end
+function isMouseButtonDown() return mouse.down end
+local shift = false
+function isShiftKeyDown() return shift end
+function sendClientCommand() end
 
 local function list(t) return { size = function() return #t end, get = function(_, i) return t[i + 1] end } end
 local function item(id, ft, extra)
@@ -64,19 +79,23 @@ local function item(id, ft, extra)
         getTex = function() return {} end, keep = extra }
 end
 local nails1, nails2, fav = item(1, "Base.Nails"), item(2, "Base.Nails"), item(3, "Base.Nails", true)
+local pens, forks = item(4, "Base.Pen"), item(5, "Base.Fork")
 local inventory = { nails1, nails2, fav }
 local player = { getInventory = function() return { getItems = function() return list(inventory) end } end }
 function getPlayer() return player end
 
 local requests, toasts = {}, {}
+local usesLeft = nil
 local entry = { fullType = "Base.Nails", price = 8 }
 Zamazon = {
     refined = true, CATEGORY_LIST = { { id = "tools" } }, CAT_VEHICLES = "cars",
-    Catalog = { tools = { entry } }, CatalogByType = { ["Base.Nails"] = entry },
+    Catalog = { tools = { entry } }, CatalogByType = { ["Base.Nails"] = entry, ["Base.Pen"] = { fullType = "Base.Pen", price = 40 },
+        ["Base.Fork"] = { fullType = "Base.Fork", price = 20 } },
     getVehicles = function() return {} end, isHiddenType = function() return false end,
     originalHidden = function() return false end, isHiddenCar = function() return false end,
     shownUnit = function(c) return c.price end, maxQty = function() return 10 end, maxSellQty = function() return 200 end,
-    playerMoney = function() return 500 end, getScannerUsesLeft = function() return nil end,
+    playerMoney = function() return 500 end, getScannerUsesLeft = function() return usesLeft end, sb = function(_, d) return d end,
+    bestScannerTier = function() return nil end,
     itemSellableShop = function(i) return not i.keep end, itemKey = function(i) return i.ft end,
     itemBroken = function() return false end, clientSubbed = function() return false end,
     buyKey = function() return "k" end, ecoKey = function() return "e" end, silentSend = function() return false end,
@@ -84,7 +103,8 @@ Zamazon = {
     request = function(op, args, cb) table.insert(requests, { op = op, args = args, cb = cb }) end,
 }
 ZamazonUI = { CATEGORY_NAMES = { "Tools" }, cleanName = function(n) return n end, itemIcon = function() return {} end,
-    getSellPrice = function(p) return p / 4 end, drawIcon = function() end }
+    getSellPrice = function(p) return p / 4 end, drawIcon = function() end,
+    cardForType = function(ft) return { name = "Nails", fullType = ft, price = 8, icon = {} } end }
 local originalOpened
 ZamazonWindow = { open = function(t) originalOpened = t end, cardFee = function() return 0 end,
     cardDanger = function() return 0 end }
@@ -94,6 +114,10 @@ ISInventoryPane = { getActualItems = function(t) return t end }
 local long = string.rep("ab ", 40)
 
 assert(loadfile("mods/MyZombieTweaks/common/media/lua/client/MZTZamazonShop.lua"))()
+assert(loadfile("mods/MyZombieTweaks/common/media/lua/client/MZTZamazonPages.lua"))()
+assert(loadfile("mods/MyZombieTweaks/common/media/lua/client/MZTZamazonPopups.lua"))()
+assert(loadfile("mods/MyZombieTweaks/common/media/lua/client/MZTZamazonMachines.lua"))()
+MZTShop.installIcons = nil
 assert(MZTShop.install(), "installs over the original window")
 
 local w = Zamazon.openWindow("prime")
@@ -107,16 +131,16 @@ eq(#w.buyList.cards, 0, "search filters")
 w.search.value = "nail"; w:update()
 eq(#w.buyList.cards, 1, "search finds")
 
-w:select(w.buyList.cards[1])
+w:pick(w.buyList.cards[1])
 w:addQuantity(10)
 eq(w.quantity, 10, "quantity capped")
 w:prerender()
-w:onBuy()
+w:act(1)
 eq(#requests, 0, "first click only asks")
-w:onBuy()
+w:act(1)
 eq(#requests, 0, "a double click does not confirm")
 clock = clock + 500
-w:onBuy()
+w:act(1)
 eq(requests[1].op, "buy", "second click buys")
 eq(requests[1].args.qty, 10, "bought quantity")
 
@@ -130,18 +154,23 @@ eq(#toasts, 1, "refusal is reported")
 ISMouseDrag.dragging = { nails1 }
 w:tryDrop()
 eq(w.sellPieces, 1, "same item is not counted twice")
-w:basketAdd(w.ownedList.cards[1])
-eq(w.sellPieces, 2, "click adds one more")
+w:basketAdd(w.ownedList.cards[1], 1)
+eq(w.sellPieces, 2, "right click adds one more")
 eq(w.sellTotal, 4, "sell value")
+w:basketRemove(w.basketList.cards[1], true)
+eq(w.sellPieces, 1, "right click removes one")
 w:basketRemove(w.basketList.cards[1])
-eq(w.sellPieces, 1, "click removes one")
+eq(w.sellPieces, 0, "click removes the stack")
+w:basketAdd(w.ownedList.cards[1])
+eq(w.sellPieces, 2, "click adds the stack")
+w:basketRemove(w.basketList.cards[1])
+w:basketAdd(w.ownedList.cards[1], 1)
+eq(w.sellPieces, 1, "typed amount")
 w:addAll()
 eq(w.sellPieces, 2, "add all")
 w:prerender(); w:render()
 w:onSell()
-eq(#requests, 1, "selling asks first")
-clock = clock + 500
-w:onSell()
+eq(#requests, 2, "an unlimited scanner sells on the first click")
 w:onSell(); clock = clock + 500; w:onSell()
 eq(#requests, 2, "one sale in flight")
 eq(requests[2].op, "sellBatch", "sell request")
@@ -151,7 +180,104 @@ requests[2].cb({ ok = true })
 w:refreshSell()
 eq(w.sellPieces, 0, "basket cleared after the sale")
 
-w:openOriginal()
-eq(originalOpened, "prime", "original interface still reachable")
-eq(ZamazonWindow.instance, nil, "plain window released")
+-- search on the sell page
+inventory = { nails1, nails2, pens, forks }
+w.sellSearch.value = "pen"; clock = clock + 10; w:update()
+eq(#w.ownedList.cards, 1, "sell search filters")
+w:addAll()
+eq(w.slotsUsed, 1, "add all takes only what the search shows")
+w.sellSearch.value = ""; w:update()
+w.sellCategory = "food"; w:refreshSell()
+eq(#w.ownedList.cards, 0, "category filter")
+w.sellCategory = nil
+w.sellSearch.value = ""; w:update()
+
+-- an unlimited scanner sells every kind in the queue with one click
+w:addAll()
+eq(w.slotsUsed, 3, "whole queue")
+w:onSell()
+eq(#requests[3].args.items, 3, "all kinds in one request")
+requests[3].cb({ ok = false })
+eq(w.pending, nil, "ready again")
+table.remove(requests, 3)
+w.basket, w.seq = {}, 0
+w:basketAdd({ group = w.groups["Base.Pen"] })
+
+-- slots: two uses left today, three kinds in the basket
+usesLeft = 2
+w:addAll()
+eq(w.slotsUsed, 3, "three slots filled")
+eq(w.slotsMax, 2, "two usable")
+eq(w.slotsDaily, 10, "ten a day")
+assert(w.basketList.cards[3].over and not w.basketList.cards[2].over, "third slot masked")
+eq(w.basketList.cards[1].fullType, "Base.Pen", "first come, first served")
+eq(w.basketList.cards[2].fullType, "Base.Fork", "then the most valuable")
+eq(w.sellTotal, 15, "masked slot not counted")
+clock = clock + 5000
+w:prerender(); w:render()
+w:onSell()
+eq(#requests, 2, "limited uses ask first")
+clock = clock + 500; w:onSell()
+eq(#requests[3].args.items, 2, "masked slot not sold")
+inventory = { nails1, nails2 }
+requests[3].cb({ ok = true })
+w:refreshSell()
+eq(w.slotsUsed, 1, "masked stack stays")
+usesLeft = 0; w:refreshSell()
+clock = clock + 5000; w:onSell(); clock = clock + 500; w:onSell()
+eq(#requests, 3, "nothing to sell without uses")
+usesLeft = nil
+
+-- dragging a stack across, and back
+w:basketRemove(w.basketList.cards[1])
+eq(w.slotsUsed, 0, "empty again")
+local function drag(card, from, to)
+    mouse.x, mouse.y, mouse.down = from.x + 5, from.y + 5, true
+    w.press = { card = card, grid = from.list, x = mouse.x, y = mouse.y }
+    mouse.x, mouse.y = to.x + 20, to.y + 20
+    w:trackDrag(); w:render()
+    mouse.down = false
+    w:trackDrag()
+end
+local left, right = w.ownedList.box, w.basketList.box
+drag(w.ownedList.cards[1], { x = left.x, y = left.y, list = w.ownedList }, right)
+eq(w.sellPieces, 2, "dragged into the slots")
+drag(w.basketList.cards[1], { x = right.x, y = right.y, list = w.basketList }, left)
+eq(w.sellPieces, 0, "dragged back out")
+
+-- a new market event refreshes the prices on the cards
+local moment = "a"
+Zamazon.ecoMoment, Zamazon.saleMoment = function() return moment end, function() return "" end
+w:setTab("buy"); clock = clock + 5000; w:update(); w:update()
+entry.price, moment = 9, "b"; clock = clock + 5000; w:update(); w:update()
+eq(w.buyList.cards[1].right, "$9", "event price shown")
+
+-- weekly car: a paint chosen for the old car is dropped when the car changes
+local paints = { { skinIndex = 1 }, { skinIndex = 2 }, { skinIndex = 3 } }
+Zamazon.weeklyPct, Zamazon.offerNeedsSub = function() return 10 end, function() return false end
+getGameTime = function() return { getWorldAgeHours = function() return 1 end } end
+Zamazon.getVehicle = function(v) return v end
+local offered = "A"
+ZamazonVehicleCards = { buildOne = function() return { fullType = offered, name = offered, price = 5, isVehicle = true,
+    variants = offered == "A" and paints or { paints[1] } } end }
+Zamazon.clientOffer = { car = { vehicle = "x" }, endsH = 100 }
+w.offerSkin = nil
+local function car() return MZTShop.pages.offer.cards(w, "")[1] end
+car(); w.offerSkin = 3
+eq(car().skinIndex, 3, "chosen paint")
+offered = "B"
+eq(car().skinIndex, 1, "new car, first paint")
+
+-- a danger surcharge asks even with confirmations off
+Zamazon.isConfirmOn = function() return false end
+eq(MZTShop.buyDetail(w, w.buyList.cards[1]).buttons[1].confirm, nil, "no question")
+ZamazonWindow.cardDanger = function() return 5 end
+assert(MZTShop.buyDetail(w, w.buyList.cards[1]).buttons[1].confirm, "surcharge asks")
+
+local dialog = MZTShop.dialog({ title = "t", lines = { { "a" } }, buttons = { { label = "ok" } } })
+dialog:prerender()
+
+w:close()
+eq(ZamazonWindow.instance, nil, "window released")
+eq(originalOpened, nil, "the original interface never opens")
 print("OK zamazon_shop")
