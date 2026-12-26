@@ -249,7 +249,7 @@ mods/MyZombieTweaks/
   common/media/lua/
     client/
       MZTVehicleItemTransferFix.lua   # 车辆菜单搬运与 YAII 只搬一次，避免动作被跳过
-      MZTSixthSenseRange.lua          # 第六感感知范围 16 格改为 8 格
+      MZTSixthSenseRange.lua          # 第六感感知范围 16 格改为 6 格，只感知本层
       TimeScaleStats.lua              # 客户端参数接收 + 食物治疗计时器
       TimeScaleInventoryFix.lua       # 背包/容器重同步
       TimeScaleLiteratureFix.lua      # 杂志/书籍/漫画名

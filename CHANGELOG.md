@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.57（2026-12-26）
+
+- 调整：第六感（工坊 2863908612）的感知范围从 8 格缩短到 6 格（`client/MZTSixthSenseRange.lua`），并且只感知角色所在的这一层（之前上下各 1 层也能感知）。测试：`tests/sixthsense_range.lua`。
+- 版本号随 `mod.info` 提升到 0.3.57。
+
 ## 0.3.56（2026-12-26）
 
 - 调整：第六感（工坊 2863908612）的感知范围从 16 格缩短到 8 格（`client/MZTSixthSenseRange.lua`，新文件）。上游没有范围设置项，扫描范围同步从 17 格降到 8 格。测试：`tests/sixthsense_range.lua`。
