@@ -2086,5 +2086,8 @@
   "IGUI_VehiclePartBlindagemFrente": "前部装甲",
   "IGUI_VehiclePartBlindagemParabrisa": "挡风玻璃装甲",
   "IGUI_VehiclePartBlindagemTraseira": "后部装甲",
-  "IGUI_VehiclePartCatblindagem": "装甲"
+  "IGUI_VehiclePartCatblindagem": "装甲",
+  "IGUI_ItemCat_ZamazonBox": "Zamazon",
+  "IGUI_perks_STOCK": "股票",
+  "IGUI_perks_STOCK_Description": "使用Zamazon扫描器时，降低你的买入价格并提高你的卖出收入（每级1%%）。"
 }
