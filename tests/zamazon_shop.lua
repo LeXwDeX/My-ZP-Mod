@@ -214,6 +214,14 @@ MZTShop.kit.face(el, 0, 0, 53, 53, 1, 1, 1)
 eq(pills, 2, "square buttons keep the square outline")
 NeatTool = nil
 
+-- one way to write money
+local tidy = MZTShop.kit.tidy
+for raw, want in pairs({ ["2 $"] = "$2", ["$2.500"] = "$2,500", ["5.000 $"] = "$5,000", ["a 12396 $ b"] = "a $12,396 b",
+    ["$150,000"] = "$150,000", ["$1.2M"] = "$1.2M", ["$150K"] = "$150K", ["x3 $500"] = "x3 $500", ["-1200 $"] = "-$1,200",
+    ["$1234567."] = "$1,234,567.", ["plain 1.5"] = "plain 1.5", ["每 30 天 5.000 $"] = "每 30 天 $5,000" }) do
+    eq(tidy(raw), want, "money " .. raw)
+end
+
 -- sorting the left column: nails x2 at $2, a pen at $10, a fork at $5
 local function shown(sort)
     MZTShop.sellSort = sort

@@ -160,7 +160,7 @@ P.offer = {
             local base = ZamazonUI.cardForType(f.fullType)
             if base then
                 local m = math.max(1, math.ceil((f.endH - t) * 60))
-                local ends = m >= 60 and zam("ExclFlashEndsHM", tostring(math.floor(m / 60)), tostring(m % 60)) or zam("ExclFlashEndsM", tostring(m))
+                local ends = m >= 60 and text("EndsHM", tostring(math.floor(m / 60)), tostring(m % 60)) or zam("ExclFlashEndsM", tostring(m))
                 add(base, "flash", Zamazon.flashPct(), f.left or 0, { { zam("ExclFlashTag"), COLOR.red }, { ends, COLOR.dim } })
             end
         end

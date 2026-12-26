@@ -31,7 +31,50 @@ local function zam(key, ...) return getText("UI_Zamazon_" .. key, ...) end
 local function fontH(font) return getTextManager():getFontHeight(font or UIFont.Small) end
 local function textW(s, font) return getTextManager():MeasureStringX(font or UIFont.Small, s) end
 
+-- one way to write money (whole dollars only): the mod's texts mix "2.500 $", "$2.500", "150000 $" and "$150,000"
+local function grouped(digits)
+    digits = string.gsub(digits, "[.,]", "")
+    local head = #digits % 3
+    local out = string.sub(digits, 1, head)
+    for i = head + 1, #digits, 3 do out = out .. (out ~= "" and "," or "") .. string.sub(digits, i, i + 2) end
+    return out
+end
+local tidied, tidiedCount = {}, 0
+local function tidy(s)
+    if type(s) ~= "string" or not string.find(s, "$", 1, true) then return s end
+    local known = tidied[s]
+    if known then return known end
+    local raw = s
+    -- no gsub with a function: the game's Lua handles its captures and nil results differently
+    local out, at = "", 1
+    while true do
+        local a, b, n = string.find(s, "(%d[%d.,]*) ?%$", at)
+        if not a then break end
+        local after = string.sub(s, b + 1, b + 1)
+        if string.find(after, "^%d") then
+            out = out .. string.sub(s, at, b)
+        else
+            out = out .. string.sub(s, at, a - 1) .. "$" .. grouped(n)
+        end
+        at = b + 1
+    end
+    s, out, at = out .. string.sub(s, at), "", 1
+    while true do
+        local a, b, n = string.find(s, "%$(%d[%d.,]*)", at)
+        if not a then break end
+        local body, rest = string.match(n, "^(.-)([.,]*)$")
+        -- "$1.2M" is a shortened figure, not a grouped one
+        if string.find(body, "^%d+$") or string.find(body, "^%d%d?%d?[.,]%d%d%d") then n = grouped(body) .. rest end
+        out, at = out .. string.sub(s, at, a - 1) .. "$" .. n, b + 1
+    end
+    out = out .. string.sub(s, at)
+    if tidiedCount > 600 then tidied, tidiedCount = {}, 0 end
+    tidied[raw], tidiedCount = out, tidiedCount + 1
+    return out
+end
+
 local function fit(s, width, font)
+    s = tidy(s)
     if NeatTool and NeatTool.truncateText then return NeatTool.truncateText(s, width, font or UIFont.Small, "...") end
     return s
 end
@@ -185,7 +228,7 @@ end
 
 local wrapped, wrappedCount = {}, 0
 local function wrap(s, width, maxLines, font)
-    s = tostring(s or "")
+    s = tidy(tostring(s or ""))
     local key = tostring(font) .. "|" .. math.floor(width) .. "|" .. maxLines .. "|" .. s
     if not wrapped[key] then
         if wrappedCount > 600 then wrapped, wrappedCount = {}, 0 end
@@ -783,7 +826,7 @@ function M.payOptions(w, buttons, q)
             local function choose(_, key) w.coupon, w.detailAt = key, nil end
             menu:addOption(zam("CouponNone"), nil, choose, nil)
             for _, g in ipairs(q.options) do
-                menu:addOption(Zamazon.couponShort(g.ft, g.cat) .. " x" .. g.count .. "  -$" .. g.save, nil, choose,
+                menu:addOption(tidy(Zamazon.couponShort(g.ft, g.cat) .. " x" .. g.count .. "  -$" .. g.save), nil, choose,
                     g.ft .. "|" .. tostring(g.cat))
             end
         end })
@@ -1354,7 +1397,7 @@ function Window:prerender()
     frame(self, 0, 0, self.width, self.height, self.headerH)
     local mh = (self.headerH - fontH(UIFont.Medium)) / 2
     self:drawText(text("Title"), pad * 2, mh, COLOR.white[1], COLOR.white[2], COLOR.white[3], 1, UIFont.Medium)
-    local money = text("Money", tostring(self.money or 0))
+    local money = tidy(text("Money", tostring(self.money or 0)))
     local left = Zamazon.getScannerUsesLeft(getPlayer(), self.tier)
     if left then money = text("Uses", tostring(left), tostring(M.minutesToReset())) .. "    " .. money end
     local room = self.closeButton.x - pad * 4 - textW(text("Title"), UIFont.Medium)
@@ -1399,7 +1442,7 @@ function Window:prerender()
     local confirming = self.sellAt and now() - self.sellAt <= CONFIRM_MS
     self.sellButton.label = confirming and text("ConfirmSell", tostring(self.sellTotal or 0)) or text("SellNow")
     self.sellButton.off = used == 0 or limit == 0
-    local foot = text("SellTotal", tostring(self.sellPieces or 0), tostring(self.sellTotal or 0))
+    local foot = used == 0 and text("SellHint") or text("SellTotal", tostring(self.sellPieces or 0), tostring(self.sellTotal or 0))
     if used > limit then foot = foot .. "    " .. text("OverCount", tostring(used - limit)) end
     self:drawText(fit(foot, self.addAllButton.x - pad * 2), pad, footY, COLOR.green[1], COLOR.green[2], COLOR.green[3], 1, UIFont.Small)
 end
@@ -1426,7 +1469,7 @@ function Window:render()
         local size = math.floor(fontH() * 2.2)
         local x, y = self:getMouseX() + 12, self:getMouseY() + 12
         drawItem(self, self.dragCard, x, y, size, 0.9)
-        self:drawText(self.dragCard.name, x + size + 6, y + (size - fontH()) / 2, 1, 1, 1, 1, UIFont.Small)
+        self:drawText(tidy(self.dragCard.name), x + size + 6, y + (size - fontH()) / 2, 1, 1, 1, 1, UIFont.Small)
     end
 end
 
@@ -1459,7 +1502,7 @@ function Window:close()
 end
 
 --================================ install ======================================--
-M.kit = { now = now, text = text, zam = zam, fontH = fontH, textW = textW, fit = fit, nine = nine, face = face, wrap = wrap,
+M.kit = { now = now, text = text, zam = zam, fontH = fontH, textW = textW, fit = fit, tidy = tidy, nine = nine, face = face, wrap = wrap,
     slot = slot, drawItem = drawItem, inBox = inBox, matches = matches, newButton = newButton, COLOR = COLOR, FILL = FILL,
     frame = frame, card = card, styleEntry = styleEntry }
 

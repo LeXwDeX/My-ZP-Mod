@@ -34,9 +34,16 @@ local function enlarge(class, w, h, extra)
     end
 end
 
+-- the machines' blue and cyan inks and lines become greys of the same brightness, like the other windows
+local function neutral(c)
+    if c[3] - c[1] < 0.08 or c[3] < c[2] - 0.1 then return c end
+    local g = c[1] * 0.3 + c[2] * 0.6 + c[3] * 0.1
+    return { g, g, g }
+end
+
 -- dark ink was meant for light artwork; on dark panels it has to be light
 local function ink(c)
-    if c[1] * 0.3 + c[2] * 0.6 + c[3] * 0.1 >= 0.35 then return c end
+    if c[1] * 0.3 + c[2] * 0.6 + c[3] * 0.1 >= 0.35 then return neutral(c) end
     -- the machines' own "switched off" ink
     if math.abs(c[1] - 30 / 255) < 0.01 and math.abs(c[2] - 40 / 255) < 0.01 then return GREY end
     return WHITE
@@ -44,7 +51,7 @@ end
 
 -- text with its height in design units; shrinks to 60 % and then cuts to fit maxW. Returns the width
 local function write(win, s, x, cy, align, px, col, maxW, a)
-    s = tostring(s or "")
+    s = K.tidy(tostring(s or ""))
     if s == "" then return 0 end
     local k, font = win.s, UIFont.Medium
     local zoom = px * k / fontH(font)
@@ -223,6 +230,8 @@ local function installSlot()
     local S = ZamazonSlotWindow
     S.img = slotImage
     S.lab = function(win, key, x, cy, align, col, maxW, a, k)
+        -- there was a picture above this label; without it the label sits in the middle of its button
+        if key == "Spin" then cy = win.mode == "object" and 486 or 424 end
         return write(win, labelText(key), x, cy, align, (LABEL_PX[key] or 17) * (k or 1), col, maxW, a)
     end
     S.labW = function(win, key)
@@ -254,7 +263,8 @@ local function installBonus()
             local k = win.s
             K.frame(win, P * k, P * k, LY.bonus.w * k, LY.bonus.h * k, 0)
             box(win, P + 56, P + 20, 128, 128)
-            write(win, "X", P + LY.bonus.w - 18, P + 18, "c", 20, WHITE)
+            face(win, P + LY.bonus.w - 32, P + 4, 28, 28, RED)
+            write(win, "X", P + LY.bonus.w - 18, P + 18, "c", 18, WHITE)
         elseif string.find(name, "^bonus_choose") then
             face(win, x + 20, y + 20, 210, 48, name == "bonus_choose_on" and GREEN or OFF)
         else
@@ -280,7 +290,7 @@ local PIECES = {
     buy_on = { 222, 60, "face", GREEN }, buy_off = { 222, 60, "face", OFF }, collect_on = { 222, 44, "face", GREEN },
     collect_off = { 222, 44, "face", OFF }, close = { 254, 44, "face", RED }, cancel = { 122, 44, "face", RED }, stop = { 80, 30, "face", RED },
     allbtn = { 86, 40, "face", IDLE }, back = { 264, 44, "face", IDLE }, key_up = { 68, 40, "face", IDLE }, key_down = { 68, 40, "face", ACCENT },
-    qbtn = { 68, 40, "face", IDLE }, xbtn = { 28, 26, "face", RED }, artitle = { 254, 62, "face", IDLE },
+    qbtn = { 68, 40, "face", IDLE }, xbtn = { 28, 26, "face", RED }, artitle = { 254, 62, "box" },
     arled = { 100, 40, "box" }, pricebox = { 120, 26, "box" }, pricebox_edit = { 126, 32, "border", ACCENT }, sel = { 126, 155, "border", ACCENT },
     tag = { 86, 18, "rect", { 0.2, 0.2, 0.21 } }, sticker = { 38, 19, "rect", { 0.45, 0.28, 0.08 } }, floortag = { 52, 16, "rect", { 0.35, 0.22, 0.06 } },
     pill_sale = { 92, 24, "rect", { 0.15, 0.4, 0.18 } }, pill_nosale = { 92, 24, "rect", { 0.25, 0.25, 0.26 } },
@@ -348,8 +358,16 @@ local function installVending()
         if p then rect(win, p[1] + 1, p[2] + 1, p[3] - 2, p[4] - 2, WHITE, 0.14) end
     end
     W.text = function(win, style, s, x, y, align, c, va, maxW, a)
-        local px = (tonumber(string.match(style, "%d+")) or 14) * 1.15
-        return write(win, s, x, va == "a" and y + px / 2 or y, align, px, { c[1] / 255, c[2] / 255, c[3] / 255 }, maxW, a)
+        local size = tonumber(string.match(style, "%d+")) or 14
+        local px = size * 1.15
+        -- the hint under the shelves was written below the middle of its tray
+        if align == "c" and LY.bottom and y == LY.bottom.trayTextY then y = 620 end
+        return write(win, s, x, va == "a" and y + size / 2 or y, align, px, { c[1] / 255, c[2] / 255, c[3] / 255 }, maxW, a)
+    end
+    -- rows and lines were tinted per machine model; the capacity bar becomes the accent on all of them
+    W.rect = function(win, x, y, w, h, c, a)
+        local col = { c[1] / 255, c[2] / 255, c[3] / 255 }
+        rect(win, x, y, w, h, win.col and c == win.col.capFill and ACCENT or neutral(col), a)
     end
     -- hovering an item shows the full name in the game's tooltip, so long names are cut here
     W.ledText = function(win, style, s, x, y, maxW, c) return win:text(style, s, x, y, "l", c, "a", maxW) end
