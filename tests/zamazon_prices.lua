@@ -1,0 +1,134 @@
+-- The listed prices replace the shop's own, crafted goods are capped, and part-full fuel containers
+-- are worth the empty one.
+local function eq(a, b, msg) if a ~= b then error("ASSERTION FAILED: " .. msg .. " (" .. tostring(a) .. " ~= " .. tostring(b) .. ")") end end
+local function round(n) return math.floor(n + 0.5) end
+
+local boot = {}
+Events = { OnGameBoot = { Add = function(f) table.insert(boot, f) end } }
+Fluid = { Petrol = "petrol" }
+local multiplier, manual, manualCar = 100, {}, {}
+local function entry(ft, dc, extra)
+    local e = { fullType = ft, displayCategory = dc, categoryId = 1, price = 500 }
+    for k, v in pairs(extra or {}) do e[k] = v end
+    return e
+end
+local cards = { "Mod.CardCommon", "Mod.CardCommon2", "Mod.CardRare" }
+local list = { entry("Base.PropaneTank", "Material"), entry("Mod.Turret", "Weapon"), entry("Mod.New", "WepFire"),
+    entry("Mod.Gift", "Junk", { original = true, basePrice = 77 }), entry("Mod.Box", "Junk"), entry("Mod.Piece", "Junk"),
+    entry("Mod.BrokenGlass", "Junk"), entry("Mod.ArmourA", "Junk"), entry("Mod.ArmourB", "Junk") }
+for _, ft in ipairs(cards) do table.insert(list, entry(ft, "PokemonCard")) end
+local car = { fullName = "Base.Car", basePrice = 1 }
+local Z
+Z = {
+    sb = function(key, default) return key == "PriceMultiplier" and multiplier or default end,
+    itemDisplayCategory = function(s) return s end,
+    refreshEntryPrice = function(e)
+        e.normalPrice = round(e.basePrice * multiplier / 100)
+        e.price = manual[e.fullType] or e.normalPrice
+    end,
+    refreshVehiclePrice = function(i) i.normalPrice = 1; i.price = manualCar[i.fullName] or 1 end,
+    PackFrom = { ["Mod.Piece"] = { kind = "unit", src = "Mod.Box", n = 10 } },
+    manualPrice = function(ft) return manual[ft] end,
+    manualCarPrice = function(name) return manualCar[name] end,
+    manualFinal = function(n) return n end,
+    isBrokenEntry = function(e) return e.fullType:find("Broken") ~= nil end,
+    orderItemOk = function() return true end,
+    refreshPackPrices = function()
+        for ft, link in pairs(Z.PackFrom) do Z.CatalogByType[ft].price = Z.CatalogByType[link.src].price / link.n end
+    end,
+    sellRatio = function() return 0.25 end,
+    sellUnit = function(price) return round(price * 0.38) end,
+    payPrice = function(e) return e.price end,
+    sameCatalogEntry = function() return true end,
+    itemKey = function(i) return i.ft end,
+    Catalog = {}, refineBegin = function() end,
+    -- the shop merges the three cards into the first one
+    refineStep = function()
+        for _, ft in ipairs(cards) do Z.CatalogByType[ft] = Z.CatalogByType[cards[1]] end
+        Z.Catalog[1] = { Z.CatalogByType[cards[1]] }
+        Z.refined = true
+        return true
+    end,
+    Furn = { install = function() setmetatable(Z.CatalogByType, { __index = function(_, k) if k == "ZF:x" then return "sofa" end end }) end },
+}
+Z.refreshAllPrices = function()
+    for _, e in ipairs(list) do if not Z.isBrokenEntry(e) then Z.refreshEntryPrice(e) end end
+    Z.refreshVehiclePrice(car)
+    Z.refreshPackPrices()
+end
+Zamazon = Z
+
+assert(loadfile("mods/MyZombieTweaks/common/media/lua/shared/MZTZamazonPriceTable.lua"))()
+assert(next(MZTShop.priceTable.price), "the generated table loads")
+for ft, cap in pairs(MZTShop.priceTable.cap) do assert(cap < MZTShop.priceTable.price[ft], "cap under price: " .. ft) end
+for name in pairs(MZTShop.priceTable.car) do assert(name:find("^%w+%.%w"), "full vehicle name: " .. name) end
+MZTShop.priceTable = { price = { ["Base.PropaneTank"] = 665, ["Mod.Turret"] = 30000, ["Mod.Box"] = 100, ["Mod.Piece"] = 11, ["Mod.BrokenGlass"] = 13, ["Mod.ArmourA"] = 90, ["Mod.ArmourB"] = 90,
+        [cards[1]] = 4, [cards[2]] = 4, [cards[3]] = 310 },
+    cap = { ["Mod.Turret"] = 4400, ["Mod.ArmourA"] = 0 }, car = { ["Base.Car"] = 18000 }, byCategory = { Weapon = 195 } }
+assert(loadfile("mods/MyZombieTweaks/common/media/lua/shared/MZTZamazonPrices.lua"))()
+for _, f in ipairs(boot) do f() end
+eq(Z.itemDisplayCategory("WepFire"), "Weapon", "renamed category")
+eq(Z.itemDisplayCategory("PokemonCard"), "PokemonCard", "unknown category kept")
+
+-- what the shop does at boot
+Z.CatalogByType = {}
+for _, e in ipairs(list) do e.displayCategory = Z.itemDisplayCategory(e.displayCategory); Z.CatalogByType[e.fullType] = e end
+Z.Furn.install()
+Z.refreshAllPrices()
+local by = Z.CatalogByType
+eq(by["Base.PropaneTank"].price, 665, "listed price")
+eq(by["Mod.New"].price, 195, "new item: middle price of its category")
+eq(by["Mod.Gift"].price, 77, "the shop's own goods keep their price")
+eq(by["Mod.Piece"].price, 11, "loose piece has its own price")
+eq(car.price, 18000, "car")
+eq(by["Mod.BrokenGlass"].price, 13, "broken goods get the listed price too")
+manual["Mod.Box"], manualCar["Base.Car"] = 50, 999
+Z.refreshAllPrices()
+eq(by["Mod.Piece"].price, 5, "follows a box priced by hand")
+eq(car.price, 999, "car priced by hand")
+manual, manualCar = {}, {}
+Z.refreshAllPrices()
+
+local function sell(ft) return Z.sellUnit(by[ft].price, false, "prime", 0, false, nil, 0, ft) end
+eq(sell("Mod.Turret"), 4400, "crafted goods capped")
+eq(sell("Base.PropaneTank"), 253, "others not")
+eq(sell("Mod.ArmourA"), 1, "never below $1")
+eq(Z.payPrice(by["Mod.Turret"]), 17600, "bets value it by what it sells for")
+
+-- fuel containers
+local function tank(uses) return { ft = "Base.PropaneTank", getFullType = function(s) return s.ft end, getFluidContainer = function() end,
+    getCurrentUses = function() return uses end, getMaxUses = function() return 5000 end } end
+local function can(ft, full, fluid) return { ft = ft, getFluidContainer = function()
+    return { isFull = function() return full end, contains = function(_, f) return f == fluid end, isMixture = function() return false end }
+end } end
+eq(MZTShop.itemKey(tank(5000)), "Base.PropaneTank", "full tank")
+eq(MZTShop.itemKey(tank(4999)), "Base.PropaneTank#partial", "one use short")
+eq(MZTShop.itemKey(tank(0)), "Base.PropaneTank#partial", "empty tank")
+eq(MZTShop.itemKey(can("Base.PetrolCan", true, "petrol")), "Base.PetrolCan", "full of petrol")
+eq(MZTShop.itemKey(can("Base.PetrolCan", true, "water")), "Base.PetrolCan#partial", "full of water")
+eq(MZTShop.itemKey({ ft = "Mod.Box" }), "Mod.Box", "other items untouched")
+eq(by["Base.PropaneTank#partial"].price, 150, "empty price")
+eq(Z.orderItemOk(tank(4999)), false, "orders want a full one")
+eq(Z.orderItemOk(tank(5000)), true, "full one accepted")
+eq(by["ZF:x"], "sofa", "furniture keys still resolve")
+for ft in pairs(by) do assert(not ft:find("#"), "not listed in the catalogue") end
+eq(Z.itemKey(tank(1)), "Base.PropaneTank", "plain key outside a sale")
+eq(MZTShop.withPartials(function() return Z.itemKey(tank(1)) end), "Base.PropaneTank#partial", "own key during a sale")
+eq(pcall(MZTShop.withPartials, function() error("x") end), false, "errors surface")
+eq(Z.itemKey(tank(1)), "Base.PropaneTank", "restored after an error")
+multiplier = 200
+Z.refreshAllPrices()
+eq(by["Base.PropaneTank#partial"].price, 300, "sandbox multiplier")
+eq(sell("Mod.Turret"), 8800, "sandbox multiplier on the cap")
+multiplier = 100
+Z.refreshAllPrices()
+
+-- items the window shows on one card stay apart when their prices differ
+eq(Z.sameCatalogEntry(cards[1], cards[2]), true, "same price, same product")
+eq(Z.sameCatalogEntry("Mod.ArmourA", "Mod.ArmourB"), false, "same price, different cap")
+eq(Z.sameCatalogEntry(cards[1], cards[3]), false, "a common card is not sold as a rare one")
+Z.refineBegin(); Z.refineStep()
+eq(by[cards[2]].fullType, cards[1], "equal ones merged")
+eq(by[cards[3]].fullType, cards[3], "the rare one is its own card")
+eq(#Z.Catalog[1], 2, "and listed")
+print("OK zamazon_prices")

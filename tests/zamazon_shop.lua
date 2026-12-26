@@ -59,6 +59,8 @@ NinePatchTexture = { getSharedTexture = function() return { render = function() 
 require = function() end
 local clock = 100000
 function getTimestampMs() return clock end
+-- 18:00 on a server whose day lasts 30 real minutes
+function getGameTime() return { getTimeOfDay = function() return 18 end, getMinutesPerDay = function() return 30 end } end
 function getText(k) return k end
 function getTexture() return {} end
 function getTextManager() return { getFontHeight = function() return 38 end, MeasureStringX = function(_, _, s) return #s * 10 end } end
@@ -76,7 +78,8 @@ function sendClientCommand() end
 local function list(t) return { size = function() return #t end, get = function(_, i) return t[i + 1] end } end
 local function item(id, ft, extra)
     return { getID = function() return id end, ft = ft, getDisplayName = function() return ft end,
-        getTex = function() return {} end, keep = extra }
+        getTex = function() return {} end, keep = extra,
+        getConditionMax = function() return 10 end, getCondition = function(self) return self.condition or 10 end }
 end
 local nails1, nails2, fav = item(1, "Base.Nails"), item(2, "Base.Nails"), item(3, "Base.Nails", true)
 local pens, forks = item(4, "Base.Pen"), item(5, "Base.Fork")
@@ -113,6 +116,7 @@ ISMouseDrag = {}
 ISInventoryPane = { getActualItems = function(t) return t end }
 local long = string.rep("ab ", 40)
 
+MZTShop = { itemKey = function(i) return i.ft end, withPartials = function(fn, ...) return fn(...) end }
 assert(loadfile("mods/MyZombieTweaks/common/media/lua/client/MZTZamazonShop.lua"))()
 assert(loadfile("mods/MyZombieTweaks/common/media/lua/client/MZTZamazonPages.lua"))()
 assert(loadfile("mods/MyZombieTweaks/common/media/lua/client/MZTZamazonPopups.lua"))()
@@ -192,6 +196,36 @@ eq(#w.ownedList.cards, 0, "category filter")
 w.sellCategory = nil
 w.sellSearch.value = ""; w:update()
 
+-- sorting the left column: nails x2 at $2, a pen at $10, a fork at $5
+local function shown(sort)
+    MZTShop.sellSort = sort
+    w:refreshSell()
+    local out = {}
+    for i, c in ipairs(w.ownedList.cards) do out[i] = c.fullType:sub(6) end
+    return table.concat(out, " ")
+end
+w.basket = {}
+nails2.condition, forks.condition = 3, 0
+eq(shown("Default"), "Nails Pen Fork", "inventory order")
+eq(shown("Most"), "Nails Pen Fork", "most first")
+eq(shown("Fewest"), "Pen Fork Nails", "fewest first")
+eq(shown("Dearest"), "Pen Fork Nails", "highest price first")
+eq(shown("Cheapest"), "Nails Fork Pen", "lowest price first")
+eq(shown("Damaged"), "Fork Nails Pen", "damaged first")
+eq(w.ownedList.cards[2].right:sub(1, 3), "30%", "worst condition shown")
+w:basketAdd(w.ownedList.cards[2], 1)
+assert(w.basket["Base.Nails"].ids[2], "one piece takes the most damaged")
+w:onSell()
+eq(table.concat(requests[3].args.items[1].ids, ","), "2", "the server is told which piece")
+requests[3].cb({ ok = false })
+table.remove(requests, 3)
+eq(shown("Damaged"), "Fork Nails Pen", "ties keep the inventory order")
+eq(w.ownedList.cards[2].right:sub(1, 1), "$", "only the sound nail is left")
+w.basket = {}
+nails2.condition, forks.condition = nil, nil
+eq(shown("Default"), "Nails Pen Fork", "back to normal")
+eq(MZTShop.minutesToReset(), 8, "real minutes until midnight")
+
 -- an unlimited scanner sells every kind in the queue with one click
 w:addAll()
 eq(w.slotsUsed, 3, "whole queue")
@@ -255,7 +289,8 @@ eq(w.buyList.cards[1].right, "$9", "event price shown")
 -- weekly car: a paint chosen for the old car is dropped when the car changes
 local paints = { { skinIndex = 1 }, { skinIndex = 2 }, { skinIndex = 3 } }
 Zamazon.weeklyPct, Zamazon.offerNeedsSub = function() return 10 end, function() return false end
-getGameTime = function() return { getWorldAgeHours = function() return 1 end } end
+getGameTime = function() return { getWorldAgeHours = function() return 1 end,
+    getTimeOfDay = function() return 18 end, getMinutesPerDay = function() return 30 end } end
 Zamazon.getVehicle = function(v) return v end
 local offered = "A"
 ZamazonVehicleCards = { buildOne = function() return { fullType = offered, name = offered, price = 5, isVehicle = true,

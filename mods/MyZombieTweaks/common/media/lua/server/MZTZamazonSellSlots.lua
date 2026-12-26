@@ -4,15 +4,47 @@ if isClient() then return end
 
 MZTShop = MZTShop or {}
 
+-- a sale may name every piece to sell (ids on each line); the shop itself takes any piece of the type
+local function onlyChosen(items, sell)
+    local ids = {}
+    for _, line in ipairs(type(items) == "table" and items or {}) do
+        if type(line) ~= "table" or type(line.ids) ~= "table" then return sell() end
+        for _, id in pairs(line.ids) do ids[id] = true end
+    end
+    local sellable = Zamazon.itemSellableShop
+    Zamazon.itemSellableShop = function(item, player) return ids[item:getID()] == true and sellable(item, player) end
+    local ok, err = pcall(sell)
+    Zamazon.itemSellableShop = sellable
+    if not ok then error(err, 0) end
+end
+
+-- the shop checks that a stake is full when the bet starts; it could be emptied before the draw
+local function fullStake(handler, player, a)
+    local sellable = Zamazon.itemSellable
+    Zamazon.itemSellable = function(item, p) return not MZTShop.isPartial(item) and sellable(item, p) end
+    local ok, err = pcall(handler, player, a)
+    Zamazon.itemSellable = sellable
+    if not ok then error(err, 0) end
+end
+
 function MZTShop.limitSellSlots()
     local S = Zamazon and Zamazon.Srv
     if MZTShop.slotsLimited or not (S and S.handlers and S.handlers.sellBatch) then return end
     MZTShop.slotsLimited = true
-    local sell, count = S.handlers.sellBatch, S.dailyCount
+    local original, count = S.handlers.sellBatch, S.dailyCount
+    local function sell(player, a)
+        onlyChosen(a.items, function() MZTShop.withPartials(original, player, a) end)
+    end
+    for _, name in ipairs({ "sell", "igBegin" }) do
+        local handler = S.handlers[name]
+        if handler then S.handlers[name] = function(player, a) MZTShop.withPartials(handler, player, a) end end
+    end
+    local bet = S.handlers.igBet
+    if bet then S.handlers.igBet = function(player, a) fullStake(bet, player, a) end end
     S.handlers.sellBatch = function(player, a)
         -- nil: this scanner has no daily limit
         local left = S.dailyLeft(player, a.tier)
-        if not left then return sell(player, a) end
+        if not left then sell(player, a) return end
         local slots = type(a.items) == "table" and #a.items or 0
         if slots > left then return S.reply(player, a.reqId, "sell", false, "daily") end
         S.dailyCount = function(p, tier)
@@ -20,7 +52,7 @@ function MZTShop.limitSellSlots()
         end
         local ok, err = pcall(sell, player, a)
         S.dailyCount = count
-        if not ok then error(err) end
+        if not ok then error(err, 0) end
     end
 end
 

@@ -319,7 +319,7 @@ P.bet = {
             return filtered(ig.cards, query)
         end
         if gambleLock(w) then return {} end
-        local out = ZamazonUI.getInventoryCards("bet")
+        local out = MZTShop.withPartials(ZamazonUI.getInventoryCards, "bet")
         for _, c in ipairs(out) do
             c.id, c.right = c.fullType .. (c.broken and "#broken" or ""), "$" .. tostring(c.price or 0)
         end

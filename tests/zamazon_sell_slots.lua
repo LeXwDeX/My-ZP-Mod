@@ -19,9 +19,17 @@ S = {
 Zamazon = { Srv = S }
 local count = S.dailyCount
 
+MZTShop = { withPartials = function(fn, ...) return fn(...) end, isPartial = function(i) return i.partial end }
 assert(loadfile("mods/MyZombieTweaks/common/media/lua/server/MZTZamazonSellSlots.lua"))()
+local stakes = {}
+Zamazon.itemSellable = function() return true end
+S.handlers.igBet = function() table.insert(stakes, Zamazon.itemSellable({ partial = true })); table.insert(stakes, Zamazon.itemSellable({})) end
 MZTShop.limitSellSlots()
 MZTShop.limitSellSlots()
+S.handlers.igBet({}, {})
+eq(stakes[1], false, "a container emptied after the bet started is refused")
+eq(stakes[2], true, "other stakes pass")
+eq(Zamazon.itemSellable({ partial = true }), true, "check restored after the bet")
 
 local function items(n) local t = {} for i = 1, n do t[i] = {} end return t end
 S.handlers.sellBatch({}, { tier = "basic", items = items(4) })
@@ -37,6 +45,30 @@ eq(sold, 60, "other scanners have no limit")
 used, fail = 0, true
 eq(pcall(S.handlers.sellBatch, {}, { tier = "basic", items = items(1) }), false, "errors still surface")
 eq(S.dailyCount, count, "counter restored after an error")
+
+-- named pieces: only those of that type are offered to the shop, other types are untouched
+fail = false
+Zamazon.itemKey = function(i) return i.ft end
+Zamazon.sameCatalogEntry = function(a, b) return a == b end
+Zamazon.itemBroken = function() return false end
+Zamazon.itemSellableShop = function() return true end
+local plain = Zamazon.itemSellableShop
+local function piece(id, ft) return { ft = ft, getID = function() return id end } end
+local seen
+S.dailyCount = function()
+    seen = {}
+    for _, i in ipairs({ piece(1, "Nails"), piece(2, "Nails"), piece(3, "Pen") }) do
+        if Zamazon.itemSellableShop(i) then table.insert(seen, i:getID()) end
+    end
+end
+S.handlers.sellBatch({}, { tier = "prime", items = { { fullType = "Nails", ids = { 2 } }, { fullType = "Pen", ids = { 3 } } } })
+eq(table.concat(seen, ","), "2,3", "only the named pieces")
+S.handlers.sellBatch({}, { tier = "prime", items = { { fullType = "Nails" }, { fullType = "Pen" } } })
+eq(table.concat(seen, ","), "1,2,3", "no names: any piece")
+eq(Zamazon.itemSellableShop, plain, "check restored")
+fail = true
+eq(pcall(S.handlers.sellBatch, {}, { tier = "prime", items = { { fullType = "Nails", ids = { 2 } } } }), false, "errors still surface")
+eq(Zamazon.itemSellableShop, plain, "check restored after an error")
 
 -- a new day tells every online player about the restored uses, once
 local day, told = 1, 0

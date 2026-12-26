@@ -1,0 +1,284 @@
+-- The server's own price list for the shop (table in MZTZamazonPriceTable.lua).
+-- The shop prices items by display category, but BetterSorting renames those categories, so most of
+-- the catalogue ended up as "junk" at one flat price. Here the renamed categories are translated back
+-- and every item gets its listed price; items without one use the middle price of their category.
+-- Prices set by an admin in the shop and the PriceMultiplier sandbox option keep working.
+MZTShop = MZTShop or {}
+
+-- BetterSorting category -> the game's own category the shop knows. Unlisted ones stay in "junk".
+local ALIAS = {
+    FoodP = "Food",
+    FoodN = "Food",
+    FoodB = "Food",
+    FoodA = "Food",
+    CookIng = "Food",
+    CookIngP = "Food",
+    CookBev = "Food",
+    CookBevP = "Food",
+    ClothBody = "Clothing",
+    ClothHead = "Clothing",
+    ClothLeg = "Clothing",
+    ClothUnder = "Clothing",
+    ClothArm = "Clothing",
+    ClothFeet = "Clothing",
+    ClothAcc = "Accessory",
+    ClothJew = "Accessory",
+    ClothBack = "Bag",
+    ClothBag = "Bag",
+    WepMBluntL = "Weapon",
+    WepMBluntS = "Weapon",
+    WepMAxe = "Weapon",
+    WepMSpear = "Weapon",
+    WepMBladeL = "Weapon",
+    WepMBladeS = "Weapon",
+    WepMelee = "Weapon",
+    WepFire = "Weapon",
+    WepPart = "WeaponPart",
+    WepBomb = "Explosives",
+    WepAmmo = "Ammo",
+    WepAmmoMag = "WeaponMagazine",
+    ToolC = "Tool",
+    ToolG = "Tool",
+    ToolH = "Tool",
+    ToolL = "Tool",
+    ToolF = "Tool",
+    ToolB = "Tool",
+    ToolM = "Tool",
+    ElecI = "Electronics",
+    ElecJ = "Electronics",
+    ElecL = "LightSource",
+    ElecC = "Communications",
+    MedM = "FirstAid",
+    MedT = "FirstAid",
+    MedI = "FirstAid",
+    Drugs = "FirstAid",
+    CraftG = "Material",
+    CraftBlack = "Material",
+    CraftTailor = "Material",
+    CraftCarv = "Material",
+    CraftMas = "Material",
+    Build = "Material",
+    BuildP = "Material",
+    Fuel = "Material",
+    FurnG = "Furniture",
+    FurnD = "Furniture",
+    FurnE = "Furniture",
+    FurnA = "Furniture",
+    FurnP = "Furniture",
+    FurnF = "Furniture",
+    ContH = "Container",
+    ContS = "Container",
+    ContB = "Container",
+    ContL = "Container",
+    CookImp = "Cooking",
+    Clean = "Household",
+    SurFarm = "Gardening",
+    SurFish = "Fishing",
+    SurCamp = "Camping",
+    Survival = "Camping",
+    SurTrap = "Trapping",
+    Mech = "VehicleMaintenance",
+    LitS = "SkillBook",
+    SkillJournal = "SkillBook",
+    LitR = "Literature",
+    LitE = "Literature",
+    LitC = "Literature",
+    LitW = "Literature",
+    MediaV = "Entertainment",
+    MediaA = "Entertainment",
+}
+local UNKNOWN_PRICE = 50
+
+-- fuel containers: anything short of full is worth the empty container. The game has no separate
+-- item for that, so the shop sees such a piece under its own key.
+local PARTIAL = "#partial"
+local EMPTY_PRICE = {
+    ["Base.PropaneTank"] = 150,
+    ["Base.Propane_Refill"] = 40,
+    ["Base.PetrolCan"] = 65,
+    ["Base.JerryCan"] = 140,
+}
+
+-- exactly full: a single missing use already counts as empty
+local function isFull(item)
+    local fluid = item:getFluidContainer()
+    if fluid then return fluid:isFull() and fluid:contains(Fluid.Petrol) and not fluid:isMixture() end
+    return item:getCurrentUses() >= item:getMaxUses()
+end
+
+local function keyWith(plain, item)
+    local key = plain(item)
+    if EMPTY_PRICE[key] and not isFull(item) then return key .. PARTIAL end
+    return key
+end
+function MZTShop.itemKey(item) return keyWith(Zamazon.itemKey, item) end
+function MZTShop.isPartial(item) return EMPTY_PRICE[item:getFullType()] ~= nil and not isFull(item) end
+
+-- runs shop code with the keys above; the vending machines keep using the plain ones
+function MZTShop.withPartials(fn, ...)
+    local Z, plain = Zamazon, Zamazon.itemKey
+    Z.itemKey = function(item) return keyWith(plain, item) end
+    local ok, result = pcall(fn, ...)
+    Z.itemKey = plain
+    if not ok then error(result, 0) end
+    return result
+end
+
+-- the shop resolves furniture keys on demand the same way, so nothing that lists the catalogue sees these
+local function addPartials(Z)
+    local catalog = Z.CatalogByType
+    local meta = getmetatable(catalog)
+    local inherited = meta and meta.__index
+    local entries = {}
+    for ft in pairs(EMPTY_PRICE) do
+        local whole = catalog[ft]
+        if whole then
+            -- "original" keeps it out of bets
+            entries[ft .. PARTIAL] = { fullType = ft .. PARTIAL, displayCategory = whole.displayCategory,
+                categoryId = whole.categoryId, original = true, partial = true, price = 1 }
+        end
+    end
+    MZTShop.partials = entries
+    setmetatable(catalog, { __index = function(t, k)
+        if entries[k] then return entries[k] end
+        if type(inherited) == "function" then return inherited(t, k) end
+        return inherited and inherited[k]
+    end })
+end
+
+function MZTShop.installPrices()
+    local Z, T = Zamazon, MZTShop.priceTable
+    if MZTShop.pricesInstalled or not (Z and Z.refreshEntryPrice and T) then return end
+    MZTShop.pricesInstalled = true
+    Z.FlatPrice = Z.FlatPrice or {}
+
+    local function scaled(n) return math.floor(n * Z.sb("PriceMultiplier", 100) / 100 + 0.5) end
+
+    local category = Z.itemDisplayCategory
+    Z.itemDisplayCategory = function(script)
+        local name = category(script)
+        return ALIAS[name] or name
+    end
+
+    local refreshEntry = Z.refreshEntryPrice
+    Z.refreshEntryPrice = function(entry)
+        if not entry.original and not entry.furniture then
+            local ft = entry.fullType
+            entry.basePrice = T.price[ft] or T.byCategory[entry.displayCategory] or UNKNOWN_PRICE
+            Z.FlatPrice[ft] = true      -- the list already covers rarity
+        end
+        return refreshEntry(entry)
+    end
+
+    local refreshVehicle = Z.refreshVehiclePrice
+    Z.refreshVehiclePrice = function(info)
+        refreshVehicle(info)
+        local listed = T.car[info.fullName]
+        if not listed then return end
+        local manual = Z.manualCarPrice(info.fullName)
+        info.normalPrice = math.max(1, scaled(listed))
+        info.price = manual and Z.manualFinal(manual) or info.normalPrice
+    end
+
+    -- boxes and loose pieces have their own listed price; they follow each other only when an admin
+    -- set one of them by hand
+    local refreshPacks = Z.refreshPackPrices
+    Z.refreshPackPrices = function()
+        -- broken goods are not on sale, so the shop never refreshes them, but players can sell them
+        for _, e in pairs(Z.CatalogByType) do
+            if Z.isBrokenEntry(e) then Z.refreshEntryPrice(e) end
+        end
+        for ft, empty in pairs(EMPTY_PRICE) do
+            local e, whole = MZTShop.partials and MZTShop.partials[ft .. PARTIAL], Z.CatalogByType[ft]
+            if e and whole then
+                e.basePrice = empty
+                e.price = math.min(math.max(1, scaled(empty)), whole.price)
+                e.normalPrice = e.price
+            end
+        end
+        local all, linked = Z.PackFrom, {}
+        for ft, link in pairs(all or {}) do
+            local manual = link.src and Z.manualPrice(link.src)
+            if manual or not T.price[ft] then linked[ft] = link end
+        end
+        Z.PackFrom = linked
+        local ok, err = pcall(refreshPacks)
+        Z.PackFrom = all
+        if not ok then error(err, 0) end
+    end
+
+    -- crafted goods sell for no more than their materials justify
+    local sellUnit = Z.sellUnit
+    Z.sellUnit = function(basePrice, broken, tier, stock, holder, subLvl, subPct, ft)
+        local unit = sellUnit(basePrice, broken, tier, stock, holder, subLvl, subPct, ft)
+        local cap = ft and T.cap[ft]
+        return cap and math.min(unit, math.max(1, scaled(cap))) or unit
+    end
+    -- bets and orders value an item by its price: keep crafted goods in line with what they sell for
+    local payPrice = Z.payPrice
+    Z.payPrice = function(entry)
+        local pay = payPrice(entry)
+        local cap = entry and T.cap[entry.fullType]
+        return cap and math.min(pay, math.max(1, math.floor(scaled(cap) / Z.sellRatio()))) or pay
+    end
+
+    -- the server treats items with the same name as one product; not when their prices or caps differ,
+    -- or a rare card would be paid while a common one of the same name is taken
+    local function worth(ft) return T.price[ft] and T.price[ft] .. "|" .. (T.cap[ft] or "") end
+    local same = Z.sameCatalogEntry
+    Z.sameCatalogEntry = function(a, b)
+        if a ~= b and worth(a) and worth(b) and worth(a) ~= worth(b) then return false end
+        return same(a, b)
+    end
+
+    -- orders value a container as a full one
+    local orderItemOk = Z.orderItemOk
+    Z.orderItemOk = function(item, player)
+        return not MZTShop.isPartial(item) and orderItemOk(item, player)
+    end
+
+    if Z.Furn and Z.Furn.install then
+        local install = Z.Furn.install
+        Z.Furn.install = function()
+            install()
+            addPartials(Z)
+        end
+    end
+
+    -- the shop window merges items with the same name and icon into one card; keep those apart whose
+    -- listed prices or caps differ (rare and common cards of one Pokemon, for example)
+    local begin, step = Z.refineBegin, Z.refineStep
+    local before
+    Z.refineBegin = function()
+        if not Z.refined and not Z.refineState then
+            before = {}
+            for ft, entry in pairs(Z.CatalogByType) do before[ft] = entry end
+        end
+        return begin()
+    end
+    Z.refineStep = function(ms)
+        local done = step(ms)
+        if done and before then
+            local old, kept, types = before, {}, {}
+            before = nil
+            for ft in pairs(old) do table.insert(types, ft) end
+            table.sort(types)
+            for _, ft in ipairs(types) do
+                local now = Z.CatalogByType[ft]
+                local entry = old[ft]
+                if now and now ~= entry and entry.fullType == ft and worth(ft) and worth(ft) ~= worth(now.fullType) then
+                    local key = now.fullType .. "|" .. worth(ft)
+                    if not kept[key] then
+                        kept[key] = entry
+                        table.insert(Z.Catalog[entry.categoryId], entry)
+                    end
+                    Z.CatalogByType[ft] = kept[key]
+                end
+            end
+        end
+        return done
+    end
+end
+
+-- registered before the shop builds its catalogue, which happens in its own OnGameBoot handler
+Events.OnGameBoot.Add(MZTShop.installPrices)

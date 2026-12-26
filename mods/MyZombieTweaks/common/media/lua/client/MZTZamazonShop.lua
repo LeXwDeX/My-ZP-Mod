@@ -62,7 +62,13 @@ local function face(el, x, y, w, h, r, g, b, a)
             el:drawTextureScaled(border, x, y, w, h, a, 0.4, 0.4, 0.4)
             return
         end
-    elseif three(el, "DefaultPanel/CategoryText_", x, y, w, h, 0.85 * a, r, g, b) then
+    else
+        -- plain fill stepped at the corners so every edge ends under the outline's stroke:
+        -- the framework's pill texture has a square right end that showed outside it
+        local edge, corner = math.floor(h * 4.5 / 64 + 0.5), math.floor(h / 8 + 0.5)
+        el:drawRect(x + edge, y + corner, w - 2 * edge, h - 2 * corner, 0.85 * a, r, g, b)
+        el:drawRect(x + corner, y + edge, w - 2 * corner, corner - edge, 0.85 * a, r, g, b)
+        el:drawRect(x + corner, y + h - corner, w - 2 * corner, corner - edge, 0.85 * a, r, g, b)
         three(el, "Button/Button_FULL_", x, y, w, h, a, 0.4, 0.4, 0.4)
         return
     end
@@ -470,7 +476,8 @@ function Window:createChildren()
     local half = math.floor((self.width - pad * 3) / 2)
     local titleH = fh + pad
     self.halfW, self.basketX = half, pad * 2 + half
-    self.sellSearch = self:searchBox(pad, bodyY + titleH, half - subW - pad)
+    self.sellSearch = self:searchBox(pad, bodyY + titleH, half - (subW + pad) * 2)
+    self.sellSortButton = self:button(pad + half - subW * 2 - pad, bodyY + titleH, subW, text("Sort" .. M.sellSort), Window.sortMenu)
     self.sellGroupButton = self:button(pad + half - subW, bodyY + titleH, subW, text("All"), Window.sellMenu)
     local ownedY = titleH + rowH + pad
     self.ownedList = self:grid(pad, bodyY + ownedY, half, bodyH - ownedY, function(row, one)
@@ -511,7 +518,7 @@ function Window:setTab(tab)
     self.pageSearch.query = ""
     if self.entry:isFocused() then self.entry:unfocus() end
     self.entry:setText("")
-    for _, el in ipairs({ self.ownedList, self.basketList, self.sellButton, self.clearButton, self.addAllButton, self.sellGroupButton }) do
+    for _, el in ipairs({ self.ownedList, self.basketList, self.sellButton, self.clearButton, self.addAllButton, self.sellGroupButton, self.sellSortButton }) do
         el:setVisible(sell)
     end
     if page.enter then page.enter(self) end
@@ -922,7 +929,7 @@ function Window:scan()
     local player = getPlayer()
     collect(player:getInventory(), player, items, 0)
     for _, item in ipairs(items) do
-        local entry = Zamazon.CatalogByType[Zamazon.itemKey(item)]
+        local entry = Zamazon.CatalogByType[MZTShop.itemKey(item)]
         if entry then
             local broken = Zamazon.itemBroken(item)
             local key = entry.fullType .. (broken and "#broken" or "")
@@ -930,12 +937,16 @@ function Window:scan()
             if not g then
                 local name = item:getDisplayName()
                 if broken then name = name .. " " .. zam("BrokenSuffix") end
+                if entry.partial then name = name .. " " .. text("NotFull") end
                 g = { key = key, entry = entry, fullType = entry.fullType, broken = broken, base = name,
-                    icon = item:getTex(), ids = {}, search = string.lower(name .. " " .. entry.fullType) }
+                    icon = item:getTex(), ids = {}, health = {}, worst = 1, search = string.lower(name .. " " .. entry.fullType) }
                 groups[key] = g
                 table.insert(order, g)
             end
             table.insert(g.ids, item:getID())
+            local max = item:getConditionMax()
+            local health = max > 0 and math.max(0, math.min(1, item:getCondition() / max)) or 1
+            g.health[item:getID()], g.worst = health, math.min(g.worst, health)
             byId[item:getID()] = g
         end
     end
@@ -949,6 +960,37 @@ end
 -- whether a stack belongs to the category and the search shown on the left
 function Window:sellShown(g)
     return (not self.sellCategory or g.entry.categoryId == self.sellCategory) and matches(g.search, self.sellSearch.query)
+end
+
+-- orders of the left column; "Default" keeps the order of the inventory
+local SELL_SORTS = { "Default", "Most", "Fewest", "Dearest", "Cheapest", "Damaged" }
+M.sellSort = "Default"
+
+function Window:sortMenu()
+    local menu = ISContextMenu.get(0, getMouseX(), getMouseY())
+    local function choose(_, sort)
+        M.sellSort, self.ownedList.scrollOffset = sort, 0
+        self.sellSortButton.label = text("Sort" .. sort)
+        self:refreshSell()
+    end
+    for _, sort in ipairs(SELL_SORTS) do menu:addOption(text("Sort" .. sort), nil, choose, sort) end
+end
+
+-- rows: { g, n = pieces still on the left, unit = price of one }
+local function sortOwned(rows, sort)
+    if sort == "Default" then return end
+    for i, r in ipairs(rows) do
+        r.at = i
+        if sort == "Most" then r.rank = -r.n
+        elseif sort == "Fewest" then r.rank = r.n
+        elseif sort == "Dearest" then r.rank = -r.unit
+        elseif sort == "Cheapest" then r.rank = r.unit
+        else r.rank = r.worst end
+    end
+    table.sort(rows, function(a, b)
+        if a.rank ~= b.rank then return a.rank < b.rank end
+        return a.at < b.at
+    end)
 end
 
 function Window:sellMenu()
@@ -1000,9 +1042,30 @@ function Window:refreshSell()
         return { group = g, fullType = g.fullType, icon = g.icon, name = g.base .. " x" .. count, right = "$" .. tostring(amount) }
     end
     local owned, basket, total, pieces = {}, {}, 0, 0
+    local rows, damaged = {}, M.sellSort == "Damaged"
     for _, g in ipairs(order) do
-        local n = self.basket[g.key] and self.basket[g.key].n or 0
-        if #g.ids > n and self:sellShown(g) then table.insert(owned, card(g, #g.ids - n, self:sellUnit(g))) end
+        local chosen = self.basket[g.key]
+        local n = chosen and chosen.n or 0
+        if #g.ids > n and self:sellShown(g) then
+            local worst = 1
+            for _, id in ipairs(g.ids) do
+                if not (chosen and chosen.ids[id]) then worst = math.min(worst, g.health[id]) end
+            end
+            table.insert(rows, { g = g, n = #g.ids - n, unit = self:sellUnit(g), worst = worst })
+        end
+        -- the stack hands out its pieces in this order until the next scan: most damaged first
+        if damaged and g.worst < 1 then
+            table.sort(g.ids, function(a, b)
+                if g.health[a] ~= g.health[b] then return g.health[a] < g.health[b] end
+                return a < b
+            end)
+        end
+    end
+    sortOwned(rows, M.sellSort)
+    for _, r in ipairs(rows) do
+        local c = card(r.g, r.n, r.unit)
+        if damaged and r.worst < 1 then c.right = math.floor(r.worst * 100) .. "%  " .. c.right end
+        table.insert(owned, c)
     end
     local limit, daily = self:slotLimit()
     local keys = self:basketOrder()
@@ -1152,14 +1215,24 @@ end
 function Window:onSell()
     if self.pending and now() - self.pending < PENDING_MS then return end
     self:refreshSell()
-    local lines, sold = {}, {}
+    local lines, sold, choosy = {}, {}, false
     local subbed = Zamazon.clientSubbed()
     for i, key in ipairs(self:basketOrder()) do
         if i > self.slotsMax then break end
         local g = self.groups[key]
         table.insert(sold, key)
-        table.insert(lines, { fullType = g.fullType, broken = g.broken, qty = self.basket[key].n,
+        local chosen = self.basket[key]
+        choosy = choosy or chosen.n < #g.ids and g.worst < 1
+        table.insert(lines, { fullType = g.fullType, broken = g.broken, qty = chosen.n,
             eco = Zamazon.ecoKey(g.fullType, subbed) })
+    end
+    -- part of a stack with damaged pieces: name the chosen ones, or the server takes any. Then every
+    -- line names its pieces, as the server may see two of the cards as one product
+    if choosy then
+        for i, line in ipairs(lines) do
+            line.ids = {}
+            for id in pairs(self.basket[sold[i]].ids) do table.insert(line.ids, id) end
+        end
     end
     if #lines == 0 then return end
     -- an unlimited scanner sells the whole queue on one click; only limited uses are worth a second one
@@ -1258,6 +1331,12 @@ function Window:drawDetail()
     end
 end
 
+-- real minutes until the game's midnight, when the daily uses come back
+function M.minutesToReset()
+    local gt = getGameTime()
+    return math.max(1, math.ceil((24 - gt:getTimeOfDay()) / 24 * gt:getMinutesPerDay()))
+end
+
 function Window:prerender()
     local pad, fh = self.pad, fontH()
     frame(self, 0, 0, self.width, self.height, self.headerH)
@@ -1265,8 +1344,12 @@ function Window:prerender()
     self:drawText(text("Title"), pad * 2, mh, COLOR.white[1], COLOR.white[2], COLOR.white[3], 1, UIFont.Medium)
     local money = text("Money", tostring(self.money or 0))
     local left = Zamazon.getScannerUsesLeft(getPlayer(), self.tier)
-    if left then money = text("Uses", tostring(left)) .. "    " .. money end
-    self:drawText(money, self.closeButton.x - pad - textW(money, UIFont.Medium), mh, COLOR.green[1], COLOR.green[2], COLOR.green[3], 1, UIFont.Medium)
+    if left then money = text("Uses", tostring(left), tostring(M.minutesToReset())) .. "    " .. money end
+    local room = self.closeButton.x - pad * 4 - textW(text("Title"), UIFont.Medium)
+    local font = textW(money, UIFont.Medium) <= room and UIFont.Medium or UIFont.Small
+    money = fit(money, room, font)
+    self:drawText(money, self.closeButton.x - pad - textW(money, font), (self.headerH - fontH(font)) / 2,
+        COLOR.green[1], COLOR.green[2], COLOR.green[3], 1, font)
 
     local sell = self.tab == "sell"
     for _, view in ipairs(sell and { self.ownedList, self.basketList } or { self:view() }) do
