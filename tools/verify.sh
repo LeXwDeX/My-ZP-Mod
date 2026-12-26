@@ -286,6 +286,15 @@ for f in "$ROOT"/tests/*.py; do
   if [ $? -eq 0 ]; then tpass=$((tpass+1)); else tfail=$((tfail+1)); bad "用例失败：$(basename "$f")  $(printf '%s' "$out" | grep -m1 '^FAIL' || printf '%s' "$out" | tail -1)"; fi
 done
 say "测试用例：通过 $tpass / 失败 $tfail"
+# 中文换行要用游戏自己的 Lua 引擎再跑一遍：lua5.1 按字节处理字符串，引擎按字符
+KL=$(mktemp -d)
+if [ -x "$JDK/bin/javac" ] && sudo -n cat "${PZ_PROD_ROOT:-/DATA/AppData/ProjectZomboid}/server/java/projectzomboid.jar" >"$KL/pz.jar" 2>/dev/null \
+   && sudo -n cat "${PZ_PROD_ROOT:-/DATA/AppData/ProjectZomboid}/server/stdlib.lua" >"$KL/stdlib.lua" 2>/dev/null; then
+  if klout=$("$JDK/bin/javac" -cp "$KL/pz.jar" -d "$KL/o" "$ROOT/tests/kahlua/SableLuzWrapKahlua.java" 2>&1 && cd "$KL" && "$JDK/bin/java" -cp "$KL/pz.jar:$KL/o" SableLuzWrapKahlua "$ROOT" 2>&1) && grep -q '^SABLELUZ_KAHLUA OK' <<<"$klout"; then
+    say "光剑中文换行（游戏 Lua 引擎）：$(grep '^SABLELUZ_KAHLUA OK' <<<"$klout")"
+  else bad "光剑中文换行（游戏 Lua 引擎）失败：$(tail -2 <<<"$klout")"; fi
+else say "WARN  取不到游戏 jar 或 JDK，跳过光剑中文换行的引擎测试"; fi
+rm -rf "$KL"
 rm -rf "$BR_DIR" "$SN_DIR"
 case "$sn_out" in
   *"real streets.xml, real Minidoracat"*) say "AnruisiTown 街道名：已用真实街道表和 Minidoracat 源码核对" ;;

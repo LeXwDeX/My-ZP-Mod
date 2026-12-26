@@ -188,5 +188,6 @@
   "IGUI_AnruisGuide_L7": "7. Press [Tab] to toggle high-altitude mode: 17 m <-> 75 m",
   "IGUI_AnruisHUD_HELP_5": "Default ceiling: 17 m",
   "IGUI_AnruisHUD_HELP_6": "Press Tab for high-altitude mode (75 m)",
-  "IGUI_AnruisHUD_HIGHALT": "HIGH ALT 75m"
+  "IGUI_AnruisHUD_HIGHALT": "HIGH ALT 75m",
+  "IGUI_MZT_SLNoLineStart": ",.;:!?)"
 }

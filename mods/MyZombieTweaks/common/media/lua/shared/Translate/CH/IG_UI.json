@@ -234,5 +234,6 @@
   "IGUI_AnruisGuide_L7": "7. 按 [Tab] 切換高空模式：17 公尺 ↔ 75 公尺",
   "IGUI_AnruisHUD_HELP_5": "預設限高 17 公尺",
   "IGUI_AnruisHUD_HELP_6": "按 Tab 切換高空模式（限高 75 公尺）",
-  "IGUI_AnruisHUD_HIGHALT": "高空 75 公尺"
+  "IGUI_AnruisHUD_HIGHALT": "高空 75 公尺",
+  "IGUI_MZT_SLNoLineStart": "，。；：、！？）》」』”’…"
 }

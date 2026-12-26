@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.70（2026-12-27）
+
+- 光剑模组（Sable de Luz，MOD ID `sableluz`，工坊 3854623190，2.27.3）全部汉化：界面、选项、物品、配方、说明、沙盒设置、绝地与学徒职业、原力回响与水晶幻象（`Translate/CN` 的 `IG_UI`、`ItemName`、`Recipes`、`Tooltip`、`Sandbox`、`UI`，键前缀 `IGUI_SL_`、`SL.`、`Tooltip_SL_` 等）。原模组只有英文和西班牙文。需求：用户反馈没有汉化。
+- 统一用词：Push 推击、Speed 加速、Chaos 混沌、Lightning 闪电、Telekinesis 念力、Freeze 冰冻、Sense 感知、Control 控制；Padawan 学徒；kyber 凯伯水晶。部件安装说明按游戏中文菜单写作“安装配件 / 移除配件”。
+- 中文换行（新增 `client/MZTSableLuzWrap.lua`）：原模组的幻象框和原力窗口只在空格处换行，中文没有空格，会整段冲出窗口。现在先按实际字体量好每行，再在断行处补空格；幻象的停留时间按中文长度折算。英文不受影响。能力和招式说明也压缩到窗口能显示的 2 行 / 3 行以内。测试 `tests/sableluz_wrap.lua`：四档模拟字宽下全部 126 条不超宽、不丢字；`tests/kahlua/` 用游戏自己的 Lua 引擎再跑一遍（引擎按字符而不是字节处理字符串，只用 lua5.1 测不出来）。
+- 验证：与原模组英文逐键比对，键齐全、无多余，占位符 `%1`–`%3` 一致。遗留风险：只有简体中文；原模组更新后新增的文字会先显示英文；未在游戏内实机查看排版。
+
 ## 0.3.69（2026-12-27）
 
 - 宝可梦卡按稀有度重新定价：Common $10、Uncommon $25、Rare $80、Holo Rare $300、Promo $800、EX Rare $1,000、Reverse Holo Promo $1,500、Holo Rare Promo $2,000、R.H Winner Promo $3,000、Secret Rare $5,000、Gold Star $10,000。同一稀有度价格相同，只有草、火、水、雷、超、斗六种基本能量卡例外，一律 $10（预组卡组里每种有十多张）。需求：用户要求按稀有程度从 $10 到 $10,000 划分。
