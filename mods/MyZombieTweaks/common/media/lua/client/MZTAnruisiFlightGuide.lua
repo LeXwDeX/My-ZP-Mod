@@ -17,9 +17,9 @@ if isServer() then return end
 require "ISUI/ISPanel"
 require "ISUI/ISTickBox"
 require "MZTZamazonShop"
+require "MZTPanelRestyle"
 
 local floor, max, min = math.floor, math.max, math.min
-local TYPE = "AnruisFlightGuide"
 
 -- keys: names starting with "Key" are translated; "+" is drawn without a cap
 local CONTROLS = {
@@ -165,16 +165,4 @@ local function restyle(panel)
     panel.mztGuide, panel.createChildren, panel.prerender = L, createChildren, prerender
 end
 
--- ISPanel inherits addToUIManager from ISUIElement, so this is reached only by panels; the inherited one is
--- looked up on every call, so a mod that wraps it later still counts
-if not ISPanel.mztFlightGuide then
-    ISPanel.mztFlightGuide = true
-    local own = rawget(ISPanel, "addToUIManager")
-    function ISPanel:addToUIManager(...)
-        if self.Type == TYPE and self.javaObject == nil then
-            local ok, err = pcall(restyle, self)
-            if not ok then print("[MyZombieTweaks] flight guide layout not used: " .. tostring(err)) end
-        end
-        return (own or ISUIElement.addToUIManager)(self, ...)
-    end
-end
+MZTPanelRestyle.register("AnruisFlightGuide", restyle)

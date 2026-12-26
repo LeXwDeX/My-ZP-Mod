@@ -176,7 +176,7 @@
   "IGUI_MZT_HeliGuide_DoStrafe": "Slow strafe",
   "IGUI_MZT_HeliGuide_DoStrafeNote": "Moves without turning",
   "IGUI_MZT_HeliGuide_DoHigh": "High altitude",
-  "IGUI_MZT_HeliGuide_DoHighNote": "Switches the height limit: 17 m or 100 m",
+  "IGUI_MZT_HeliGuide_DoHighNote": "Switches the height limit: 17 m or 75 m",
   "IGUI_MZT_HeliGuide_GaugeRotor": "Rotor",
   "IGUI_MZT_HeliGuide_GaugeRotorNote": "Rotor speed, must be full to take off",
   "IGUI_MZT_HeliGuide_GaugeFuel": "Fuel",
@@ -184,5 +184,9 @@
   "IGUI_MZT_HeliGuide_GaugeEngine": "Engine",
   "IGUI_MZT_HeliGuide_GaugeEngineNote": "Engine condition",
   "IGUI_MZT_HeliGuide_GaugeCharge": "Takeoff",
-  "IGUI_MZT_HeliGuide_GaugeChargeNote": "Charges while you hold Space"
+  "IGUI_MZT_HeliGuide_GaugeChargeNote": "Charges while you hold Space",
+  "IGUI_AnruisGuide_L7": "7. Press [Tab] to toggle high-altitude mode: 17 m <-> 75 m",
+  "IGUI_AnruisHUD_HELP_5": "Default ceiling: 17 m",
+  "IGUI_AnruisHUD_HELP_6": "Press Tab for high-altitude mode (75 m)",
+  "IGUI_AnruisHUD_HIGHALT": "HIGH ALT 75m"
 }

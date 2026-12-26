@@ -33,6 +33,7 @@ public final class MyZombieTweaksAgent {
     private static final String DEBUG_LOG = "zombie/debug/DebugLog";
     private static final String SERVER_PLAYER_DB = "zombie/savefile/ServerPlayerDB";
     private static final String LUA_MANAGER = "zombie/Lua/LuaManager";
+    private static final String BASE_VEHICLE = "zombie/vehicles/BaseVehicle";
 
     private static final ClassDesc CONTAINER_TYPE = ClassDesc.of("zombie.inventory.ItemContainer");
     private static final ClassDesc CONTAINER_ID_TYPE = ClassDesc.of("zombie.network.fields.ContainerID");
@@ -64,6 +65,13 @@ public final class MyZombieTweaksAgent {
 
     private static final MethodTypeDesc LOCALIZE_NAME_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/String;");
     private static final MethodTypeDesc VOID_DESC = MethodTypeDesc.ofDescriptor("()V");
+
+    private static final ClassDesc BASE_VEHICLE_TYPE = ClassDesc.of("zombie.vehicles.BaseVehicle");
+    private static final ClassDesc TRANSFORM_TYPE = ClassDesc.of("zombie.core.physics.Transform");
+    private static final ClassDesc VECTOR3F_TYPE = ClassDesc.of("org.joml.Vector3f");
+    private static final ClassDesc CHARACTER_TYPE = ClassDesc.of("zombie.characters.IsoGameCharacter");
+    private static final ClassDesc CAMERA_TYPE = ClassDesc.of("zombie.iso.IsoCamera");
+    private static final float LEVEL_HEIGHT = 2.44949f; // physics units per level, same constant as BaseVehicle.update
 
     private static final int MULTIPLIER = 12;
 
@@ -598,6 +606,77 @@ public final class MyZombieTweaksAgent {
             code.with(element);
         }
     }
+
+    // BaseVehicle.update() sets z to 0 (or to the floor right below) while the physics body is high in the air, and the
+    // collision scans and the screen culling use that z. A vehicle counts as airborne when its physics height is more
+    // than one level above its z.
+    private static final class AirborneVehicleTransform implements CodeTransform {
+        private final String method;
+        private final int[] matches;
+
+        private AirborneVehicleTransform(String method, int[] matches) {
+            this.method = method;
+            this.matches = matches;
+        }
+
+        private static CodeBuilder pushLevel(CodeBuilder code) {
+            return code.aload(0)
+                .getfield(BASE_VEHICLE_TYPE, "jniTransform", TRANSFORM_TYPE)
+                .getfield(TRANSFORM_TYPE, "origin", VECTOR3F_TYPE)
+                .getfield(VECTOR3F_TYPE, "y", java.lang.constant.ConstantDescs.CD_float)
+                .ldc(LEVEL_HEIGHT)
+                .fdiv();
+        }
+
+        @Override
+        public void atStart(CodeBuilder code) {
+            var original = code.newLabel();
+            var notAirborne = code.newLabel();
+            pushLevel(code).aload(0)
+                .invokevirtual(BASE_VEHICLE_TYPE, "getZ", MethodTypeDesc.ofDescriptor("()F"))
+                .fsub()
+                .fconst_1()
+                .fcmpl()
+                .ifle(notAirborne);
+            switch (method) {
+                case "shouldCollideWithCharacters" -> code.iconst_0().ireturn();
+                case "damageObjects" -> code.return_();
+                case "breakingObjects" -> code.aload(0)
+                    // objects still listed from before take-off would keep slowing the vehicle down
+                    .getfield(BASE_VEHICLE_TYPE, "breakingObjectsList", ARRAYLIST_TYPE)
+                    .invokevirtual(ARRAYLIST_TYPE, "clear", VOID_DESC)
+                    .aload(0)
+                    .fconst_0()
+                    .putfield(BASE_VEHICLE_TYPE, "breakingSlowFactor", java.lang.constant.ConstantDescs.CD_float)
+                    .return_();
+                case "isOnScreen" -> code.iconst_1().ireturn();
+                default -> throw new IllegalStateException(method);
+            }
+            code.labelBinding(notAirborne);
+            if (method.equals("isOnScreen")) {
+                // Standing on a high roof: z is right, but the culling always projects the vehicle at level 0.
+                pushLevel(code).fconst_1()
+                    .fcmpl()
+                    .ifle(original)
+                    .invokestatic(CAMERA_TYPE, "getCameraCharacter", MethodTypeDesc.of(CHARACTER_TYPE))
+                    .ifnull(original)
+                    .invokestatic(CAMERA_TYPE, "getCameraCharacter", MethodTypeDesc.of(CHARACTER_TYPE))
+                    .invokevirtual(CHARACTER_TYPE, "getVehicle", MethodTypeDesc.of(BASE_VEHICLE_TYPE))
+                    .aload(0)
+                    .if_acmpne(original)
+                    .iconst_1()
+                    .ireturn();
+            }
+            code.labelBinding(original);
+            matches[0]++;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            code.with(element);
+        }
+    }
+
     private static final class Transformer implements ClassFileTransformer {
         private static ClassFile classFileFor(ClassLoader loader) {
             if (loader != null) {
@@ -634,7 +713,46 @@ public final class MyZombieTweaksAgent {
             if (LUA_MANAGER.equals(className)) {
                 return transformLuaManager(loader, bytes);
             }
+            if (BASE_VEHICLE.equals(className) && !"0".equals(System.getProperty("mzt.airborneVehicles"))) {
+                return transformBaseVehicle(loader, bytes);
+            }
             return null;
+        }
+
+        private static final Set<String> AIRBORNE_METHODS = Set.of(
+            "shouldCollideWithCharacters()Z", "breakingObjects()V", "damageObjects(F)V", "isOnScreen()Z");
+        private static final Set<String> AIRBORNE_FIELDS = Set.of(
+            "jniTransform:Lzombie/core/physics/Transform;", "breakingObjectsList:Ljava/util/ArrayList;", "breakingSlowFactor:F");
+
+        private byte[] transformBaseVehicle(ClassLoader loader, byte[] bytes) {
+            try {
+                // Parse class files for the hierarchy instead of loading: BaseVehicle itself is being loaded right now.
+                ClassFile classFile = loader == null ? ClassFile.of() : ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
+                    ClassHierarchyResolver.ofResourceParsing(loader).orElse(ClassHierarchyResolver.defaultResolver())));
+                ClassModel target = classFile.parse(bytes);
+                long fields = target.fields().stream()
+                    .filter(f -> AIRBORNE_FIELDS.contains(f.fieldName().stringValue() + ":" + f.fieldType().stringValue())).count();
+                int[] matches = {0};
+                byte[] patched = classFile.transformClass(target, (builder, element) -> {
+                    if (element instanceof MethodModel method
+                        && AIRBORNE_METHODS.contains(method.methodName().stringValue() + method.methodType().stringValue())) {
+                        String name = method.methodName().stringValue();
+                        builder.transformMethod(method, MethodTransform.transformingCode(
+                            CodeTransform.ofStateful(() -> new AirborneVehicleTransform(name, matches))));
+                    } else {
+                        builder.with(element);
+                    }
+                });
+                if (matches[0] != AIRBORNE_METHODS.size() || fields != AIRBORNE_FIELDS.size()) {
+                    System.err.println("[MyZombieTweaks] Unexpected BaseVehicle shape: methods=" + matches[0] + " fields=" + fields + "; not patched");
+                    return null;
+                }
+                System.out.println("[MyZombieTweaks] Patched BaseVehicle: airborne vehicles skip ground collisions and stay drawn");
+                return patched;
+            } catch (RuntimeException error) {
+                System.err.println("[MyZombieTweaks] Could not patch BaseVehicle: " + error);
+                return null;
+            }
         }
 
         // ServerPlayerDB.serverUpdateNetworkCharacterInt writes data.buffer (the serialized character) into the DB row.

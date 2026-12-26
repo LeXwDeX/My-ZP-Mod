@@ -1,6 +1,6 @@
--- MZTAnruisiFlightGuide: nothing overlaps or leaves the window at any font size and screen; the author's
+-- MZTAnruisiFlightGuide and MZTAnruisiDashboard: nothing overlaps or leaves the window at any font size and screen; the author's
 -- buttons keep working; the author's window survives a failure. arg[1]: folder with the real
--- FirstFlightGuide.lua of the Workshop mod (optional, a model of the same shape is used without it).
+-- FirstFlightGuide.lua and HUD.lua of the Workshop mod (optional, a model of the same shape is used without it).
 local function check(ok, msg) if not ok then error("ASSERTION FAILED: " .. msg, 2) end end
 local ROOT = "mods/MyZombieTweaks/common/media/lua/"
 
@@ -133,9 +133,11 @@ else
         p:addToUIManager()
     end)
 end
-dofile(ROOT .. "client/MZTAnruisiFlightGuide.lua")
+dofile(ROOT .. "client/MZTPanelRestyle.lua")
 local wrapper = ISPanel.addToUIManager
+dofile(ROOT .. "client/MZTPanelRestyle.lua")
 dofile(ROOT .. "client/MZTAnruisiFlightGuide.lua")
+dofile(ROOT .. "client/MZTAnruisiDashboard.lua")
 check(ISPanel.addToUIManager == wrapper, "loading twice does not wrap twice")
 check(rawget(ISUIElement, "addToUIManager") == nil, "ISUIElement is left alone")
 
@@ -188,6 +190,86 @@ w.okBtn.onclick(w.okBtn.target, w.okBtn)
 check(md.AnruisGuideNever == true and open() == nil, "ticked: not shown again")
 md.AnruisGuideNever = nil
 
+-- the dashboard: the real HUD.lua when given, else a model with the same fields and handlers
+seat = true
+isKeyDown = function() return false end
+Keyboard = { KEY_LSHIFT = 1, KEY_RSHIFT = 2 }
+function getCell()
+    local zs = {}
+    for i = 1, 80 do zs[i] = { getX = function() return 900 + i * 2 end, getY = function() return 1100 - i * 2 end } end
+    return { getZombieList = function() return { size = function() return #zs end, get = function(_, i) return zs[i + 1] end } end }
+end
+function player.getX() return 1000 end
+function player.getY() return 1000 end
+function ISButton:setTooltip(s) self.tooltip = s end
+THEIRS.HUD = {
+    CN = { SPD = "速度", ALT = "高度", HDG = "航向", ROTOR = "旋翼", FUEL = "燃油", ENGINE = "引擎", TAKEOFF = "起飞", AIRBORNE = "已起飞",
+        START = "启动", LOCK = "锁门", AC = "空调", LIGHT = "灯光", GROUND = "地面", FLIGHT = "飞行", MODE = "模式", MODE_NORMAL = "普通模式",
+        MODE_STRAFE = "平移模式", CONTACT = "不明物", CONTACT_UNIT = " 个", CONTACT_NONE = "不明物：无信号", HIGHALT = "高空 75 米", NORMALALT = "普通 17 米" },
+    EN = {}, -- the fallbacks in the file
+}
+THEIRS.HUD.CH = THEIRS.HUD.CN
+local guideText = getTextOrNull
+function getTextOrNull(k)
+    local short = k:match("^IGUI_AnruisHUD_(.*)$")
+    if short then return THEIRS.HUD[lang][short] end
+    return guideText(k)
+end
+local realHud = arg and arg[1] and io.open(arg[1] .. "/HUD.lua")
+local makeHud
+if realHud then
+    realHud:close()
+    dofile(arg[1] .. "/HUD.lua")
+    makeHud = AnruisHUD.create
+else
+    local Panel = ISPanel:derive("AnruisHUD")
+    for _, n in ipairs({ "onStart", "onLock", "onAC", "onLight" }) do Panel[n] = function(self) self.clicked = n end end
+    makeHud = function()
+        local p = Panel:new(0, 0, 660, 158)
+        p:initialise()
+        p:addToUIManager()
+        return p
+    end
+end
+for _, l in ipairs({ "CN", "CH", "EN" }) do
+    for _, c in ipairs({ { 14, 18, 1280, 720 }, { 16, 22, 1920, 1080 }, { 28, 36, 3840, 2019 }, { 38, 46, 3840, 2019 }, { 38, 46, 1920, 1080 } }) do
+        for _, d in ipairs({ false, { speed = 122.4, alt = 175.96, hdg = 359, fuel = 16, rotor = 1, engine = 100, high = true, armed = true },
+            { speed = 0, alt = 0, hdg = 0, fuel = 100, rotor = 0, engine = 20, hold = 4.96, armed = false } }) do
+            lang, fS, fM, sw, sh = l, c[1], c[2], c[3], c[4]
+            local label = "dashboard " .. l .. " font " .. fS .. " screen " .. sw .. ": "
+            local w = makeHud()
+            check(w.mztDash, label .. "new layout used " .. (prints[#prints] or ""))
+            check(w.x >= 0 and w.y >= 0 and w.x + w.width <= sw and w.y + w.height <= sh, label .. "on the screen (" .. w.width .. "x" .. w.height .. ")")
+            w.data = d or nil
+            ops = {}
+            w:prerender()
+            local drawn = ops
+            ops = nil
+            local things = { { s = "map", x = w.mztDash.mapX, y = w.mztDash.pad, w = w.mztDash.map, h = w.mztDash.map } }
+            for _, o in ipairs(drawn) do
+                check(o.x >= 0 and o.y >= 0 and o.x + o.w <= w.width + 0.01 and o.y + o.h <= w.height + 0.01, label .. "inside: " .. (o.s or o.kind))
+                if o.kind == "text" then things[#things + 1] = o end
+            end
+            local dash = w.mztDash
+            for row = d and d.armed and 3 or 4, 1, -1 do
+                things[#things + 1] = { s = "bar " .. row, x = dash.barX, y = dash.rowsY + (row - 1) * dash.rowH, w = dash.barW, h = dash.rowH }
+            end
+            for _, n in ipairs({ "btnStart", "btnLock", "btnAC", "btnLight", "mztHelp" }) do
+                local b = w[n]
+                check(width("S", b.label) <= b.width, label .. n .. " text fits")
+                things[#things + 1] = { s = n, x = b.x, y = b.y, w = b.width, h = b.height }
+            end
+            for i = 1, #things do
+                for j = i + 1, #things do check(apart(things[i], things[j]), label .. things[i].s .. " / " .. things[j].s) end
+            end
+            check(#w.mztDots == 60, label .. "dots limited")
+            if not realHud then
+                w.btnLock.onclick(w.btnLock.target, w.btnLock)
+                check(w.clicked == "onLock", label .. "button reaches the author's handler")
+            end
+        end
+    end
+end
 -- other panels pass through; a failure leaves the author's window
 local other = ISPanel:new(0, 0, 10, 10)
 other:initialise()
@@ -197,8 +279,9 @@ local kit = MZTShop.kit
 MZTShop.kit = nil
 w = open()
 check(w and not w.mztGuide and w.width == 580 and rawget(w, "prerender") == nil, "failure keeps the author's window")
-check(prints[#prints]:find("flight guide layout not used", 1, true), "failure is logged")
+check(prints[#prints]:find("keeps its own layout", 1, true), "failure is logged")
+check(not makeHud().mztDash, "failure keeps the author's dashboard")
 MZTShop.kit = kit
 
 print, require = realPrint, realRequire
-print("anruisi_flight_guide: OK (" .. (real and "real" or "model of") .. " FirstFlightGuide.lua)")
+print("anruisi_flight_ui: OK (" .. (real and "real" or "model of") .. " FirstFlightGuide.lua, " .. (realHud and "real" or "model of") .. " HUD.lua)")

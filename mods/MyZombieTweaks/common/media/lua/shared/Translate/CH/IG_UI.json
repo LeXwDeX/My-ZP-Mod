@@ -222,7 +222,7 @@
   "IGUI_MZT_HeliGuide_DoStrafe": "低速平移",
   "IGUI_MZT_HeliGuide_DoStrafeNote": "只移動，不轉向",
   "IGUI_MZT_HeliGuide_DoHigh": "高空模式",
-  "IGUI_MZT_HeliGuide_DoHighNote": "限高 17 公尺與 100 公尺切換",
+  "IGUI_MZT_HeliGuide_DoHighNote": "限高 17 公尺與 75 公尺切換",
   "IGUI_MZT_HeliGuide_GaugeRotor": "旋翼",
   "IGUI_MZT_HeliGuide_GaugeRotorNote": "旋翼轉速，滿格才能起飛",
   "IGUI_MZT_HeliGuide_GaugeFuel": "燃油",
@@ -230,5 +230,9 @@
   "IGUI_MZT_HeliGuide_GaugeEngine": "引擎",
   "IGUI_MZT_HeliGuide_GaugeEngineNote": "引擎狀況",
   "IGUI_MZT_HeliGuide_GaugeCharge": "起飛",
-  "IGUI_MZT_HeliGuide_GaugeChargeNote": "按住空白鍵的起飛蓄力"
+  "IGUI_MZT_HeliGuide_GaugeChargeNote": "按住空白鍵的起飛蓄力",
+  "IGUI_AnruisGuide_L7": "7. 按 [Tab] 切換高空模式：17 公尺 ↔ 75 公尺",
+  "IGUI_AnruisHUD_HELP_5": "預設限高 17 公尺",
+  "IGUI_AnruisHUD_HELP_6": "按 Tab 切換高空模式（限高 75 公尺）",
+  "IGUI_AnruisHUD_HIGHALT": "高空 75 公尺"
 }

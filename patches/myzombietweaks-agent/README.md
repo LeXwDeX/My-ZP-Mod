@@ -1,6 +1,6 @@
 # MyZombieTweaks Java Agent（MyZombieTweaks.jar）
 
-`MyZombieTweaks.jar` 1.2.4 面向 Project Zomboid Build 42.23.0（revision bda9fe80f6；第 6 项的方法签名与字节码形状已对 42.23.0 的 `projectzomboid.jar` 重新核对），由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
+`MyZombieTweaks.jar` 1.2.5 面向 Project Zomboid Build 42.23.0（revision bda9fe80f6；第 6 项的方法签名与字节码形状已对 42.23.0 的 `projectzomboid.jar` 重新核对），由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
 
 1. **人物负重倍率 ×12（原 CarryWeightAgent）**
    - `BodyDamage.UpdateStrength`：按原版结算力量、状态与特质后，将玩家超重阈值乘 12（如 12→144、18→216、20→240）。
@@ -40,6 +40,13 @@
    - `setName` 入口与 `load` 返回前调用 `MyZombieTweaksRuntime.localizeItemName`：英文默认名 → 客户端默认名；已解过的（类型, 英文名）→ 记住的中文；未知 → 保留并排队。不在此调用 Lua（`load` 可能在加载线程）。
    - `LuaManager.init` 返回前在 Lua 环境放入 `MZTNative`：`prepare()` 读英文默认名表，`poll()` 取一个（物品, 英文名），`remember(物品, 英文名, 译文|nil)` 记住结果。`text(英文, 是否只查物品名)` 按英文反查客户端译文，`englishName(物品)` 返回该类型的英文默认名。每次 Lua 重置清空。翻译逻辑全部在 `MZTL10n` 的 Provider 里。
    - 名字钩子与第 2、3 项分两次独立变换，任一失配只影响自己；名字钩子未装上时不放 `MZTNative`，Lua 自动退回周期扫描。
+
+8. **飞在高处的载具（BaseVehicle，1.2.5 新增，客户端与服务端都生效）**
+   - 原因：`BaseVehicle.update()` 先把载具的 `z` 归 0，只有所在层或下一层有地板时才改成实际层；`breakingObjects`、`damageObjects`、撞人判断都按这个 `z` 查格子，所以直升机飞在 100 米高也会撞坏地面的东西。`isOnScreen()` 又固定按第 0 层投影，镜头升高后判定“不在画面内”，机身不画。
+   - 改动：物理高度比 `z` 高出 1 层（2.45 米）以上算“在空中”。`shouldCollideWithCharacters()` 返回 `false`；`breakingObjects()` 清空已登记的物体与减速后返回；`damageObjects(float)` 直接返回；`isOnScreen()` 返回 `true`。自己乘坐的载具停在第 1 层以上时，`isOnScreen()` 也返回 `true`。其余情况走原方法。
+   - 物体由服务端破坏，服务端必须装；画面修复只在客户端起作用。对 `pzopt` 覆盖版的 `BaseVehicle` 同样生效。方法或字段对不上时整类不改，日志打 `Unexpected BaseVehicle shape`。
+   - 已知边界：引擎把服务端收到的高度截到 31 个物理单位（约 12.65 层），飞越第 11、12 层有地板的高楼时仍可能撞到该层物体。
+   - 开关：`-Dmzt.airborneVehicles=0`。行为测试：`airbornetest/`，`tools/verify.sh` 已包含（在服务端还会对真实 `BaseVehicle` 转换并校验）。
 
 ## 构建与校验
 
@@ -83,7 +90,7 @@ Windows 客户端将 `MyZombieTweaks.jar` 放到游戏目录（与 `ProjectZombo
 - `-Dmzt.favCacheMs=0`：关闭配方收藏星标缓存（默认 `500` ms）
 - `-Dmzt.localizeNames=0`：关闭物品名写入时汉化，退回 Lua 周期扫描
 
-启动成功日志应包含 8 条补丁记录（客户端）；服务端加载 `ServerPlayerDB` 时再多 1 条：
+启动成功日志应包含 9 条补丁记录（客户端）；服务端加载 `ServerPlayerDB` 时再多 1 条：
 - `[MyZombieTweaks] Patched BodyDamage.UpdateStrength: player carry x12`
 - `[MyZombieTweaks] Patched ItemContainer.getCapacity: player pickups use carry threshold`
 - `[MyZombieTweaks] Patched ItemContainer: weight cache (ttl=300ms, capHooks=2, mutatorHooks=18)`
@@ -92,6 +99,7 @@ Windows 客户端将 `MyZombieTweaks.jar` 放到游戏目录（与 `ProjectZombo
 - `[MyZombieTweaks] Patched LuaManager.init: MZTNative bridge (client only)`（连接服务器时再出现 `English item names: N loaded in M ms`）
 - `[MyZombieTweaks] Patched ContainerID.findObject: client bag fallback + remote player error suppression`
 - `[MyZombieTweaks] Patched IsoPlayer.checkCanSeeClient(IsoPlayer): null-sprite NPE guard`
+- `[MyZombieTweaks] Patched BaseVehicle: airborne vehicles skip ground collisions and stay drawn`
 - `[MyZombieTweaks] Patched ServerPlayerDB.serverUpdateNetworkCharacterInt: skip save when buffer is null (keep previous row)`（仅服务端）
 
 退出时若产生过缓存查询或背包兜底，将输出一行统计 `[MyZombieTweaks] cache stats: ... containerRecovered=N remoteSuppressed=M canSeeSuppressed=K`。

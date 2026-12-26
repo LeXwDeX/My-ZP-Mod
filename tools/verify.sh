@@ -86,6 +86,29 @@ if [ -x "$JDK/bin/javac" ] && [ -d "$P1" ]; then
   rm -rf "$p1"
 fi
 
+# 5a-1. Java agent 行为测试：空中载具补丁（桩类 + 真 transformer；在服务端再对真实 BaseVehicle 转换并校验）
+AV="$AGENT_SRC/airbornetest"
+if [ -x "$JDK/bin/javac" ] && [ -d "$AV" ]; then
+  av=$(mktemp -d); av_real=()
+  if sudo -n cat "${PZ_PROD_ROOT:-/DATA/AppData/ProjectZomboid}/server/java/projectzomboid.jar" >"$av/pz.jar" 2>/dev/null; then
+    av_real=("$av/pz.jar")
+  elif [ "$(hostname)" = "cat-server" ]; then
+    bad "在服务端却读不到游戏 jar，空中载具补丁没有对真实 BaseVehicle 校验"
+  fi
+  if "$JDK/bin/javac" --release 24 -d "$av/agent" "$AGENT_SRC/MyZombieTweaksRuntime.java" "$AGENT_SRC/MyZombieTweaksAgent.java" 2>"$av/err" \
+     && find "$AV/stub" -name '*.java' -print0 | xargs -0 "$JDK/bin/javac" --release 24 -d "$av/stub" 2>>"$av/err" \
+     && "$JDK/bin/javac" --release 24 -cp "$av/agent" -d "$av/test" "$AV/TestAirborneVehicle.java" 2>>"$av/err"; then
+    if avout=$("$JDK/bin/java" -Xverify:all -cp "$av/agent:$av/test" TestAirborneVehicle "$av/stub" "${av_real[@]}" 2>&1); then
+      say "Java agent：空中载具补丁行为测试通过（真实 BaseVehicle：$([ ${#av_real[@]} -gt 0 ] && echo 已校验 || echo 跳过)）"
+    else
+      bad "空中载具补丁行为测试失败：$(printf '%s' "$avout" | grep -m1 -E 'AssertionError|Exception')"
+    fi
+  else
+    bad "空中载具补丁测试编译失败：$(tail -3 "$av/err")"
+  fi
+  rm -rf "$av"
+fi
+
 # 5a-2. SnowRampAgent 行为测试（桩类 + 真 transformer；能读到正式服游戏 jar 时再对真实 ClimateManager 转换并校验）
 SR="$ROOT/patches/snow-ramp"
 if [ -x "$JDK/bin/javac" ] && [ -d "$SR/test" ]; then
@@ -237,11 +260,11 @@ for spec in 3659676359/MilitaryStorageBackpackCapacity.lua 3815888665/TFC_VoidSt
   if [ -n "$src" ] && sudo -n cat "$src" >"$BR_DIR/.part" 2>/dev/null; then mv "$BR_DIR/.part" "$BR_DIR/${spec##*/}"; fi
 done
 #   anruisi_street_names.lua 同样用正式服装着的 AnruisiTown 街道表和 Minidoracat 小地图源码核对；
-#   anruisi_flight_guide.lua 用 AnruisiTown 的 FirstFlightGuide.lua。
+#   anruisi_flight_ui.lua、anruisi_ceiling.lua 用 AnruisiTown 的 AnruisFlight/*.lua。
 SN_DIR=$(mktemp -d); sn_out=""
-for spec in 3659676359/maps/AnruisiTown/streets.xml 3763913359/client/MinidoracatMiniMap.lua 3763913359/client/MinidoracatMiniMap_StreetData.lua 3659676359/client/AnruisFlight/FirstFlightGuide.lua; do
+for spec in 3659676359/maps/AnruisiTown/streets.xml 3763913359/client/MinidoracatMiniMap.lua 3763913359/client/MinidoracatMiniMap_StreetData.lua 3659676359/client/AnruisFlight/FirstFlightGuide.lua 3659676359/client/AnruisFlight/HUD.lua 3659676359/client/AnruisFlight/Flight.lua; do
   src=$(sudo -n find "$br_ws/${spec%%/*}" -path "*/${spec#*/}" 2>/dev/null | sort -V | tail -1)
-  if [ -z "$src" ] && sudo -n test -d "$br_ws/${spec%%/*}" 2>/dev/null; then bad "工坊模组 ${spec%%/*} 里没有 ${spec#*/}（作者改了文件？MZTAnruisiStreetNames / MZTAnruisiFlightGuide 要重新核对）"; fi
+  if [ -z "$src" ] && sudo -n test -d "$br_ws/${spec%%/*}" 2>/dev/null; then bad "工坊模组 ${spec%%/*} 里没有 ${spec#*/}（作者改了文件？MZTAnruisi* 要重新核对）"; fi
   if [ -n "$src" ] && sudo -n cat "$src" >"$SN_DIR/.part" 2>/dev/null; then mv "$SN_DIR/.part" "$SN_DIR/${spec##*/}"; fi
 done
 tpass=0; tfail=0
@@ -249,7 +272,7 @@ for f in "$ROOT"/tests/*.lua; do
   case "$(basename "$f")" in
     world_container_sync.lua) out=$(lua5.1 "$f" "$MOD/common/media/lua" 2>&1) ;;
     anruisi_bag_room.lua) out=$(lua5.1 "$f" "$BR_DIR" 2>&1) ;;   # 分支里 out=$(…) 之后不能再有命令：下面用 $?
-    anruisi_flight_guide.lua) out=$(lua5.1 "$f" "$SN_DIR" 2>&1) ;;
+    anruisi_flight_ui.lua|anruisi_ceiling.lua) out=$(lua5.1 "$f" "$SN_DIR" 2>&1) ;;
     anruisi_street_names.lua) out=$(lua5.1 "$f" "$SN_DIR" 2>&1) ;;
     *) out=$(lua5.1 "$f" 2>&1) ;;
   esac
