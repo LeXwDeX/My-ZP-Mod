@@ -326,8 +326,26 @@ local function installSlips()
     end
 end
 
+-- the mod builds the gift menu (player -> level and price) itself; its prices get the shop's money format
+local function installGiftMenu()
+    local list = Zamazon.Client and Zamazon.Client.handlers and Zamazon.Client.handlers.subGiftList
+    for i, open in ipairs(list or {}) do
+        list[i] = function(args)
+            local add = ISContextMenu.addOption
+            -- only the levels carry a target, so player names stay as they are
+            ISContextMenu.addOption = function(menu, name, target, ...)
+                return add(menu, target and K.tidy(name) or name, target, ...)
+            end
+            local ok, err = pcall(open, args)
+            ISContextMenu.addOption = add
+            if not ok then error(err) end
+        end
+    end
+end
+
 --================================ install ======================================--
 function M.installPopups()
+    installGiftMenu()
     if ZamazonConfirm then ZamazonConfirm.open = openConfirm end
     if ZamazonPlaceDialog then ZamazonPlaceDialog.open = openPlace end
     if ZamazonNoteWindow then ZamazonNoteWindow.open = openAirdropNote end

@@ -109,6 +109,14 @@ ZamazonUI = { CATEGORY_NAMES = { "Tools" }, cleanName = function(n) return n end
     getSellPrice = function(p) return p / 4 end, drawIcon = function() end,
     cardForType = function(ft) return { name = "Nails", fullType = ft, price = 8, icon = {} } end }
 local originalOpened
+local giftLabels = {}
+ISContextMenu = { addOption = function(_, name) table.insert(giftLabels, name) end }
+local plainAdd = ISContextMenu.addOption
+Zamazon.Client = { handlers = { subGiftList = { function(args)
+    ISContextMenu.addOption({}, "Bob 4 $", nil)
+    ISContextMenu.addOption({}, "Gold - 5.000 $", {})
+    if args.bad then error("bad list") end
+end } } }
 ZamazonWindow = { open = function(t) originalOpened = t end, cardFee = function() return 0 end,
     cardDanger = function() return 0 end }
 ScriptManager = { instance = { getItem = function() return { getDisplayName = function() return "Nails" end } end } }
@@ -213,6 +221,12 @@ eq(pills, 2, "both are pills")
 MZTShop.kit.face(el, 0, 0, 53, 53, 1, 1, 1)
 eq(pills, 2, "square buttons keep the square outline")
 NeatTool = nil
+
+-- the mod's own gift menu: prices in the shop's format, player names untouched, the menu class restored
+Zamazon.Client.handlers.subGiftList[1]({})
+eq(table.concat(giftLabels, "|"), "Bob 4 $|Gold - $5,000", "gift menu")
+assert(not pcall(Zamazon.Client.handlers.subGiftList[1], { bad = true }), "errors still surface")
+eq(ISContextMenu.addOption, plainAdd, "menu class restored")
 
 -- one way to write money
 local tidy = MZTShop.kit.tidy
