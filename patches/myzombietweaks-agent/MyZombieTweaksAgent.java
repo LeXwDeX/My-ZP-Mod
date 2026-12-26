@@ -111,10 +111,10 @@ public final class MyZombieTweaksAgent {
             String name = loaded.getName().replace('.', '/');
             if (BODY_DAMAGE.equals(name) || CONTAINER.equals(name)
                 || INVENTORY_ITEM.equals(name) || CONTAINER_ID.equals(name) || SERVER_PLAYER_DB.equals(name)
-                || LUA_MANAGER.equals(name)) {
+                || LUA_MANAGER.equals(name) || BASE_VEHICLE.equals(name)) { // PZOServerEngine loads BaseVehicle first
                 try {
                     instrumentation.retransformClasses(loaded);
-                } catch (Exception error) {
+                } catch (Exception | LinkageError error) {
                     System.err.println("[MyZombieTweaks] Could not retransform " + name + ": " + error);
                 }
             }

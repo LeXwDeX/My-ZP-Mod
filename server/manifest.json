@@ -91,7 +91,7 @@
       "args": null,
       "order": 60,
       "origin": "patches/myzombietweaks-agent",
-      "sha256": "04c249dd395cc96454714ae93964af714caa631cc4f6bc805675afff84cb58ab"
+      "sha256": "c8f261bcb3947b840bbcba52391f5f11edea93fe9a8f0811d6281385c1671e92"
     },
     {
       "name": "SnowRampAgent",

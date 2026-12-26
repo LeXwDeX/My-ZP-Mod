@@ -45,8 +45,9 @@
    - 原因：`BaseVehicle.update()` 先把载具的 `z` 归 0，只有所在层或下一层有地板时才改成实际层；`breakingObjects`、`damageObjects`、撞人判断都按这个 `z` 查格子，所以直升机飞在 100 米高也会撞坏地面的东西。`isOnScreen()` 又固定按第 0 层投影，镜头升高后判定“不在画面内”，机身不画。
    - 改动：物理高度比 `z` 高出 1 层（2.45 米）以上算“在空中”。`shouldCollideWithCharacters()` 返回 `false`；`breakingObjects()` 清空已登记的物体与减速后返回；`damageObjects(float)` 直接返回；`isOnScreen()` 返回 `true`。自己乘坐的载具停在第 1 层以上时，`isOnScreen()` 也返回 `true`。其余情况走原方法。
    - 物体由服务端破坏，服务端必须装；画面修复只在客户端起作用。对 `pzopt` 覆盖版的 `BaseVehicle` 同样生效。方法或字段对不上时整类不改，日志打 `Unexpected BaseVehicle shape`。
+   - 服务端的 `PZOServerEngine` 会先加载 `BaseVehicle`，所以启动时要对已加载的类重新转换；`server/scripts/acceptance.sh` 检查日志里有 `Patched BaseVehicle`，没有就验收失败。
    - 已知边界：引擎把服务端收到的高度截到 31 个物理单位（约 12.65 层），飞越第 11、12 层有地板的高楼时仍可能撞到该层物体。
-   - 开关：`-Dmzt.airborneVehicles=0`。行为测试：`airbornetest/`，`tools/verify.sh` 已包含（在服务端还会对真实 `BaseVehicle` 转换并校验）。
+   - 开关：`-Dmzt.airborneVehicles=0`（服务端关闭后上面的验收检查会失败，属预期）。行为测试：`airbornetest/`，`tools/verify.sh` 已包含（在服务端还会对真实 `BaseVehicle` 转换并校验）。
 
 ## 构建与校验
 
