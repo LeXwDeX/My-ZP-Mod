@@ -1,10 +1,16 @@
--- Sixth Sense range shortened: 16 -> 6 squares, including the corners of the scanned area; own floor only; passive.
+-- Sixth Sense range shortened: 16 -> 6 squares, including the corners of the scanned area; own floor only; passive; no trait in character creation, no unlock.
 local realPrint = print
 print = function() end
 local function eq(a, b, m) if a ~= b then error("ASSERTION FAILED: " .. m .. " expected " .. tostring(b) .. " got " .. tostring(a)) end end
 local onStart
 isServer = function() return false end
-Events = { OnGameStart = { Add = function(f) onStart = f end } }
+local removed = {}
+local function event(name) return { Remove = function(f) removed[name] = f end } end
+Events = { OnGameStart = { Add = function(f) onStart = f end },
+    LevelPerk = event("LevelPerk"), EveryDays = event("EveryDays"), OnZombieDead = event("OnZombieDead") }
+SandboxVars = { Moodles = { SixthSenseDynamic = true } }
+SixthSenseDynamic = function() end
+CharacterCreationProfession = { isTraitEnabled = function() return true end }
 dofile("mods/MyZombieTweaks/common/media/lua/client/MZTSixthSenseRange.lua")
 
 SixthSense = nil
@@ -34,4 +40,10 @@ local function who(isLocal) return { isLocalPlayer = function() return isLocal e
 eq(SixthSense.hasSixthSense(who(true)), true, "local player without the trait")
 eq(SixthSense.hasSixthSense(who(false)), false, "remote player")
 eq(SixthSense.hasSixthSense(nil), false, "no player")
+eq(SandboxVars.Moodles.SixthSenseDynamic, false, "unlock flag")
+for _, name in ipairs({ "LevelPerk", "EveryDays", "OnZombieDead" }) do eq(removed[name], SixthSenseDynamic, "unlock event " .. name) end
+SixthSense.Trait = "sixth"
+local function trait(kind) return { getType = function() return kind end } end
+eq(CharacterCreationProfession:isTraitEnabled(trait("sixth")), false, "Sixth Sense not offered")
+eq(CharacterCreationProfession:isTraitEnabled(trait("other")), true, "other traits offered")
 print = realPrint
