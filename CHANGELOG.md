@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.63（2026-12-26）
+
+- 商店界面重做（`client/MZTZamazonShop.lua`，NeatUI）：页签、分类、全局搜索、商品卡片网格、右侧详情与购买、凹槽式出售区，可把背包物品拖进窗口出售；购买与出售都要点两次确认。需求：原界面在大字体下文字重叠，用户认可 HTML 样板后照做。
+- 商店模组并入本模组：它是他人作品，仅本服务器自用，不进本公开仓库；`tools/package.sh` 经 `tools/vendor_overlay.py` 从服务端私有目录合入。模组 ID 列表与创意工坊订阅需去掉原条目。
+- 价格、运费、服务端校验与配送仍走原逻辑；抽奖、订单、订阅等经“抽奖 / 订单 / 订阅”按钮进原界面。
+- 验证：`tests/zamazon_shop.lua`；代码复查发现的连点多卖、价格缓存、车辆图标、拖放状态已修复。遗留风险：未在游戏内实机查看画面；不支持手柄；同类型物品出售时由服务端任选一件。
+- 新增商店控制接口（`server/MZTShopControl.lua`）：服务端代码调用 `MZTShop.apply(行列表)`，或把指令写进服务器的 `Zomboid/Lua/MZTShopControl.txt`（游戏内每分钟读取），即可不重启改价、下架、恢复。指令见文件头；默认没有任何指令。验证：`tests/zamazon_control.lua`。
+- 待办（本版不改）：部分价格明显不合理，例如死老鼠与满桶汽油同价 281，需要重新设计定价。
+
 ## 0.3.62（2026-12-26）
 
 - 汉化：ZAMAZON TRADING [B42]（工坊 3816080102，作者未提供中文）简体中文 3438 条，并入 `shared/Translate/CN/`（UI、Sandbox、ItemName、Recorded_Media、Moveables、Recipes、Tooltip、IG_UI、Fluids），只新增键，不改原有键。需求：用户要求在本模组内汉化。

@@ -34,6 +34,10 @@ trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/mods" "$STAGE/MyZombieTweaks_jar"
 cp -a "$MOD" "$STAGE/mods/MyZombieTweaks"
 cp -a "$JAR" "$STAGE/MyZombieTweaks_jar/MyZombieTweaks.jar"
+# 私有整合内容（他人作品，仅本服务器自用）不进公开仓库，打包时合入
+VENDOR="${VENDOR:-/DATA/Coding/MyZombieShop/mods/ZamazonTradingB42}"
+[ -d "$VENDOR" ] || { echo "缺少私有整合内容：$VENDOR" >&2; exit 2; }
+python3 "$ROOT/tools/vendor_overlay.py" "$VENDOR" "$STAGE/mods/MyZombieTweaks"
 find "$STAGE" -type f -exec touch -d '2026-01-01 00:00:00' {} +
 
 ( cd "$STAGE" && zip -qr9D "$ZIP" mods MyZombieTweaks_jar )

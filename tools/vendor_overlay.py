@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Merge the private vendored shop mod into a staged MyZombieTweaks package.
+
+The vendored files are another author's work kept for this server only, so they live
+outside this public repository and are added at package time.
+Usage: vendor_overlay.py <vendored mod dir> <staged MyZombieTweaks dir>
+"""
+import json
+import os
+import shutil
+import sys
+
+src, dst = sys.argv[1], sys.argv[2]
+OWN_ID = {"Zamazon_Viewpoint.lua", "Zamazon_ViewpointPack.lua", "Zamazon_ViewpointShapes.lua"}
+target_root = os.path.join(dst, "common", "media")
+existing = {}
+for root, _, files in os.walk(target_root):
+    for name in files:
+        path = os.path.join(root, name)
+        existing[os.path.relpath(path, target_root).lower()] = path
+
+copied = merged = 0
+seen = set()
+for part in ("42", "common"):
+    source_root = os.path.join(src, part, "media")
+    for root, _, files in os.walk(source_root):
+        for name in files:
+            path = os.path.join(root, name)
+            rel = os.path.relpath(path, source_root)
+            key = rel.lower()
+            if key in seen:
+                sys.exit("vendored mod ships %s twice" % rel)
+            seen.add(key)
+            old = existing.get(key)
+            if old and name.endswith(".json") and "Translate" in rel:
+                with open(path, encoding="utf-8-sig") as f:
+                    table = json.load(f)
+                with open(old, encoding="utf-8-sig") as f:
+                    table.update(json.load(f))
+                with open(old, "w", encoding="utf-8") as f:
+                    json.dump(table, f, ensure_ascii=False, indent=4)
+                merged += 1
+            elif old and name == "sandbox-options.txt":
+                with open(path, "rb") as f:
+                    lines = f.read().splitlines(True)
+                with open(old, "ab") as f:
+                    f.write(b"\n" + b"".join(l for l in lines if not l.strip().startswith(b"VERSION")))
+                merged += 1
+            elif old:
+                sys.exit("unexpected collision: %s" % rel)
+            else:
+                out = os.path.join(target_root, rel)
+                os.makedirs(os.path.dirname(out), exist_ok=True)
+                shutil.copy2(path, out)
+                if name in OWN_ID:
+                    with open(out, "rb") as f:
+                        data = f.read()
+                    with open(out, "wb") as f:
+                        f.write(data.replace(b'"ZamazonTradingB42"', b'"MyZombieTweaks"'))
+                copied += 1
+
+with open(os.path.join(src, "42", "mod.info"), "rb") as f:
+    wanted = [l.strip() for l in f.read().splitlines() if l.startswith((b"pack=", b"tiledef="))]
+info = os.path.join(dst, "common", "mod.info")
+with open(info, "rb") as f:
+    body = f.read().rstrip(b"\r\n")
+have = body.splitlines()
+with open(info, "wb") as f:
+    f.write(b"\n".join([body] + [l for l in wanted if l not in have]) + b"\n")
+print("vendored: %d files copied, %d merged, %d mod.info lines" % (copied, merged, len(wanted)))
