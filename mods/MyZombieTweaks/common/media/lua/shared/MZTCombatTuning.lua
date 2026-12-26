@@ -4,7 +4,7 @@
 
 MZTCombatTuning = MZTCombatTuning or {}
 
-MZTCombatTuning.VERSION = "0.3.60"
+MZTCombatTuning.VERSION = "0.3.61"
 
 local DEFAULTS = {
     noMagazine = true,
@@ -350,6 +350,20 @@ if Events and Events.OnGameStart then
     end)
 end
 
+-- magazineType comes from the item script and is not saved, so a converted gun
+-- loaded from the save is a magazine gun again although it is already marked.
+local function stripMagazine(weapon, md)
+    if type(weapon.getMagazineType) ~= "function" then return false end
+    local ok, magazine = pcall(function() return weapon:getMagazineType() end)
+    if not ok or type(magazine) ~= "string" or magazine == "" then return false end
+    if md.MZT_CT_OrigMagazine == nil then
+        md.MZT_CT_OrigMagazine = magazine
+    end
+    pcall(function() weapon:setMagazineType(nil) end)
+    pcall(function() weapon:setContainsClip(false) end)
+    return true
+end
+
 -- side must be "client" or "server". The two sides share item modData in MP,
 -- so separate markers are required; original values keep the result idempotent
 -- even when the other side has already applied its copy.
@@ -369,7 +383,11 @@ function MZTCombatTuning.applyWeapon(weapon, side)
     if md[marker] then
         -- Migration for weapons marked by 0.3.2-0.3.5: converted guns use one
         -- native fill callback, timed by the Reloading-based action hook.
-        return ensureFastMagazineReload(weapon, md)
+        local stripped = false
+        if config.noMagazine and md.MZT_CT_OrigMagazine ~= nil then
+            stripped = stripMagazine(weapon, md)
+        end
+        return ensureFastMagazineReload(weapon, md) or stripped
     end
 
     local ranged = false
@@ -382,17 +400,7 @@ function MZTCombatTuning.applyWeapon(weapon, side)
     -- magazine-less firearm and loads loose rounds through the normal reload
     -- animation. Existing magazine items become obsolete by design.
     if ranged and config.noMagazine then
-        local magazine = nil
-        if type(weapon.getMagazineType) == "function" then
-            local ok, value = pcall(function() return weapon:getMagazineType() end)
-            if ok then magazine = value end
-        end
-        if type(magazine) == "string" and magazine ~= "" then
-            if md.MZT_CT_OrigMagazine == nil then
-                md.MZT_CT_OrigMagazine = magazine
-            end
-            pcall(function() weapon:setMagazineType(nil) end)
-        end
+        stripMagazine(weapon, md)
         pcall(function() weapon:setContainsClip(false) end)
 
         -- Fill in one native load callback; the action timing hook above sets

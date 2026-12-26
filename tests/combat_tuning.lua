@@ -132,6 +132,12 @@ MZTCombatTuning.applyWeapon(capped, "server")
 assert(capped._condition == 0, "unbreakable weapons must keep zero wear")
 assert(capped._hits == 8, "hit count must respect the cap")
 
+-- magazineType is not saved: a marked gun loaded from the save must lose it again
+gun._mag = "Base.9mmClip"
+assert(MZTCombatTuning.applyWeapon(gun, "server") == true, "reloaded gun must be stripped again")
+assert(gun._mag == nil, "magazine type restored by item load must be cleared")
+assert(MZTCombatTuning.applyWeapon(gun, "server") == false, "second apply must be idempotent")
+
 assert(MZTCombatTuning.scaledWearChance(0, 4) == nil)
 assert(MZTCombatTuning.scaledWearChance(15, 3) == 45)
 assert(MZTCombatTuning.scaledWearChance(2, 4) == 8)
