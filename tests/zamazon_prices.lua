@@ -61,6 +61,11 @@ Zamazon = Z
 assert(loadfile("mods/MyZombieTweaks/common/media/lua/shared/MZTZamazonPriceTable.lua"))()
 assert(next(MZTShop.priceTable.price), "the generated table loads")
 for ft, cap in pairs(MZTShop.priceTable.cap) do assert(cap < MZTShop.priceTable.price[ft], "cap under price: " .. ft) end
+do -- the cheapest goods are told apart at a glance
+    local p = MZTShop.priceTable.price
+    local dung, shirt, trousers = p["Base.Dung_Rat"], p["Base.Tshirt_DefaultTEXTURE"], p["Base.Trousers_DefaultTEXTURE"]
+    assert(dung <= 2 and shirt >= dung + 10 and trousers >= shirt + 8, "cheap goods are spread out")
+end
 for name in pairs(MZTShop.priceTable.car) do assert(name:find("^%w+%.%w"), "full vehicle name: " .. name) end
 MZTShop.priceTable = { price = { ["Base.PropaneTank"] = 665, ["Mod.Turret"] = 30000, ["Mod.Box"] = 100, ["Mod.Piece"] = 11, ["Mod.BrokenGlass"] = 13, ["Mod.ArmourA"] = 90, ["Mod.ArmourB"] = 90,
         [cards[1]] = 4, [cards[2]] = 4, [cards[3]] = 310 },
