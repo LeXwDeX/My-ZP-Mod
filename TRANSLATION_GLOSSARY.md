@@ -1,0 +1,125 @@
+# 翻译词典
+
+汉化统一用词的唯一来源。新写或修改任何中文文字（`Translate/CN`）前先查这里；词典没有的词，先查游戏自带中文，再把定下的叫法补进来。只管显示文字，不改物品 ID。
+
+- **优先级**：游戏自带中文 > 本词典 > 自拟。物品名、技能名必须和游戏里显示的一模一样，玩家才能对上号。
+- **“不要用”一栏会自动检查**：`tools/verify_checks.py` 的 `glossary` 检查扫描 `Translate/CN` 全部文字，出现就报错。多个词用“、”隔开，只写不会误伤别的词的写法。
+- **改词**：改这张表，再把已有文字一起改掉。暂时改不了的旧文字，把键写进最后一节。
+
+## 游戏通用
+
+|英文|中文|不要用|说明|
+|-|-|-|-|
+|Zombie|僵尸|丧尸|游戏自带中文以“僵尸”为主|
+|Horde|尸群|||
+|Sprinter|冲刺者|||
+|Safehouse|安全屋|||
+|Inventory|背包|||
+|Right-click|右键点击|右键单击||
+|Options > Mods|选项 > 模组|||
+|Add / Remove Weapon Upgrade|安装配件 / 移除配件||右键菜单原文|
+
+## 技能
+
+|英文|中文|不要用|说明|
+|-|-|-|-|
+|Long Blade / Short Blade|长刀 / 短刀|长刃武器、短刃武器||
+|Long Blunt / Short Blunt|长棍 / 短棍|长钝器、短钝器||
+|Axe / Spear|斧头 / 长矛|||
+|Electrical|电工|||
+|Welding|金工|||
+|Mechanics|技工||车辆维修技能|
+|Carpentry / Masonry|木工 / 石工|||
+|Blacksmithing / Smelting|锻造 / 熔炼|||
+|Tailoring|缝纫|||
+|Foraging / Trapping|搜寻 / 诱捕|||
+|Farming / Animal Care|农业 / 畜牧|||
+|Maintenance|维护|||
+|Aiming / Reloading|瞄准 / 装填|||
+|Nimble / Lightfooted / Sneaking|灵活 / 轻巧 / 潜行|||
+|Fitness / Strength|体格 / 力量|||
+
+## 物品与材料
+
+|英文|中文|不要用|说明|
+|-|-|-|-|
+|Scrap Electronics|电子废料|||
+|Amplifier|扬声器||`Base.Amplifier`；游戏就这么叫，不写“放大器”|
+|Radio Receiver|无线电接收器|||
+|Door Hinge|门铰链||`Base.Hinge`|
+|Duct Tape|管道胶带|布基胶带|`Base.DuctTape`；普通“胶带”是 `Base.Scotchtape`|
+|Electrical Wire / Wire|电线 / 铁丝||`Base.ElectricWire` / `Base.Wire`，不能混用|
+|Steel Sheet / Small Steel Sheet|金属板 / 小金属板|||
+|Scrap Metal|金属废料||`Base.ScrapMetal`|
+|Iron Pipe / Steel Rod|金属管 / 金属棒|||
+|Car Battery|汽车电池|汽车电瓶|`Base.CarBattery1`|
+|Screwdriver|螺丝刀|螺丝起子||
+|Crowbar|撬棍|||
+|Welding Torch|丙烷喷灯||`Base.BlowTorch`|
+|Rag|碎布条||`Base.RippedSheets`|
+|Shotgun|霰弹枪|散弹枪||
+
+## 地名
+
+|英文|中文|不要用|说明|
+|-|-|-|-|
+|Louisville|路易斯维尔|路易维尔||
+|Muldraugh|马尔德劳|||
+|West Point|西点|||
+|Riverside|河畔镇|||
+|Rosewood|罗斯伍德|||
+|March Ridge|三月岭|||
+|Fallas Lake|法拉斯湖|||
+
+## 光剑模组（Sable de Luz）
+
+|英文|中文|不要用|说明|
+|-|-|-|-|
+|Lightsaber|光剑|光刃剑||
+|Double-bladed lightsaber|双刃光剑|||
+|Blade / Hilt|剑刃 / 剑柄|||
+|Emitter / Switch / Grip / Pommel|发射器 / 开关 / 握柄 / 柄尾||剑柄四个部件|
+|Kyber crystal|凯伯水晶|开伯水晶、凯博水晶||
+|Dormant / Cracked crystal|沉睡的 / 裂纹|||
+|Attune / Purify|共鸣 / 净化|||
+|The Force|原力|||
+|Force echo|原力回响|||
+|Jedi|绝地|杰迪||
+|Padawan|学徒|帕达万||
+|Jedi Knight / Master / Grand Master|绝地武士 / 绝地大师 / 绝地宗师|||
+|Push / Speed|推击 / 加速|||
+|Chaos / Lightning|混沌 / 闪电|||
+|Telekinesis|念力|||
+|Freeze / Sense / Control|冰冻 / 感知 / 控制|||
+|Thrust / Spin / Force Leap|突刺 / 旋斩 / 原力跃击|||
+|Finisher|终结技|||
+|Scout droid|侦察机器人|||
+|AI core / Power cell|AI 核心 / 能量电池|||
+
+## 待改的旧文字
+
+这些键里还有“不要用”的词，下次发布时顺手改掉并从这里删除；不得新增。
+- `IGUI_SL_DroideCargarBateria`
+- `IGUI_SNT_PW_BatsBack`
+- `IGUI_SNT_PW_DragHint`
+- `RM_ZamazonMC_COMBAT_3`
+- `RM_ZamazonMC_COMBAT_4`
+- `Sandbox_MyZombieTweaks_CataclysmFirstWavePercent_tooltip`
+- `Sandbox_MyZombieTweaks_CataclysmHealthPercent`
+- `Sandbox_MyZombieTweaks_CataclysmHealthPercent_tooltip`
+- `Sandbox_MyZombieTweaks_CataclysmSprinterPercent`
+- `Sandbox_MyZombieTweaks_CataclysmSprinterPercent_tooltip`
+- `Sandbox_MyZombieTweaks_CataclysmStrongZombies`
+- `Sandbox_MyZombieTweaks_CataclysmStrongZombies_tooltip`
+- `Sandbox_Zamazon_EauDeZedHours`
+- `Sandbox_Zamazon_EauDeZedUses`
+- `Sandbox_Zamazon_EauDeZedUses_tooltip`
+- `Sandbox_Zamazon_OrigPriceEauDeZed`
+- `Sandbox_Zamazon_OrigPriceEauDeZed_tooltip`
+- `Tooltip_ZamazonEauDeZed`
+- `UI_PZOptZH_Problem_MemoryWhy`
+- `UI_Zamazon_D_5`
+- `UI_Zamazon_D_6`
+- `UI_Zamazon_OrigD_FixAll`
+- `UI_Zamazon_W_Blunt`
+- `UI_Zamazon_W_SmallBlunt`

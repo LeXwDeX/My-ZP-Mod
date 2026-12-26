@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""verify.sh 的三条补充断言（只用标准库）。
+"""verify.sh 的补充断言（只用标准库）。
 
-用法：verify_checks.py [仓库根目录] [--check version|cjk|i18n|timescale ...]   默认检查全部
+用法：verify_checks.py [仓库根目录] [--check version|cjk|i18n|glossary|timescale ...]   默认检查全部
 输出：每条断言一行 "OK  ..."，每个问题一行 "FAIL  ..."；有任何 FAIL 时退出码 1。
 
   version  mod.info 的 modversion == CHANGELOG.md 第一条版本号 == MZTCombatTuning.VERSION
@@ -11,6 +11,7 @@
   timescale  统一缩放因子：MZTTimeScale.SLOW 与 server/manifest.json 的 tsc.nutritionScale / tsc.calorieScale
            （= 1/SLOW）和 patches/food-rot 的腐烂常量（= 0.4/SLOW）一致；MOD 里除 MZTTimeScale.lua 外不得再写缩放常量
   i18n     CN 翻译里 MZT / MyZombieTweaks / VHSQueue 自有键：CH、EN 必须都有，且 EN 的值不含中文
+  glossary TRANSLATION_GLOSSARY.md “不要用”的词不得出现在 CN 翻译里（“待改的旧文字”列出的键除外，改掉后要删行）
 """
 import glob
 import json
@@ -27,6 +28,7 @@ EXEMPT_LANGS = {"EN"}
 MOD_REL = os.path.join("mods", "MyZombieTweaks")
 LUA_REL = os.path.join(MOD_REL, "common", "media", "lua")
 TRANSLATE_REL = os.path.join(LUA_REL, "shared", "Translate")
+GLOSSARY_REL = "TRANSLATION_GLOSSARY.md"
 ALLOWLIST_REL = os.path.join("tools", "cjk-literal-allowlist.txt")
 
 problems = []
@@ -246,6 +248,38 @@ def check_i18n(root):
            % (total, len(cn_files)))
 
 
+# ---------------------------------------------------------------- glossary
+def check_glossary(root):
+    try:
+        text = read_text(os.path.join(root, GLOSSARY_REL))
+    except OSError as error:
+        fail("读不到 %s：%s" % (GLOSSARY_REL, error))
+        return
+    table, _, old = text.partition("## 待改的旧文字")
+    avoid = {}
+    for line in table.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.startswith("|") else []
+        if len(cells) >= 3 and cells[1] != "中文" and not set(cells[1]) <= {"-"}:
+            avoid.update((word, cells[1]) for word in cells[2].split("、") if word)
+    listed = set(re.findall(r"^- `([^`]+)`", old, re.M))
+    if not avoid:
+        fail("%s 里没有解析到“不要用”的词" % GLOSSARY_REL)
+        return
+    bad, seen = 0, set()
+    for path in sorted(glob.glob(os.path.join(root, TRANSLATE_REL, "CN", "*.json"))):
+        for key, value in (load_json(path) or {}).items():
+            words = [w for w in avoid if isinstance(value, str) and w in value]
+            if words and key in listed:
+                seen.add(key)
+            elif words:
+                bad += 1
+                fail("用词不合词典：CN/%s %s 写了“%s”，应为“%s”" % (os.path.basename(path), key, words[0], avoid[words[0]]))
+    for key in sorted(listed - seen):
+        bad += 1
+        fail("%s 的“待改的旧文字”已过期，请删除：%s" % (GLOSSARY_REL, key))
+    if not bad:
+        ok("翻译词典：%d 个禁用写法没有新出现，待改旧文字 %d 条" % (len(avoid), len(listed)))
+
 # ------------------------------------------------------------- timescale
 def float32_bytes(value):
     import struct
@@ -307,7 +341,7 @@ def check_timescale(root):
         ok("缩放因子统一：SLOW=%g，tsc.*=%g，食物腐烂=%g" % (slow, factor, 0.4 * factor))
 
 
-CHECKS = {"version": check_version, "cjk": check_cjk, "i18n": check_i18n, "timescale": check_timescale}
+CHECKS = {"version": check_version, "cjk": check_cjk, "i18n": check_i18n, "glossary": check_glossary, "timescale": check_timescale}
 
 
 def main(argv):

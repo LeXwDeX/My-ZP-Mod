@@ -177,6 +177,8 @@ PZ 翻译按 Mods 顺序加载，**后加载覆盖先加载**。分析时必须�
 
 ## 3. 汉化：怎么办、怎么理解
 
+**用词先查 [TRANSLATION_GLOSSARY.md](./TRANSLATION_GLOSSARY.md)（翻译词典，统一叫法的唯一来源）**：写任何中文前先查；没有的词按游戏自带中文定，再补进词典。“不要用”的写法由 `tools/verify_checks.py` 的 `glossary` 检查拦截。
+
 ### 3.1 PZ 翻译文件的结构
 
 翻译文件在：
@@ -264,6 +266,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ### 3.7 汉化验收清单
 
+- [ ] 用词符合翻译词典；新定的叫法已补进词典。
 - [ ] 目标 key 在正确的分类文件里（不是自定义文件名）。
 - [ ] 自定义 UI key 带 `ContextMenu_` / `IGUI_` 前缀。
 - [ ] `ItemName`、`Fluid_Container`、`Moveables`、`Recipes` 中同一 ID 的显示名一致（或已说明合理差异）。

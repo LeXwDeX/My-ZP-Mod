@@ -44,6 +44,7 @@ def good_tree(root):
     write_json(root, "CN", "IG_UI.json", cn)
     write_json(root, "CH", "IG_UI.json", ch)
     write_json(root, "EN", "IG_UI.json", en)
+    write(root, "TRANSLATION_GLOSSARY.md", "|英文|中文|不要用|说明|\n|-|-|-|-|\n|Zombie|僵尸|丧尸、活尸||\n|Horde|尸群|||\n\n## 待改的旧文字\n\n")
 
 
 def run(root, *checks):
@@ -109,6 +110,7 @@ try:
     expect("good tree passes all checks", root, (), 0)
     expect("good tree: version", root, ("version",), 0, "版本一致")
     expect("good tree: cjk", root, ("cjk",), 0, "全部在白名单")
+    expect("good tree: glossary", root, ("glossary",), 0, "翻译词典：2 个禁用写法")
     expect("good tree: i18n", root, ("i18n",), 0, "三语齐全")
 finally:
     shutil.rmtree(root, ignore_errors=True)
@@ -155,6 +157,9 @@ finally:
     shutil.rmtree(root, ignore_errors=True)
 
 # 3. own keys in three languages
+mutate("glossary: a banned word", ("glossary",), "应为“僵尸”", set_key("CN", "IGUI_Other_D", "一只活尸"))
+mutate("glossary: a stale exception", ("glossary",), "已过期，请删除：IGUI_Other_D",
+       lambda root: write(root, "TRANSLATION_GLOSSARY.md", "|Zombie|僵尸|丧尸||\n## 待改的旧文字\n- `IGUI_Other_D`\n"))
 mutate("i18n: CH lacks an own key", ("i18n",), "CH/IG_UI.json 缺 1 个自有键：IGUI_MZT_A", drop_key("CH", "IGUI_MZT_A"))
 mutate("i18n: EN lacks a VHSQueue key", ("i18n",), "EN/IG_UI.json 缺 1 个自有键：IGUI_VHSQueue_B", drop_key("EN", "IGUI_VHSQueue_B"))
 mutate("i18n: EN value has Chinese", ("i18n",), "EN/IG_UI.json 有 1 个自有键的值含中文：IGUI_MZT_A", set_key("EN", "IGUI_MZT_A", "甲 text"))
