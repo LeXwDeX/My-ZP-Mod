@@ -1,4 +1,4 @@
--- Sixth Sense range shortened: 16 -> 6 squares, including the corners of the scanned area; own floor only.
+-- Sixth Sense range shortened: 16 -> 6 squares, including the corners of the scanned area; own floor only; passive.
 local realPrint = print
 print = function() end
 local function eq(a, b, m) if a ~= b then error("ASSERTION FAILED: " .. m .. " expected " .. tostring(b) .. " got " .. tostring(a)) end end
@@ -14,6 +14,7 @@ eq(SixthSense, nil, "absent")
 local nearest
 local scanned = {}
 SixthSense = { maxCheckSquare = 17, getSixthSenseDistance = function() return nearest end,
+    hasSixthSense = function() return false end,
     SquareUpdate = function(_, _, z) scanned[#scanned + 1] = z end }
 onStart(); onStart()
 eq(SixthSense.maxCheckSquare, 6, "scan range")
@@ -29,4 +30,8 @@ for _, playerZ in ipairs({ 0, 2, 0.5 }) do
     eq(#scanned, 1, "floors scanned at z " .. playerZ)
     eq(scanned[1], playerZ, "floor scanned at z " .. playerZ)
 end
+local function who(isLocal) return { isLocalPlayer = function() return isLocal end } end
+eq(SixthSense.hasSixthSense(who(true)), true, "local player without the trait")
+eq(SixthSense.hasSixthSense(who(false)), false, "remote player")
+eq(SixthSense.hasSixthSense(nil), false, "no player")
 print = realPrint

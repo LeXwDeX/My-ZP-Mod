@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.58（2026-12-26）
+
+- 调整：第六感（工坊 2863908612）改为被动：装了模组的玩家直接生效，不用在建角色时选特质，也不用达成解锁条件（`client/MZTSixthSenseRange.lua`）。不给角色添加特质、不改存档。测试：`tests/sixthsense_range.lua`。
+- 包含未单独上线的 0.3.57。
+- 版本号随 `mod.info` 提升到 0.3.58。
+
 ## 0.3.57（2026-12-26）
 
 - 调整：第六感（工坊 2863908612）的感知范围从 8 格缩短到 6 格（`client/MZTSixthSenseRange.lua`），并且只感知角色所在的这一层（之前上下各 1 层也能感知）。测试：`tests/sixthsense_range.lua`。

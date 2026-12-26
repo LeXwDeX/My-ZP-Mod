@@ -18,7 +18,7 @@ if not isServer() then return end
 local M = _G.MZTAutoLearnSync or {}
 _G.MZTAutoLearnSync = M
 
-M.VERSION = "0.3.57"
+M.VERSION = "0.3.58"
 M.PF_RECIPES = 1 -- SyncPlayerFieldsPacket.PF_Recipes, as ISResearchRecipe.lua sends it
 
 local LOG = "[MyZombieTweaks] AutoLearnSync: "
