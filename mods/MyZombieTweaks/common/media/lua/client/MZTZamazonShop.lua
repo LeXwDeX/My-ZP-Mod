@@ -51,11 +51,11 @@ local function three(el, name, x, y, w, h, a, r, g, b)
         getTexture(UI .. name .. "R.png"), a, r, g, b)
 end
 
--- NeatUI button: a solid fill under the framework's outline, a pill when wide and a rounded square
--- otherwise. Shared with the re-drawn machine windows
+-- NeatUI button: a solid fill under the framework's outline, a rounded square for square buttons and a
+-- pill for the rest (the square art stretched to a two-character label looked blurred). Shared with the re-drawn machine windows
 local function face(el, x, y, w, h, r, g, b, a)
     a = a or 1
-    if w < h * 1.6 then
+    if w < h * 1.2 then
         local fill, border = getTexture(UI .. "Button/Background.png"), getTexture(UI .. "Button/Boarder.png")
         if fill and border then
             el:drawTextureScaled(fill, x, y, w, h, 0.85 * a, r, g, b)
@@ -66,7 +66,9 @@ local function face(el, x, y, w, h, r, g, b, a)
         -- plain fill stepped at the corners so every edge ends under the outline's stroke:
         -- the framework's pill texture has a square right end that showed outside it
         local edge, corner = math.floor(h * 4.5 / 64 + 0.5), math.floor(h / 8 + 0.5)
-        el:drawRect(x + edge, y + corner, w - 2 * edge, h - 2 * corner, 0.85 * a, r, g, b)
+        -- the outline's ends are squeezed when the button is narrower than both of them
+        local side = math.floor(edge * math.min(1, w / (2 * h)))
+        el:drawRect(x + side, y + corner, w - 2 * side, h - 2 * corner, 0.85 * a, r, g, b)
         el:drawRect(x + corner, y + edge, w - 2 * corner, corner - edge, 0.85 * a, r, g, b)
         el:drawRect(x + corner, y + h - corner, w - 2 * corner, corner - edge, 0.85 * a, r, g, b)
         three(el, "Button/Button_FULL_", x, y, w, h, a, 0.4, 0.4, 0.4)
@@ -113,6 +115,10 @@ local function styleEntry(e)
     e.backgroundColor = { r = 0.08, g = 0.08, b = 0.08, a = 0.95 }
     e.borderColor = { r = FILL.line[1], g = FILL.line[2], b = FILL.line[3], a = 0.9 }
 end
+
+-- orders of the left column of the sell page; "Default" keeps the order of the inventory
+local SELL_SORTS = { "Default", "Most", "Fewest", "Dearest", "Cheapest", "Damaged" }
+M.sellSort = "Default"
 
 --================================ widgets ======================================--
 local Button = ISButton:derive("MZTShopButton")
@@ -476,9 +482,19 @@ function Window:createChildren()
     local half = math.floor((self.width - pad * 3) / 2)
     local titleH = fh + pad
     self.halfW, self.basketX = half, pad * 2 + half
-    self.sellSearch = self:searchBox(pad, bodyY + titleH, half - (subW + pad) * 2)
-    self.sellSortButton = self:button(pad + half - subW * 2 - pad, bodyY + titleH, subW, text("Sort" .. M.sellSort), Window.sortMenu)
-    self.sellGroupButton = self:button(pad + half - subW, bodyY + titleH, subW, text("All"), Window.sellMenu)
+    -- the two buttons are as wide as their longest label, the search box takes the rest
+    local sortLabels, groupLabels = {}, { text("All") }
+    for _, sort in ipairs(SELL_SORTS) do table.insert(sortLabels, text("Sort" .. sort)) end
+    for _, name in ipairs(ZamazonUI.CATEGORY_NAMES) do table.insert(groupLabels, name) end
+    local function widthFor(labels)
+        local widest = 0
+        for _, s in ipairs(labels) do widest = math.max(widest, textW(s)) end
+        return math.min(widest + fh, subW)
+    end
+    local sortW, groupW = widthFor(sortLabels), widthFor(groupLabels)
+    self.sellSearch = self:searchBox(pad, bodyY + titleH, half - sortW - groupW - pad * 2)
+    self.sellGroupButton = self:button(pad + half - groupW, bodyY + titleH, groupW, text("All"), Window.sellMenu)
+    self.sellSortButton = self:button(self.sellGroupButton.x - pad - sortW, bodyY + titleH, sortW, text("Sort" .. M.sellSort), Window.sortMenu)
     local ownedY = titleH + rowH + pad
     self.ownedList = self:grid(pad, bodyY + ownedY, half, bodyH - ownedY, function(row, one)
         if not one and isShiftKeyDown() then self:askAmount(row) else self:basketAdd(row, one and 1 or nil) end
@@ -961,10 +977,6 @@ end
 function Window:sellShown(g)
     return (not self.sellCategory or g.entry.categoryId == self.sellCategory) and matches(g.search, self.sellSearch.query)
 end
-
--- orders of the left column; "Default" keeps the order of the inventory
-local SELL_SORTS = { "Default", "Most", "Fewest", "Dearest", "Cheapest", "Damaged" }
-M.sellSort = "Default"
 
 function Window:sortMenu()
     local menu = ISContextMenu.get(0, getMouseX(), getMouseY())

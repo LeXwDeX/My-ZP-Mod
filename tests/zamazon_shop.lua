@@ -196,6 +196,24 @@ eq(#w.ownedList.cards, 0, "category filter")
 w.sellCategory = nil
 w.sellSearch.value = ""; w:update()
 
+-- the sort and category buttons fit their labels and stay clear of the search box
+local sortB, groupB = w.sellSortButton, w.sellGroupButton
+eq(sortB.width, #"UI_MZT_Shop_SortCheapest" * 10 + 38, "as wide as the longest order")
+assert(groupB.width < sortB.width, "category button fits its own labels")
+assert(sortB.x + sortB.width < groupB.x, "side by side")
+assert(w.sellSearch.x + w.sellSearch.width < sortB.x, "search box ends before them")
+
+-- a two-character label gets the same outline whichever side of a pixel its width falls
+local pills = 0
+NeatTool = { ThreePatch = { drawHorizontal = function() pills = pills + 1 return true end } }
+local el = { drawRect = function() end, drawTextureScaled = function() end }
+MZTShop.kit.face(el, 0, 0, 84, 53, 1, 1, 1)
+MZTShop.kit.face(el, 0, 0, 86, 53, 1, 1, 1)
+eq(pills, 2, "both are pills")
+MZTShop.kit.face(el, 0, 0, 53, 53, 1, 1, 1)
+eq(pills, 2, "square buttons keep the square outline")
+NeatTool = nil
+
 -- sorting the left column: nails x2 at $2, a pen at $10, a fork at $5
 local function shown(sort)
     MZTShop.sellSort = sort
