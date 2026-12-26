@@ -34,11 +34,11 @@
     "Sandbox_MyZombieTweaks_CataclysmWaveIntervalHours": "每波間隔（遊戲小時）",
     "Sandbox_MyZombieTweaks_CataclysmWaveIntervalHours_tooltip": "上一波刷出後，隔多少遊戲小時刷下一波。最後一波之後，下一場大災變按原模組的時間表進行。",
     "Sandbox_MyZombieTweaks_CataclysmFirstWavePercent": "第一波規模（%%）",
-    "Sandbox_MyZombieTweaks_CataclysmFirstWavePercent_tooltip": "第一波喪屍數佔大災變設定數量的百分比，之後每波平均增加，最後一波為 100%%。例：40 且 4 波 = 40%%、60%%、80%%、100%%。",
-    "Sandbox_MyZombieTweaks_CataclysmStrongZombies": "大災變喪屍強化",
-    "Sandbox_MyZombieTweaks_CataclysmStrongZombies_tooltip": "大災變期間（第一波到最後一波結束後的追擊時間）刷出的喪屍：生命值按下面的比例提高（只在剛刷出、未受傷時），並有一部分變為衝刺者。",
-    "Sandbox_MyZombieTweaks_CataclysmHealthPercent": "強化喪屍生命值（%%）",
-    "Sandbox_MyZombieTweaks_CataclysmHealthPercent_tooltip": "強化喪屍的生命值是普通喪屍的百分之幾。200 = 兩倍，接近「堅韌」。只對未受傷的喪屍生效。",
-    "Sandbox_MyZombieTweaks_CataclysmSprinterPercent": "強化喪屍衝刺者比例（%%）",
-    "Sandbox_MyZombieTweaks_CataclysmSprinterPercent_tooltip": "強化喪屍中變為衝刺者的比例。原本就是衝刺者的不受影響。"
+    "Sandbox_MyZombieTweaks_CataclysmFirstWavePercent_tooltip": "第一波殭屍數佔大災變設定數量的百分比，之後每波平均增加，最後一波為 100%%。例：40 且 4 波 = 40%%、60%%、80%%、100%%。",
+    "Sandbox_MyZombieTweaks_CataclysmStrongZombies": "大災變殭屍強化",
+    "Sandbox_MyZombieTweaks_CataclysmStrongZombies_tooltip": "大災變期間（第一波到最後一波結束後的追擊時間）刷出的殭屍：生命值按下面的比例提高（只在剛刷出、未受傷時），並有一部分變為衝刺者。",
+    "Sandbox_MyZombieTweaks_CataclysmHealthPercent": "強化殭屍生命值（%%）",
+    "Sandbox_MyZombieTweaks_CataclysmHealthPercent_tooltip": "強化殭屍的生命值是普通殭屍的百分之幾。200 = 兩倍，接近「堅韌」。只對未受傷的殭屍生效。",
+    "Sandbox_MyZombieTweaks_CataclysmSprinterPercent": "強化殭屍衝刺者比例（%%）",
+    "Sandbox_MyZombieTweaks_CataclysmSprinterPercent_tooltip": "強化殭屍中變為衝刺者的比例。原本就是衝刺者的不受影響。"
 }

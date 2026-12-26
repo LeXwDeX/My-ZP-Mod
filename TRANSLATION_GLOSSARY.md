@@ -23,7 +23,7 @@
 
 |英文|中文|不要用|说明|
 |-|-|-|-|
-|Long Blade / Short Blade|长刀 / 短刀|长刃武器、短刃武器||
+|Long Blade / Short Blade|长刀 / 短刀|长刃、短刃||
 |Long Blunt / Short Blunt|长棍 / 短棍|长钝器、短钝器||
 |Axe / Spear|斧头 / 长矛|||
 |Electrical|电工|||
@@ -47,7 +47,7 @@
 |Amplifier|扬声器||`Base.Amplifier`；游戏就这么叫，不写“放大器”|
 |Radio Receiver|无线电接收器|||
 |Door Hinge|门铰链||`Base.Hinge`|
-|Duct Tape|管道胶带|布基胶带|`Base.DuctTape`；普通“胶带”是 `Base.Scotchtape`|
+|Duct Tape|管道胶带|布基胶带、强力胶带|`Base.DuctTape`；普通“胶带”是 `Base.Scotchtape`|
 |Electrical Wire / Wire|电线 / 铁丝||`Base.ElectricWire` / `Base.Wire`，不能混用|
 |Steel Sheet / Small Steel Sheet|金属板 / 小金属板|||
 |Scrap Metal|金属废料||`Base.ScrapMetal`|
@@ -96,30 +96,28 @@
 |Scout droid|侦察机器人|||
 |AI core / Power cell|AI 核心 / 能量电池|||
 
+## 生化危机怪物（Resident Evil BOWs）
+
+|英文|中文|不要用|说明|
+|-|-|-|-|
+|B.O.W.|B.O.W.||保留原文；选项页标题写“生化危机怪物”|
+|Boss|Boss||名字后的“ (Boss)”必须是半角括号加前导空格，模组会按原样截掉它|
+|Cerberus / Zombie Dog|地狱犬 / 僵尸犬|||
+|Hunter / Beta / Gamma|猎杀者 / 猎杀者 β / 猎杀者 γ|||
+|Chimera|奇美拉|||
+|Tyrant / Mr. X / Nemesis|暴君 / X 先生 / 追踪者|||
+|Lisa Trevor|丽莎·特雷沃|||
+|Web Spinner / Black Tiger|织网巨蛛 / 黑虎巨蛛|||
+|Licker|舔食者|||
+|Ivy|常春藤怪|||
+|G (stage 1) / G-Adult|G（第一形态） / G 成体|||
+|Drain Deimos|吸血巨蚤|||
+|Pale Head / Crimson Head|苍白僵尸 / 红头僵尸|||
+|Parasite Zombie|寄生僵尸|||
+|Spawn chance / Spawn places|刷新几率 / 刷新地点|||
+
 ## 待改的旧文字
 
 这些键里还有“不要用”的词，下次发布时顺手改掉并从这里删除；不得新增。
-- `IGUI_SL_DroideCargarBateria`
-- `IGUI_SNT_PW_BatsBack`
-- `IGUI_SNT_PW_DragHint`
-- `RM_ZamazonMC_COMBAT_3`
-- `RM_ZamazonMC_COMBAT_4`
-- `Sandbox_MyZombieTweaks_CataclysmFirstWavePercent_tooltip`
-- `Sandbox_MyZombieTweaks_CataclysmHealthPercent`
-- `Sandbox_MyZombieTweaks_CataclysmHealthPercent_tooltip`
-- `Sandbox_MyZombieTweaks_CataclysmSprinterPercent`
-- `Sandbox_MyZombieTweaks_CataclysmSprinterPercent_tooltip`
-- `Sandbox_MyZombieTweaks_CataclysmStrongZombies`
-- `Sandbox_MyZombieTweaks_CataclysmStrongZombies_tooltip`
-- `Sandbox_Zamazon_EauDeZedHours`
-- `Sandbox_Zamazon_EauDeZedUses`
-- `Sandbox_Zamazon_EauDeZedUses_tooltip`
-- `Sandbox_Zamazon_OrigPriceEauDeZed`
-- `Sandbox_Zamazon_OrigPriceEauDeZed_tooltip`
-- `Tooltip_ZamazonEauDeZed`
-- `UI_PZOptZH_Problem_MemoryWhy`
-- `UI_Zamazon_D_5`
-- `UI_Zamazon_D_6`
-- `UI_Zamazon_OrigD_FixAll`
-- `UI_Zamazon_W_Blunt`
-- `UI_Zamazon_W_SmallBlunt`
+
+目前没有。

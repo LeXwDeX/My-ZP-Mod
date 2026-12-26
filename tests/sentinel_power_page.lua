@@ -45,7 +45,7 @@ function isServer() return false end
 local TRS = {}
 TRS.cn = {
     IGUI_SNT_PW_Away = "相距 %1 格",
-    IGUI_SNT_PW_BatsBack = "%1 块汽车电瓶",
+    IGUI_SNT_PW_BatsBack = "%1 块汽车电池",
     IGUI_SNT_PW_Built = "已建造",
     IGUI_SNT_PW_Cab = "电池柜",
     IGUI_SNT_PW_CabDesc = "用汽车电池储存电力 (8 块电池，每块 1 kWh)。右键放入或取出电池。每个逆变器最多 2 个。",
@@ -58,7 +58,7 @@ TRS.cn = {
     IGUI_SNT_PW_Dismantle = "拆除",
     IGUI_SNT_PW_DismantleCheat = "作弊建造：不返还材料",
     IGUI_SNT_PW_DismantleTip = "可返还：%1",
-    IGUI_SNT_PW_DragHint = "将汽车电瓶拖入",
+    IGUI_SNT_PW_DragHint = "将汽车电池拖入",
     IGUI_SNT_PW_Empty = "已耗尽",
     IGUI_SNT_PW_Full = "已充满",
     IGUI_SNT_PW_FullBy = "%1 充满",
