@@ -70,6 +70,12 @@
 |Rosewood|罗斯伍德|||
 |March Ridge|三月岭|||
 |Fallas Lake|法拉斯湖|||
+|Brandenburg|勃兰登堡|布兰登堡||
+|Ekron|以革伦|||
+|Irvington|欧文顿|||
+|Echo Creek|回音溪|||
+|Valley Station|山谷站|||
+|Coalfield|煤田镇|||
 
 ## 光剑模组（Sable de Luz）
 
@@ -115,6 +121,18 @@
 |Pale Head / Crimson Head|苍白僵尸 / 红头僵尸|||
 |Parasite Zombie|寄生僵尸|||
 |Spawn chance / Spawn places|刷新几率 / 刷新地点|||
+
+## 动态前哨站（Dynamic Outposts）
+
+|英文|中文|不要用|说明|
+|-|-|-|-|
+|Outpost|前哨站||模组名“动态前哨站”|
+|Infested location / Satellite|感染地点 / 外围感染点|||
+|Claim / Abandon|占领 / 放弃|||
+|Loot (reward)|物资|||
+|Supply crate|补给箱|||
+|Bandits|土匪|||
+|Rally point|僵尸集结点|||
 
 ## 待改的旧文字
 
