@@ -34,6 +34,7 @@ public final class MyZombieTweaksAgent {
     private static final String SERVER_PLAYER_DB = "zombie/savefile/ServerPlayerDB";
     private static final String LUA_MANAGER = "zombie/Lua/LuaManager";
     private static final String BASE_VEHICLE = "zombie/vehicles/BaseVehicle";
+    private static final String COMBAT_MANAGER = "zombie/CombatManager";
 
     private static final ClassDesc CONTAINER_TYPE = ClassDesc.of("zombie.inventory.ItemContainer");
     private static final ClassDesc CONTAINER_ID_TYPE = ClassDesc.of("zombie.network.fields.ContainerID");
@@ -70,6 +71,7 @@ public final class MyZombieTweaksAgent {
     private static final ClassDesc TRANSFORM_TYPE = ClassDesc.of("zombie.core.physics.Transform");
     private static final ClassDesc VECTOR3F_TYPE = ClassDesc.of("org.joml.Vector3f");
     private static final ClassDesc CHARACTER_TYPE = ClassDesc.of("zombie.characters.IsoGameCharacter");
+    private static final ClassDesc ANIMATION_PLAYER_TYPE = ClassDesc.of("zombie.core.skinnedmodel.animation.AnimationPlayer");
     private static final ClassDesc CAMERA_TYPE = ClassDesc.of("zombie.iso.IsoCamera");
     private static final float LEVEL_HEIGHT = 2.44949f; // physics units per level, same constant as BaseVehicle.update
 
@@ -111,7 +113,7 @@ public final class MyZombieTweaksAgent {
             String name = loaded.getName().replace('.', '/');
             if (BODY_DAMAGE.equals(name) || CONTAINER.equals(name)
                 || INVENTORY_ITEM.equals(name) || CONTAINER_ID.equals(name) || SERVER_PLAYER_DB.equals(name)
-                || LUA_MANAGER.equals(name) || BASE_VEHICLE.equals(name)) { // PZOServerEngine loads BaseVehicle first
+                || LUA_MANAGER.equals(name) || BASE_VEHICLE.equals(name) || COMBAT_MANAGER.equals(name)) { // PZOServerEngine loads BaseVehicle first
                 try {
                     instrumentation.retransformClasses(loaded);
                 } catch (Exception | LinkageError error) {
@@ -677,6 +679,41 @@ public final class MyZombieTweaksAgent {
         }
     }
 
+    // A melee attack at the floor asks for Bip01_Head, Bip01_Spine and so on; a skeleton without that bone gives -1,
+    // which was used as an array index and threw the player out of the world. Use the root bone (0) instead, or
+    // answer "missed" (-1) when there are no bones at all.
+    private static final class MissingBoneTransform implements CodeTransform {
+        private final int[] matches;
+
+        private MissingBoneTransform(int[] matches) {
+            this.matches = matches;
+        }
+
+        @Override
+        public void atStart(CodeBuilder code) {
+            var original = code.newLabel();
+            var hasBones = code.newLabel();
+            code.iload(4)
+                .ifge(original)
+                .aload(3)
+                .invokevirtual(CHARACTER_TYPE, "getAnimationPlayer", MethodTypeDesc.of(ANIMATION_PLAYER_TYPE))
+                .invokevirtual(ANIMATION_PLAYER_TYPE, "getModelTransformsCount", SIZE_DESC)
+                .ifgt(hasBones)
+                .iconst_m1()
+                .ireturn()
+                .labelBinding(hasBones)
+                .iconst_0()
+                .istore(4)
+                .labelBinding(original);
+            matches[0]++;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            code.with(element);
+        }
+    }
+
     private static final class Transformer implements ClassFileTransformer {
         private static ClassFile classFileFor(ClassLoader loader) {
             if (loader != null) {
@@ -715,6 +752,9 @@ public final class MyZombieTweaksAgent {
             }
             if (BASE_VEHICLE.equals(className) && !"0".equals(System.getProperty("mzt.airborneVehicles"))) {
                 return transformBaseVehicle(loader, bytes);
+            }
+            if (COMBAT_MANAGER.equals(className)) {
+                return transformCombatManager(loader, bytes);
             }
             return null;
         }
@@ -790,6 +830,34 @@ public final class MyZombieTweaksAgent {
                 return null;
             }
         }
+
+        private byte[] transformCombatManager(ClassLoader loader, byte[] bytes) {
+            try {
+                ClassFile classFile = classFileFor(loader);
+                ClassModel target = classFile.parse(bytes);
+                int[] matches = {0};
+                byte[] patched = classFile.transformClass(target, (builder, element) -> {
+                    if (element instanceof MethodModel method
+                        && method.methodName().equalsString("DoSwingCollisionBoneCheck")
+                        && method.methodType().equalsString("(Lzombie/characters/IsoGameCharacter;Lzombie/inventory/types/HandWeapon;Lzombie/characters/IsoGameCharacter;IF)I")) {
+                        builder.transformMethod(method, MethodTransform.transformingCode(
+                            CodeTransform.ofStateful(() -> new MissingBoneTransform(matches))));
+                    } else {
+                        builder.with(element);
+                    }
+                });
+                if (matches[0] != 1) {
+                    System.err.println("[MyZombieTweaks] Expected 1 match in CombatManager.DoSwingCollisionBoneCheck, found " + matches[0]);
+                    return null;
+                }
+                System.out.println("[MyZombieTweaks] Patched CombatManager.DoSwingCollisionBoneCheck: missing bone guard");
+                return patched;
+            } catch (RuntimeException error) {
+                System.err.println("[MyZombieTweaks] Could not patch CombatManager: " + error);
+                return null;
+            }
+        }
+
         private byte[] transformPlayer(ClassLoader loader, byte[] bytes) {
             try {
                 ClassFile classFile = classFileFor(loader);

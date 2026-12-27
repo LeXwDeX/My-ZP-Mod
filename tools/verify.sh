@@ -109,6 +109,29 @@ if [ -x "$JDK/bin/javac" ] && [ -d "$AV" ]; then
   rm -rf "$av"
 fi
 
+# 5a-1b. Java agent 行为测试：近战缺骨骼防护（桩类 + 真 transformer；在服务端再对真实 CombatManager 转换并校验）
+BT="$AGENT_SRC/bonetest"
+if [ -x "$JDK/bin/javac" ] && [ -d "$BT" ]; then
+  bt=$(mktemp -d); bt_real=()
+  if sudo -n cat "${PZ_PROD_ROOT:-/DATA/AppData/ProjectZomboid}/server/java/projectzomboid.jar" >"$bt/pz.jar" 2>/dev/null; then
+    bt_real=("$bt/pz.jar")
+  elif [ "$(hostname)" = "cat-server" ]; then
+    bad "在服务端却读不到游戏 jar，缺骨骼防护没有对真实 CombatManager 校验"
+  fi
+  if "$JDK/bin/javac" --release 24 -d "$bt/agent" "$AGENT_SRC/MyZombieTweaksRuntime.java" "$AGENT_SRC/MyZombieTweaksAgent.java" 2>"$bt/err" \
+     && find "$BT/stub" -name '*.java' -print0 | xargs -0 "$JDK/bin/javac" --release 24 -d "$bt/stub" 2>>"$bt/err" \
+     && "$JDK/bin/javac" --release 24 -cp "$bt/agent" -d "$bt/test" "$BT/TestMissingBone.java" 2>>"$bt/err"; then
+    if btout=$("$JDK/bin/java" -Xverify:all -cp "$bt/agent:$bt/test" TestMissingBone "$bt/stub" "${bt_real[@]}" 2>&1); then
+      say "Java agent：近战缺骨骼防护行为测试通过（真实 CombatManager：$([ ${#bt_real[@]} -gt 0 ] && echo 已校验 || echo 跳过)）"
+    else
+      bad "近战缺骨骼防护行为测试失败：$(printf '%s' "$btout" | grep -m1 -E 'AssertionError|Exception')"
+    fi
+  else
+    bad "近战缺骨骼防护测试编译失败：$(tail -3 "$bt/err")"
+  fi
+  rm -rf "$bt"
+fi
+
 # 5a-2. SnowRampAgent 行为测试（桩类 + 真 transformer；能读到正式服游戏 jar 时再对真实 ClimateManager 转换并校验）
 SR="$ROOT/patches/snow-ramp"
 if [ -x "$JDK/bin/javac" ] && [ -d "$SR/test" ]; then

@@ -1,6 +1,6 @@
 # MyZombieTweaks Java Agent（MyZombieTweaks.jar）
 
-`MyZombieTweaks.jar` 1.2.5 面向 Project Zomboid Build 42.23.0（revision bda9fe80f6；第 6 项的方法签名与字节码形状已对 42.23.0 的 `projectzomboid.jar` 重新核对），由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
+`MyZombieTweaks.jar` 1.2.6 面向 Project Zomboid Build 42.23.0（revision bda9fe80f6；第 6 项的方法签名与字节码形状已对 42.23.0 的 `projectzomboid.jar` 重新核对），由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
 
 1. **人物负重倍率 ×12（原 CarryWeightAgent）**
    - `BodyDamage.UpdateStrength`：按原版结算力量、状态与特质后，将玩家超重阈值乘 12（如 12→144、18→216、20→240）。
@@ -48,6 +48,12 @@
    - 服务端的 `PZOServerEngine` 会先加载 `BaseVehicle`，所以启动时要对已加载的类重新转换；`server/scripts/acceptance.sh` 检查日志里有 `Patched BaseVehicle`，没有就验收失败。
    - 已知边界：引擎把服务端收到的高度截到 31 个物理单位（约 12.65 层），飞越第 11、12 层有地板的高楼时仍可能撞到该层物体。
    - 开关：`-Dmzt.airborneVehicles=0`（服务端关闭后上面的验收检查会失败，属预期）。行为测试：`airbornetest/`，`tools/verify.sh` 已包含（在服务端还会对真实 `BaseVehicle` 转换并校验）。
+
+9. **近战打倒地目标时缺骨骼防护（CombatManager.DoSwingCollisionBoneCheck，1.2.6 新增）**
+   - 现象：瞄准地面近战时，原版按 `Bip01_Head`、`Bip01_Spine` 等名字找骨骼；骨架没有该骨骼（如生化危机 MOD 的 `ZombieDog`，47 根骨骼）就得到 `-1` 并直接当数组下标，抛 `ArrayIndexOutOfBoundsException`，玩家被踢回主菜单。
+   - 改动：下标为负时改用根骨骼 0；没有任何骨骼数据时按“没打中”返回 `-1`。找得到骨骼时与原版相同。
+   - 已知边界：缺头部骨骼的目标，打中根骨骼会按击中头部计算。
+   - `pzopt` 整类覆盖 `CombatManager`，方法签名相同，补丁同样生效。行为测试：`bonetest/`，`tools/verify.sh` 已包含。
 
 ## 构建与校验
 
