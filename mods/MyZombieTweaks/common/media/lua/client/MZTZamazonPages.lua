@@ -340,7 +340,7 @@ P.bet = {
                 buttons = { { id = "stake", accent = true, off = igBusy(w), label = text("Stake"), fn = function()
                     w.igWait = now()
                     local tier = w.tier
-                    Zamazon.request("igBegin", { tier = tier, fullType = card.fullType, broken = card.broken == true }, function(args)
+                    Zamazon.request("igBegin", { tier = tier, fullType = M.stakeType(card), broken = card.broken == true }, function(args)
                         w.igWait = nil
                         if not args.ok then return end
                         if M.instance() ~= w or w.tab ~= "bet" then command("igEnd", { tier = tier }); return end

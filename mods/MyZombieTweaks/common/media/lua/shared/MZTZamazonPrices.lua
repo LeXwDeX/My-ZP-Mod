@@ -106,6 +106,35 @@ local function isFull(item)
     return item:getCurrentUses() >= item:getMaxUses()
 end
 
+-- one card in the Chinese shop window, but several products by the server's English names ("Old Newspaper",
+-- "Newspaper"): an order for one of them would not take the others, although the window counts them. Sales and bets do not
+-- need this list, they name the exact type.
+MZTShop.oneProduct = {
+    { "Base.Newspaper", "Base.Newspaper_Recent", "Base.Newspaper_New", "Base.Newspaper_Dispatch_New", "Base.Newspaper_Herald_New",
+        "Base.Newspaper_Knews_New", "Base.Newspaper_Times_New" },
+    { "Base.Bag_ProtectiveCaseMilitary", "Base.Bag_ProtectiveCaseMilitary_Medical", "Base.Bag_ProtectiveCaseMilitary_Tools" },
+    { "Base.Bag_ProtectiveCaseSmallMilitary", "Base.Bag_ProtectiveCaseSmallMilitary_WalkieTalkie",
+        "Base.Bag_ProtectiveCaseSmallMilitary_FirstAid", "Base.Bag_ProtectiveCaseSmallMilitary_Pistol1" },
+    { "Base.PastaPan", "Base.WaterSaucepanPasta" },
+    { "OCP.Hairspray2Carton", "OCP.HairgelCarton" },
+    { "PokemonTCG.NR043Farfetchd", "PokemonTCG.E3055Farfetchd" },
+    { "PokemonTCG.RG098ProfOaksResearch", "PokemonTCG.DF080ProfessorOaksResearch", "PokemonTCG.E1149ProfessorOaksResearch" },
+    { "PokemonTCG.GC086LtSurgesVoltorb", "PokemonTCG.GH084LtSurgesVoltorb" },
+    { "PokemonTCG.RG070Nidoran", "PokemonTCG.E3081Nidoran", "PokemonTCG.E3082Nidoran", "PokemonTCG.JU057Nidoran", "PokemonTCG.LC082Nidoran",
+        "PokemonTCG.BS2082Nidoran" },
+    { "PokemonTCG.RG071Nidoran", "PokemonTCG.LC083Nidoran", "PokemonTCG.BS2083Nidoran", "PokemonTCG.E2096Nidoran", "PokemonTCG.BS055Nidoran" },
+    { "PokemonTCG.BS073ImpostorProfessorOak", "PokemonTCG.BS2102ImposterProfessorOak" },
+}
+local product = {}
+for _, group in ipairs(MZTShop.oneProduct) do
+    for _, ft in ipairs(group) do product[ft] = group end
+end
+
+-- the type the server has in its catalogue for an item key: a dirty rag is its rag there, but every newspaper is its own.
+-- The window's catalogue merges more, so this is noted before it does
+local serverType = {}
+function MZTShop.serverType(key) return serverType[key] or key end
+
 local function keyWith(plain, item)
     local key = plain(item)
     if EMPTY_PRICE[key] and not isFull(item) then return key .. PARTIAL end
@@ -219,7 +248,9 @@ function MZTShop.installPrices()
     local sellUnit = Z.sellUnit
     Z.sellUnit = function(basePrice, broken, tier, stock, holder, subLvl, subPct, ft)
         local unit = sellUnit(basePrice, broken, tier, stock, holder, subLvl, subPct, ft)
-        local cap = ft and T.cap[ft]
+        -- a dirty or opened version of crafted goods is priced as the goods, so it has their cap too
+        local entry = ft and Z.CatalogByType[ft]
+        local cap = ft and (T.cap[ft] or entry and T.cap[entry.fullType])
         return cap and math.min(unit, math.max(1, scaled(cap))) or unit
     end
     -- bets and orders value an item by its price: keep crafted goods in line with what they sell for
@@ -236,7 +267,7 @@ function MZTShop.installPrices()
     local same = Z.sameCatalogEntry
     Z.sameCatalogEntry = function(a, b)
         if a ~= b and worth(a) and worth(b) and worth(a) ~= worth(b) then return false end
-        return same(a, b)
+        return product[a] ~= nil and product[a] == product[b] or same(a, b)
     end
 
     -- orders value a container as a full one
@@ -260,7 +291,7 @@ function MZTShop.installPrices()
     Z.refineBegin = function()
         if not Z.refined and not Z.refineState then
             before = {}
-            for ft, entry in pairs(Z.CatalogByType) do before[ft] = entry end
+            for ft, entry in pairs(Z.CatalogByType) do before[ft], serverType[ft] = entry, entry.fullType end
         end
         return begin()
     end
@@ -282,6 +313,10 @@ function MZTShop.installPrices()
                     end
                     Z.CatalogByType[ft] = kept[key]
                 end
+            end
+            -- dirty, opened... versions follow their item to the card it was merged into, or two cards would sell one type
+            for ft, entry in pairs(old) do
+                if entry.fullType ~= ft then Z.CatalogByType[ft] = Z.CatalogByType[entry.fullType] or Z.CatalogByType[ft] end
             end
         end
         return done

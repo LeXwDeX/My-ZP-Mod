@@ -39,7 +39,8 @@ Z = {
     sellRatio = function() return 0.25 end,
     sellUnit = function(price) return round(price * 0.38) end,
     payPrice = function(e) return e.price end,
-    sameCatalogEntry = function() return true end,
+    -- by the server's English names, which tell old newspapers from new ones
+    sameCatalogEntry = function(a, b) return a == b or not (a:find("Newspaper") or b:find("Newspaper")) end,
     itemKey = function(i) return i.ft end,
     Catalog = {}, refineBegin = function() end,
     -- the shop merges the three cards into the first one
@@ -84,10 +85,16 @@ do -- cards go by rarity, and sealed goods cost more than their cards sell for
     assert(p["PokemonTCG.EmptyBoosterBox"] <= 2 and p["PokemonTCG.PTCGEmptyThemeDeck"] <= 2, "empty boxes are worthless")
 end
 for name in pairs(MZTShop.priceTable.car) do assert(name:find("^%w+%.%w"), "full vehicle name: " .. name) end
+local listed = MZTShop.priceTable
 MZTShop.priceTable = { price = { ["Base.PropaneTank"] = 665, ["Mod.Turret"] = 30000, ["PokemonTCG.PackBS"] = 335, ["Mod.Box"] = 100, ["Mod.Piece"] = 11, ["Mod.BrokenGlass"] = 13, ["Mod.ArmourA"] = 90, ["Mod.ArmourB"] = 90,
-        [cards[1]] = 4, [cards[2]] = 4, [cards[3]] = 310 },
+        [cards[1]] = 4, [cards[2]] = 4, [cards[3]] = 310, ["Base.Newspaper"] = 18, ["Base.Newspaper_Times_New"] = 18, ["Base.Newspaper_New"] = 20 },
     cap = { ["Mod.Turret"] = 4400, ["Mod.ArmourA"] = 0 }, car = { ["Base.Car"] = 18000 }, byCategory = { Weapon = 195 } }
 assert(loadfile("mods/MyZombieTweaks/common/media/lua/shared/MZTZamazonPrices.lua"))()
+for _, group in ipairs(MZTShop.oneProduct) do -- types shown as one card have one price, or the window would keep them apart
+    for _, ft in ipairs(group) do
+        assert(listed.price[ft] and listed.price[ft] == listed.price[group[1]] and listed.cap[ft] == listed.cap[group[1]], "one price: " .. ft)
+    end
+end
 PTCGVendingData = { precio = { BS = 30 } }
 for _, f in ipairs(boot) do f() end
 eq(PTCGVendingData.precio.BS, 335, "card machine follows the shop")
@@ -97,6 +104,7 @@ eq(Z.itemDisplayCategory("PokemonCard"), "PokemonCard", "unknown category kept")
 -- what the shop does at boot
 Z.CatalogByType = {}
 for _, e in ipairs(list) do e.displayCategory = Z.itemDisplayCategory(e.displayCategory); Z.CatalogByType[e.fullType] = e end
+Z.CatalogByType["Mod.TurretDirty"] = Z.CatalogByType["Mod.Turret"]      -- the shop does this with dirty, wet, opened... versions
 Z.Furn.install()
 Z.refreshAllPrices()
 local by = Z.CatalogByType
@@ -115,6 +123,7 @@ Z.refreshAllPrices()
 
 local function sell(ft) return Z.sellUnit(by[ft].price, false, "prime", 0, false, nil, 0, ft) end
 eq(sell("Mod.Turret"), 4400, "crafted goods capped")
+eq(sell("Mod.TurretDirty"), 4400, "nor does a dirty one get around the cap")
 eq(sell("Base.PropaneTank"), 253, "others not")
 eq(sell("Mod.ArmourA"), 1, "never below $1")
 eq(Z.payPrice(by["Mod.Turret"]), 17600, "bets value it by what it sells for")
@@ -151,8 +160,17 @@ Z.refreshAllPrices()
 eq(Z.sameCatalogEntry(cards[1], cards[2]), true, "same price, same product")
 eq(Z.sameCatalogEntry("Mod.ArmourA", "Mod.ArmourB"), false, "same price, different cap")
 eq(Z.sameCatalogEntry(cards[1], cards[3]), false, "a common card is not sold as a rare one")
+eq(Z.sameCatalogEntry("Base.Newspaper", "Base.Newspaper_Times_New"), true, "one newspaper card in the window, one product on the server")
+eq(Z.sameCatalogEntry("Base.Newspaper", "Base.Newspaper_New"), false, "unless the prices differ")
+eq(Z.sameCatalogEntry("Base.Newspaper", "Base.PastaPan"), false, "products stay apart")
+Z.CatalogByType[cards[2] .. "Dirty"] = Z.CatalogByType[cards[2]]
 Z.refineBegin(); Z.refineStep()
+eq(by[cards[2] .. "Dirty"].fullType, cards[1], "a dirty one follows its item to the card")
+eq(MZTShop.serverType(cards[2] .. "Dirty"), cards[2], "and is sold as its item")
 eq(by[cards[2]].fullType, cards[1], "equal ones merged")
+eq(MZTShop.serverType(cards[2]), cards[2], "but the server still knows them apart")
+eq(MZTShop.serverType("Mod.TurretDirty"), "Mod.Turret", "a dirty one is its clean item there")
+eq(MZTShop.serverType("Base.PropaneTank#partial"), "Base.PropaneTank#partial", "own keys stay")
 eq(by[cards[3]].fullType, cards[3], "the rare one is its own card")
 eq(#Z.Catalog[1], 2, "and listed")
 print("OK zamazon_prices")

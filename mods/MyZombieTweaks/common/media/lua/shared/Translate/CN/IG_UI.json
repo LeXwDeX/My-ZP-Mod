@@ -2866,5 +2866,6 @@
   "IGUI_SL_Banco_Acabado_Dorado": "金色",
   "IGUI_SL_Banco_Acabado_Negro": "黑色",
   "IGUI_SL_Banco_Acabado_Bronce": "青铜色",
+  "IGUI_MZT_DroidSinglePlayer": "机器人伙伴只支持单人游戏，联机时不能启动",
   "IGUI_MZT_SLNoLineStart": "，。；：、！？）》”’…"
 }

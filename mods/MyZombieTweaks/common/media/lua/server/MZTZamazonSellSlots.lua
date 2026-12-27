@@ -27,6 +27,18 @@ local function fullStake(handler, player, a)
     if not ok then error(err, 0) end
 end
 
+-- how many slots a batch fills. The window sends one line per item type and names the card it shows them on; which types
+-- share a card depends on the player's language, so the server cannot work it out itself
+local function slotsFilled(items)
+    local count, seen = 0, {}
+    for i, line in ipairs(type(items) == "table" and items or {}) do
+        local card = type(line) == "table" and (line.card or line.fullType)
+        local key = card and tostring(card) .. (line.broken == true and "#broken" or "") or i
+        if not seen[key] then seen[key], count = true, count + 1 end
+    end
+    return count
+end
+
 function MZTShop.limitSellSlots()
     local S = Zamazon and Zamazon.Srv
     if MZTShop.slotsLimited or not (S and S.handlers and S.handlers.sellBatch) then return end
@@ -45,7 +57,7 @@ function MZTShop.limitSellSlots()
         -- nil: this scanner has no daily limit
         local left = S.dailyLeft(player, a.tier)
         if not left then sell(player, a) return end
-        local slots = type(a.items) == "table" and #a.items or 0
+        local slots = slotsFilled(a.items)
         if slots > left then return S.reply(player, a.reqId, "sell", false, "daily") end
         S.dailyCount = function(p, tier)
             for _ = 1, slots do count(p, tier) end

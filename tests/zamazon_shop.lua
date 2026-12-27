@@ -124,7 +124,10 @@ ISMouseDrag = {}
 ISInventoryPane = { getActualItems = function(t) return t end }
 local long = string.rep("ab ", 40)
 
-MZTShop = { itemKey = function(i) return i.ft end, withPartials = function(fn, ...) return fn(...) end }
+MZTShop = { itemKey = function(i) return i.ft end, serverType = function(ft) return ft == "Base.NailsDirty" and "Base.Nails" or ft end, withPartials = function(fn, ...) return fn(...) end }
+local logged, realPrint = {}, print
+print = function(line) table.insert(logged, line) end
+assert(loadfile("mods/MyZombieTweaks/common/media/lua/shared/MZTZamazonTradeLog.lua"))()
 assert(loadfile("mods/MyZombieTweaks/common/media/lua/client/MZTZamazonShop.lua"))()
 assert(loadfile("mods/MyZombieTweaks/common/media/lua/client/MZTZamazonPages.lua"))()
 assert(loadfile("mods/MyZombieTweaks/common/media/lua/client/MZTZamazonPopups.lua"))()
@@ -163,6 +166,8 @@ eq(w.tab, "sell", "drop opens the sell page")
 eq(ISMouseDrag.dragging, nil, "drag consumed")
 eq(w.sellPieces, 1, "favourite refused")
 eq(#toasts, 1, "refusal is reported")
+assert(table.concat(logged, "\n"):find("drop of 2 pieces: added=1 .-refused=1"), "the drop is logged")
+assert(table.concat(logged, "\n"):find("client refused 1%-1/1: Base.Nails#3="), "with the refused piece")
 ISMouseDrag.dragging = { nails1 }
 w:tryDrop()
 eq(w.sellPieces, 1, "same item is not counted twice")
@@ -277,6 +282,85 @@ table.remove(requests, 3)
 w.basket, w.seq = {}, 0
 w:basketAdd({ group = w.groups["Base.Pen"] })
 
+-- dated newspapers: the window shows every type as one card, the server knows them apart and has to be told the real ones
+do
+    local function paper(id, ft, title)
+        local p = item(id, ft)
+        p.getDisplayName = function() return title end
+        return p
+    end
+    local merged = { fullType = "Base.Newspaper", price = 18, name = "newspaper" }
+    local kept, before = inventory, #requests
+    for _, ft in ipairs({ "Base.Newspaper", "Base.Newspaper_Knews_New", "Base.Newspaper_Times_New" }) do Zamazon.CatalogByType[ft] = merged end
+    inventory = { paper(21, "Base.Newspaper_Knews_New", "Knox News - July 1"), paper(22, "Base.Newspaper_Times_New", "Times - July 2"),
+        paper(23, "Base.Newspaper_Knews_New", "Knox News - July 3"), pens }
+    w.basket = {}
+    w:refreshSell()
+    eq(w.ownedList.cards[1].name, "newspaper x3", "one card named after the product")
+    w.sellSearch.value = "july 3"; w:update()
+    eq(#w.ownedList.cards, 1, "found by the title of any piece")
+    w.sellSearch.value = ""; w:update()
+    w:basketAdd(w.ownedList.cards[1])
+    eq(w.slotsUsed, 1, "one slot")
+    w:onSell()
+    local lines = requests[before + 1].args.items
+    eq(#lines, 2, "one line per real type")
+    eq(lines[1].fullType .. " x" .. lines[1].qty, "Base.Newspaper_Knews_New x2", "first type")
+    eq(lines[2].fullType .. " x" .. lines[2].qty, "Base.Newspaper_Times_New x1", "second type")
+    eq(lines[1].card .. lines[2].card, "Base.NewspaperBase.Newspaper", "both from one slot")
+    eq(lines[1].ids, nil, "a whole stack needs no names")
+    Zamazon.itemSellable = function() return true end
+    eq(MZTShop.stakeType(merged), "Base.Newspaper_Knews_New", "a bet names the type held")
+    eq(MZTShop.stakeType({ fullType = "Base.Fork" }), "Base.Fork", "or the card's own when none is held")
+    requests[before + 1].cb({ ok = false })
+    w.basket = {}
+    w:refreshSell()
+    w:put(w.groups["Base.Newspaper"], 23)
+    w:onSell()
+    lines = requests[before + 2].args.items
+    eq(#lines, 1, "only the chosen type")
+    eq(table.concat(lines[1].ids, ","), "23", "the chosen title, not another one of the type")
+    requests[before + 2].cb({ ok = true })
+    eq(w.basket["Base.Newspaper"], nil, "sold stack leaves the basket")
+    table.remove(requests); table.remove(requests)
+    for _, ft in ipairs({ "Base.Newspaper", "Base.Newspaper_Knews_New", "Base.Newspaper_Times_New" }) do Zamazon.CatalogByType[ft] = nil end
+    inventory = kept
+    w.basket, w.seq = {}, 0
+    w:refreshSell()
+    w:basketAdd({ group = w.groups["Base.Pen"] })
+end
+
+-- a dirty version is its clean item in the server's catalogue: it is sold as that, at that price
+do
+    local kept, before = inventory, #requests
+    Zamazon.CatalogByType["Base.NailsDirty"] = entry
+    inventory = { nails1, item(31, "Base.NailsDirty") }
+    w.basket = {}
+    w:refreshSell()
+    w:basketAdd({ group = w.groups["Base.Nails"] })
+    w:onSell()
+    local lines = requests[before + 1].args.items
+    eq(#lines .. lines[1].fullType .. lines[1].qty, "1Base.Nails2", "one line")
+    requests[before + 1].cb({ ok = false })
+    table.remove(requests)
+    Zamazon.CatalogByType["Base.NailsDirty"], inventory = nil, kept
+    w.basket, w.seq = {}, 0
+    w:refreshSell()
+    w:basketAdd({ group = w.groups["Base.Pen"] })
+end
+
+-- a stack over the per-type limit goes in up to the limit, and the log says so
+do
+    local kept, limit = w.basket, Zamazon.maxSellQty
+    Zamazon.maxSellQty = function() return 1 end
+    w.basket = {}
+    w:basketAdd({ group = w.groups["Base.Nails"] })
+    eq(w.sellPieces, 1, "limited")
+    assert(logged[#logged]:find("added=1 already=0 overTypeLimit=1", 1, true), "limit logged")
+    Zamazon.maxSellQty, w.basket = limit, kept
+    w:refreshSell()
+end
+
 -- slots: two uses left today, three kinds in the basket
 usesLeft = 2
 w:addAll()
@@ -355,4 +439,5 @@ dialog:prerender()
 w:close()
 eq(ZamazonWindow.instance, nil, "window released")
 eq(originalOpened, nil, "the original interface never opens")
+print = realPrint
 print("OK zamazon_shop")

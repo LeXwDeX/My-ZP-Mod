@@ -31,7 +31,7 @@ eq(stakes[1], false, "a container emptied after the bet started is refused")
 eq(stakes[2], true, "other stakes pass")
 eq(Zamazon.itemSellable({ partial = true }), true, "check restored after the bet")
 
-local function items(n) local t = {} for i = 1, n do t[i] = {} end return t end
+local function items(n) local t = {} for i = 1, n do t[i] = { fullType = "T" .. i } end return t end
 S.handlers.sellBatch({}, { tier = "basic", items = items(4) })
 eq(used, 4, "one use per kind")
 S.handlers.sellBatch({}, { tier = "basic", items = items(7) })
@@ -42,6 +42,10 @@ S.handlers.sellBatch({}, { tier = "basic", items = items(6) })
 eq(used, 10, "all slots used")
 S.handlers.sellBatch({}, { tier = "prime", items = items(50) })
 eq(sold, 60, "other scanners have no limit")
+used = 0
+S.handlers.sellBatch({}, { tier = "basic", items = { { fullType = "A1", card = "A1" }, { fullType = "A2", card = "A1" },
+    { fullType = "A2", card = "A1", broken = true }, { fullType = "B" }, {} } })
+eq(used, 4, "types on one card share a use, broken ones do not, nonsense counts")
 used, fail = 0, true
 eq(pcall(S.handlers.sellBatch, {}, { tier = "basic", items = items(1) }), false, "errors still surface")
 eq(S.dailyCount, count, "counter restored after an error")

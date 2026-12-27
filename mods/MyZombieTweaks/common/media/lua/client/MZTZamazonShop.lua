@@ -969,45 +969,72 @@ M.pages.buy = {
 --================================ selling ======================================--
 M.pages.sell = { title = function() return text("Sell") end }
 
-local function collect(container, player, out, depth)
+local function collect(container, player, out, depth, wanted)
     local items = container:getItems()
     for i = 0, items:size() - 1 do
         local item = items:get(i)
-        if Zamazon.itemSellableShop(item, player) then
+        if wanted(item, player) then
             table.insert(out, item)
         elseif depth < 4 and item.IsInventoryContainer and item:IsInventoryContainer() then
-            collect(item:getInventory(), player, out, depth + 1)
+            collect(item:getInventory(), player, out, depth + 1, wanted)
         end
     end
 end
 
--- what the shop would take from the inventory, grouped the way the server matches it
+-- a card can stand for several item types; the one of a piece the player can stake, as the server knows it
+function M.stakeType(card)
+    local held, player = {}, getPlayer()
+    collect(player:getInventory(), player, held, 0, Zamazon.itemSellable)
+    for _, item in ipairs(held) do
+        local key = MZTShop.itemKey(item)
+        local entry = Zamazon.CatalogByType[key]
+        if entry and entry.fullType == card.fullType and Zamazon.itemBroken(item) == (card.broken == true) then
+            return MZTShop.serverType(key)
+        end
+    end
+    return card.fullType
+end
+
+-- what the shop would take from the inventory, one group per card of the catalogue. A card can stand for several item types
+-- (all newspapers are one card), so each piece keeps its own type for the sale
 function Window:scan()
     local items, groups, order, byId = {}, {}, {}, {}
     if not Zamazon.refined then Zamazon.refineCatalog() end
     local player = getPlayer()
-    collect(player:getInventory(), player, items, 0)
+    collect(player:getInventory(), player, items, 0, Zamazon.itemSellableShop)
     for _, item in ipairs(items) do
-        local entry = Zamazon.CatalogByType[MZTShop.itemKey(item)]
+        local own = MZTShop.itemKey(item)
+        local entry = Zamazon.CatalogByType[own]
         if entry then
             local broken = Zamazon.itemBroken(item)
             local key = entry.fullType .. (broken and "#broken" or "")
             local g = groups[key]
             if not g then
-                local name = item:getDisplayName()
-                if broken then name = name .. " " .. zam("BrokenSuffix") end
-                if entry.partial then name = name .. " " .. text("NotFull") end
-                g = { key = key, entry = entry, fullType = entry.fullType, broken = broken, base = name,
-                    icon = item:getTex(), ids = {}, health = {}, worst = 1, search = string.lower(name .. " " .. entry.fullType) }
+                g = { key = key, entry = entry, fullType = entry.fullType, broken = broken, names = {}, named = {}, own = {},
+                    icon = item:getTex(), ids = {}, health = {}, worst = 1 }
                 groups[key] = g
                 table.insert(order, g)
             end
+            local title = item:getDisplayName()
+            if not g.named[title] then
+                g.named[title] = true
+                table.insert(g.names, title)
+            end
             table.insert(g.ids, item:getID())
+            g.own[item:getID()] = MZTShop.serverType(own)
             local max = item:getConditionMax()
             local health = max > 0 and math.max(0, math.min(1, item:getCondition() / max)) or 1
             g.health[item:getID()], g.worst = health, math.min(g.worst, health)
             byId[item:getID()] = g
         end
+    end
+    for _, g in ipairs(order) do
+        -- pieces with titles of their own (dated newspapers): the card names the product, the search finds every title
+        local name = #g.names > 1 and g.entry.name or g.names[1]
+        if g.broken then name = name .. " " .. zam("BrokenSuffix") end
+        if g.entry.partial then name = name .. " " .. text("NotFull") end
+        g.base = name
+        g.search = string.lower(name .. " " .. table.concat(g.names, " ") .. " " .. g.fullType)
     end
     return groups, order, byId
 end
@@ -1148,31 +1175,62 @@ function Window:refreshSell()
     self.refreshedAt = now()
 end
 
--- adds one item id to the basket, within the server's per-type and line limits
+-- adds one item id to the basket, within the server's per-type and line limits. False and why when it stays out
 function Window:put(group, id)
     local chosen = self.basket[group.key]
     if not chosen then
         local lines = 0
         for _ in pairs(self.basket) do lines = lines + 1 end
-        if lines >= MAX_SELL_LINES then return false end
+        if lines >= MAX_SELL_LINES then return false, "lines" end
         self.seq = self.seq + 1
         chosen = { ids = {}, n = 0, seq = self.seq }
         self.basket[group.key] = chosen
     end
-    if chosen.ids[id] or chosen.n >= Zamazon.maxSellQty() then return false end
+    if chosen.ids[id] then return false, "already" end
+    if chosen.n >= Zamazon.maxSellQty() then return false, "typeLimit" end
     chosen.ids[id], chosen.n = true, chosen.n + 1
     return true
 end
 
+-- put() with a tally for the log
+function Window:putCounted(tally, group, id)
+    local ok, why = self:put(group, id)
+    why = ok and "added" or why
+    tally[why] = (tally[why] or 0) + 1
+    return ok
+end
+
+function Window:logBasket(what, tally)
+    MZTShop.log("client " .. what .. ": added=" .. (tally.added or 0) .. " already=" .. (tally.already or 0)
+        .. " overTypeLimit=" .. (tally.typeLimit or 0) .. " overLineLimit=" .. (tally.lines or 0) .. " refused=" .. (tally.refused or 0)
+        .. " | basket stacks=" .. tostring(self.slotsUsed) .. " usable=" .. tostring(self.slotsMax) .. " tier=" .. tostring(self.tier)
+        .. " perType=" .. tostring(Zamazon.maxSellQty()))
+end
+
+-- for the log: why the shop does not take an item dropped on the window
+local function refusal(item, player)
+    local ok, why = pcall(function()
+        local key = MZTShop.itemKey(item)
+        if not Zamazon.CatalogByType[key] then return "notInCatalogue" end
+        if not Zamazon.fullTypeSellableShop(key) then return "typeNotBought" end
+        if item:isFavorite() then return "favourite" end
+        if player:isEquipped(item) then return "equipped" end
+        if item:getOutermostContainer() ~= player:getInventory() then return "notCarried" end
+        return "otherRule"
+    end)
+    return tostring(MZTShop.itemKey(item)) .. "#" .. tostring(item:getID()) .. "=" .. (ok and why or "unknown")
+end
+
 -- count: how many to add, nil = the whole stack
 function Window:basketAdd(row, count)
-    local group, added = self.groups[row.group.key], 0
+    local group, added, tally = self.groups[row.group.key], 0, {}
     for _, id in ipairs(group and group.ids or {}) do
         if count and added >= count then break end
-        if self:put(group, id) then added = added + 1 end
+        if self:putCounted(tally, group, id) then added = added + 1 end
     end
     self.sellAt = nil
     self:refreshSell()
+    self:logBasket("add " .. row.group.key .. " x" .. tostring(count or "all"), tally)
 end
 
 function Window:askAmount(row)
@@ -1210,11 +1268,13 @@ function Window:addAll()
         if a.worth ~= b.worth then return a.worth > b.worth end
         return a.g.key < b.g.key
     end)
+    local tally = {}
     for _, e in ipairs(list) do
-        for _, id in ipairs(e.g.ids) do self:put(e.g, id) end
+        for _, id in ipairs(e.g.ids) do self:putCounted(tally, e.g, id) end
     end
     self.sellAt = nil
     self:refreshSell()
+    self:logBasket("add everything shown (" .. #list .. " stacks)", tally)
 end
 
 -- mouse released: ends a card drag or an inventory drag; true when it was one
@@ -1256,40 +1316,58 @@ function Window:tryDrop()
     self.moving = false
     if self.tab ~= "sell" then self:setTab("sell") end
     self:refreshSell()
-    local refused = 0
+    local refused, tally = {}, {}
     for _, item in ipairs(items) do
         local group = self.byId[item:getID()]
-        if group then self:put(group, item:getID()) else refused = refused + 1 end
+        if group then self:putCounted(tally, group, item:getID()) else table.insert(refused, item) end
     end
-    if refused > 0 then Zamazon.toast(text("Refused", tostring(refused)), "error") end
+    if #refused > 0 then Zamazon.toast(text("Refused", tostring(#refused)), "error") end
     self.sellAt = nil
     self:refreshSell()
+    tally.refused = #refused
+    self:logBasket("drop of " .. #items .. " pieces", tally)
+    MZTShop.logList("client refused", refused, function(item) return refusal(item, getPlayer()) end)
     return true
 end
 
 function Window:onSell()
-    if self.pending and now() - self.pending < PENDING_MS then return end
+    if self.pending and now() - self.pending < PENDING_MS then
+        MZTShop.log("client sell click ignored: the last sale has no answer yet")
+        return
+    end
     self:refreshSell()
     local lines, sold, choosy = {}, {}, false
     local subbed = Zamazon.clientSubbed()
     for i, key in ipairs(self:basketOrder()) do
         if i > self.slotsMax then break end
-        local g = self.groups[key]
+        local g, chosen = self.groups[key], self.basket[key]
+        -- one line per item type: the server does not know which types this window shows as one card
+        local types, ids = {}, {}
+        for id in pairs(chosen.ids) do
+            local own = g.own[id]
+            if not ids[own] then
+                ids[own] = {}
+                table.insert(types, own)
+            end
+            table.insert(ids[own], id)
+        end
+        if #lines + #types > MAX_SELL_LINES then break end
+        table.sort(types)
         table.insert(sold, key)
-        local chosen = self.basket[key]
-        choosy = choosy or chosen.n < #g.ids and g.worst < 1
-        table.insert(lines, { fullType = g.fullType, broken = g.broken, qty = chosen.n,
-            eco = Zamazon.ecoKey(g.fullType, subbed) })
-    end
-    -- part of a stack with damaged pieces: name the chosen ones, or the server takes any. Then every
-    -- line names its pieces, as the server may see two of the cards as one product
-    if choosy then
-        for i, line in ipairs(lines) do
-            line.ids = {}
-            for id in pairs(self.basket[sold[i]].ids) do table.insert(line.ids, id) end
+        choosy = choosy or chosen.n < #g.ids and (g.worst < 1 or #g.names > 1)
+        for _, own in ipairs(types) do
+            table.insert(lines, { fullType = own, card = g.fullType, broken = g.broken, qty = #ids[own], ids = ids[own], eco = Zamazon.ecoKey(own, subbed) })
         end
     end
-    if #lines == 0 then return end
+    -- part of a stack whose pieces differ (damage, title): name the chosen ones, or the server takes any. Then every
+    -- line names its pieces, as the server may see two of the cards as one product
+    if not choosy then
+        for _, line in ipairs(lines) do line.ids = nil end
+    end
+    if #lines == 0 then
+        MZTShop.log("client sell click with nothing to sell: basket stacks=" .. tostring(self.slotsUsed) .. " usable=" .. tostring(self.slotsMax))
+        return
+    end
     -- an unlimited scanner sells the whole queue on one click; only limited uses are worth a second one
     if self.slotsDaily and M.needsConfirm("sell") then
         if not self.sellAt or now() - self.sellAt > CONFIRM_MS then
@@ -1300,12 +1378,17 @@ function Window:onSell()
     end
     self.sellAt, self.pending = nil, now()
     M.buySound()
+    MZTShop.log("client selling " .. #sold .. " of " .. tostring(self.slotsUsed) .. " stacks in the basket, usable="
+        .. tostring(self.slotsMax) .. " shown total=$" .. tostring(self.sellTotal))
     Zamazon.request("sellBatch", { tier = self.tier, items = lines }, function(args)
         self.pending = nil
         -- stacks over the slot limit stay in the basket
         if args.ok then
             for _, key in ipairs(sold) do self.basket[key] = nil end
         end
+        local left = 0
+        for _ in pairs(self.basket) do left = left + 1 end
+        MZTShop.log("client stacks left in the basket: " .. left)
     end)
 end
 
