@@ -2870,5 +2870,15 @@
   "IGUI_SL_Banco_Acabado_Negro": "黑色",
   "IGUI_SL_Banco_Acabado_Bronce": "青铜色",
   "IGUI_MZT_DroidSinglePlayer": "机器人伙伴只支持单人游戏，联机时不能启动",
-  "IGUI_MZT_SLNoLineStart": "，。；：、！？）》”’…"
+  "IGUI_MZT_SLNoLineStart": "，。；：、！？）》”’…",
+  "IGUI_VehicleNameModernCarSmashedFront": "损毁的飞驰·精英",
+  "IGUI_VehicleNameModernCarSmashedRear": "损毁的飞驰·精英",
+  "IGUI_VehicleNameModernCarSmashedLeft": "损毁的飞驰·精英",
+  "IGUI_VehicleNameModernCarSmashedRight": "损毁的飞驰·精英",
+  "IGUI_VehicleNameModernCar02SmashedFront": "损毁的骑士·普里马尼",
+  "IGUI_VehicleNameModernCar02SmashedRear": "损毁的骑士·普里马尼",
+  "IGUI_VehicleNameModernCar02SmashedLeft": "损毁的骑士·普里马尼",
+  "IGUI_VehicleNameModernCar02SmashedRight": "损毁的骑士·普里马尼",
+  "IGUI_VehicleNameModernCar_Martin": "飞驰·精英",
+  "IGUI_VehicleNameSportsCar_ez": "骑士·珂赛特"
 }

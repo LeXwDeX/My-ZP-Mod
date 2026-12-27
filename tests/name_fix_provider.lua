@@ -76,6 +76,9 @@ assertEq(fix("Base.BrassNameplate", "Brass Nameplate: John Doe").name,
     "\233\187\132\233\147\156\233\147\173\231\137\140\239\188\154John Doe", "nameplate")
 assertEq(fix("Base.CarKey", "Vehicle Key - Taxi").name, "\232\189\166\233\146\165\229\140\153 - \229\135\186\231\167\159\232\189\166", "vehicle key")
 assertEq(fix("Base.CarKey", "Vehicle Key - IGUI_VehicleNameZamazonDrone").name, "\232\189\166\233\146\165\229\140\153 - Zamazon \233\133\141\233\128\129\230\151\160\228\186\186\230\156\186", "drone key")
+assertEq(fix("Base.CarKey", "Vehicle Key - IGUI_VehicleNameModernCarSmashedRear").name, "\232\189\166\233\146\165\229\140\153 - \230\141\159\230\175\129\231\154\132\233\163\158\233\169\176\194\183\231\178\190\232\139\177", "wreck without a name")
+assertEq(fix("Base.CarKey", "Vehicle Key - Wrecked Dash Elite").name, "\232\189\166\233\146\165\229\140\153 - \230\141\159\230\175\129\231\154\132\233\163\158\233\169\176\194\183\231\178\190\232\139\177", "wreck")
+assertEq(fix("Base.CarKey", "Vehicle Key - IGUI_VehicleNameNewCar").name, "\232\189\166\233\146\165\229\140\153", "no internal name")
 assertEq(fix("Base.CarKey", "Vehicle Key - Unknown Truck").name, "Vehicle Key - Unknown Truck", "unmapped key kept")
 assertEq(fix("Base.LicoriceRed", "Licorice").name, "\231\186\162\231\148\152\232\141\137\231\179\150", "licorice")
 

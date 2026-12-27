@@ -193,5 +193,15 @@
   "IGUI_AnruisHUD_HELP_6": "Press Tab for high-altitude mode (75 m)",
   "IGUI_AnruisHUD_HIGHALT": "HIGH ALT 75m",
   "IGUI_MZT_DroidSinglePlayer": "The droid companion only works in single player",
-  "IGUI_MZT_SLNoLineStart": ",.;:!?)"
+  "IGUI_MZT_SLNoLineStart": ",.;:!?)",
+  "IGUI_VehicleNameModernCarSmashedFront": "Wrecked Dash Elite",
+  "IGUI_VehicleNameModernCarSmashedRear": "Wrecked Dash Elite",
+  "IGUI_VehicleNameModernCarSmashedLeft": "Wrecked Dash Elite",
+  "IGUI_VehicleNameModernCarSmashedRight": "Wrecked Dash Elite",
+  "IGUI_VehicleNameModernCar02SmashedFront": "Wrecked Chevalier Primani",
+  "IGUI_VehicleNameModernCar02SmashedRear": "Wrecked Chevalier Primani",
+  "IGUI_VehicleNameModernCar02SmashedLeft": "Wrecked Chevalier Primani",
+  "IGUI_VehicleNameModernCar02SmashedRight": "Wrecked Chevalier Primani",
+  "IGUI_VehicleNameModernCar_Martin": "Dash Elite",
+  "IGUI_VehicleNameSportsCar_ez": "Chevalier Cossette"
 }
