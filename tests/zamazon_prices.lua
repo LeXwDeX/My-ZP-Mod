@@ -151,7 +151,7 @@ eq(MZTShop.itemKey(moveable("Mod.sprite_01_31")), "Mod.sprite_01_31", "no script
 eq(MZTShop.itemKey(moveable("Moveables.sprite_01_31", "Mod.Box")), "Moveables.sprite_01_31", "furniture from the map stays furniture")
 eq(MZTShop.itemKey(moveable("Mod.Piece", "Mod.Box")), "Mod.Piece", "a listed type is kept")
 eq(MZTShop.withPartials(function() return Z.itemKey(moveable("Mod.sprite_01_31", "Mod.Box")) end), "Mod.Box", "the same during a sale")
-eq(by["Base.PropaneTank#partial"].price, 150, "empty price")
+eq(by["Base.PropaneTank#partial"].price, 255, "empty price")
 eq(Z.orderItemOk(tank(4999)), false, "orders want a full one")
 eq(Z.orderItemOk(tank(5000)), true, "full one accepted")
 eq(Z.sellOverrideState("Base.PropaneTank#partial"), "deny", "never buy covers the part-full ones")
@@ -185,7 +185,7 @@ eq(pcall(MZTShop.withPartials, function() error("x") end), false, "errors surfac
 eq(Z.itemKey(tank(1)), "Base.PropaneTank", "restored after an error")
 multiplier = 200
 Z.refreshAllPrices()
-eq(by["Base.PropaneTank#partial"].price, 300, "sandbox multiplier")
+eq(by["Base.PropaneTank#partial"].price, 510, "sandbox multiplier")
 eq(sell("Mod.Turret"), 8800, "sandbox multiplier on the cap")
 multiplier = 100
 Z.refreshAllPrices()

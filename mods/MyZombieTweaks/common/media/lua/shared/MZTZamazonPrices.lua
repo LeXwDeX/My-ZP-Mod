@@ -94,7 +94,7 @@ local UNKNOWN_PRICE = 50
 -- animals are one item, listed at the price of a large one)
 local PARTIAL, SCRAPS, CORPSE = "#partial", "#scraps", "Base.CorpseAnimal"
 local LESSER_PRICE = {
-    ["Base.PropaneTank"] = { [PARTIAL] = 150 },
+    ["Base.PropaneTank"] = { [PARTIAL] = 255 },
     ["Base.Propane_Refill"] = { [PARTIAL] = 40 },
     ["Base.PetrolCan"] = { [PARTIAL] = 65 },
     ["Base.JerryCan"] = { [PARTIAL] = 140 },
