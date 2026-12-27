@@ -18,6 +18,7 @@ OnGameStart), and the upstream unlock with its pop-up (SixthSenseDynamic) is swi
 No workshop file is changed; without Sixth Sense nothing is done.
 ]]
 
+if not MZT_SIXTH_SENSE then return end -- shared/MZTSixthSenseSwitch.lua
 if isServer() then return end
 
 MZTSixthSenseRange = MZTSixthSenseRange or {}

@@ -17,6 +17,7 @@ SixthSense table on every call, so wrapping the table entry is enough. No worksh
 changed; without Sixth Sense nothing is done.
 ]]--
 
+if not MZT_SIXTH_SENSE then return end -- shared/MZTSixthSenseSwitch.lua
 if isServer and isServer() then
     return
 end

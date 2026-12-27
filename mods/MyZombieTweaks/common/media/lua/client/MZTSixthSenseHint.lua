@@ -21,6 +21,7 @@ How:
 - No workshop file is changed; without Sixth Sense or MoodleFramework nothing is done.
 ]]--
 
+if not MZT_SIXTH_SENSE then return end -- shared/MZTSixthSenseSwitch.lua
 if isServer and isServer() then
     return
 end

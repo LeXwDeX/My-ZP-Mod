@@ -1,5 +1,6 @@
 -- Regression tests for MZTSixthSenseHint (Sixth Sense moodle: always red, fixed hover text).
 -- Runs under Lua 5.1 with Kahlua simulation (_G.next = nil).
+MZT_SIXTH_SENSE = true -- off in the game, the patches are kept
 
 local origNext = _G.next
 _G.next = nil

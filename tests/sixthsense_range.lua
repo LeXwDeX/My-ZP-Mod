@@ -1,4 +1,5 @@
 -- Sixth Sense range shortened: 16 -> 6 squares, including the corners of the scanned area; own floor only; passive; no trait in character creation, no unlock.
+MZT_SIXTH_SENSE = true -- off in the game, the patches are kept
 local realPrint = print
 print = function() end
 local function eq(a, b, m) if a ~= b then error("ASSERTION FAILED: " .. m .. " expected " .. tostring(b) .. " got " .. tostring(a)) end end
