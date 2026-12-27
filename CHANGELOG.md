@@ -9,10 +9,14 @@
 - 修复：点了上梯子，角色没上去，之后所有动作都卡住，只能退出重进（`client/MZTLadderStuckFix.lua`）。原因：游戏先给角色记上“正在爬梯子”，再向动画系统申请爬梯；只有站定（idle）状态接受申请，角色还在走、跑或瞄准时申请会被丢掉，标记却一直留着。Queued Actions（3849813213）看到标记就扣住后面的每个动作。现在会重复申请直到开始爬；2 秒内没开始，或玩家走开、按了取消，就清掉标记，并在日志写 `[MZT:Ladder]`。用户反馈。
 - 商店：购买、出售、下注等需要确认的按钮，只要还显示“确认购买”，第二次点击就生效。原来第一次点击后 0.4 秒内的点击会被忽略（防双击），点得快就要点三次。买物品、车辆或抽奖箱后 0.4 秒内多点的不算，不会接着买第二份（`client/MZTZamazonShop.lua`、`client/MZTZamazonPages.lua`）。用户反馈。
 - 修复：背包里出现“Vehicle Key - IGUI_VehicleNameZamazonDrone”。原因：商店的配送无人机和空投箱在游戏里是车辆，每次送货时游戏都可能在附近（地上、箱子里、僵尸身上）放一把它们的车钥匙，这种钥匙没有用处。现在给这些车辆加上游戏自带的“不生成钥匙”设置（`shared/MZTZamazonVehicleKeys.lua`）；已经拿到的钥匙显示为“车钥匙 - Zamazon 配送无人机”（`shared/TimeScaleNameFix.lua`）。用户反馈。
+- 买卖模组：动物尸体按体重定价，原来一律 $4：50 公斤以上（鹿、牛、猪、羊，以及较大的幼崽）$60，15 到 50 公斤（较小的幼崽）$40，1 到 15 公斤（兔、鸡、浣熊）$20；鼠类和雏鸟等 1 公斤以下的，以及已剖过的和骨架仍为 $4。商店出售的“动物尸体”是随机动物，按 $60 卖；是什么动物现在由服务端在发货时定好，否则玩家和服务端各自随机，会卖不出（`server/MZTShopCorpse.lua`）。遗留：买来剖肉再卖，平均可能仍略有赚头。订单和赌注只收 50 公斤以上的。用户需求。
+- Meat Expansion 的整只猎物尸体（原标价 $8）同样提价：麋鹿、野牛、灰熊、鸵鸟 $120，袋鼠 $80，海狸、野鸡 $40；切过肉的仍为 $8。
+- 修复：右键“屠宰麋鹿”等动作被跳过，头顶显示“Skipped”（`client/MZTButcherCarcassFix.lua`）。原因有两个：刀在背包里时，原模组不先取出就去装备，游戏不接受；尸体拿在身上时，联机里放到地上后是一个新物件，动作还在找旧的。现在先把刀取到身上，并等地上的尸体出现再开始；从世界里右键时会先走过去。菜单乱码（“屠宰”显示成“`”）与狩猎菜单同一原因，已随上面的汉化修复解决。用户反馈。
+- 修复：联机屠宰时，服务端每切一份肉都会报错，玩家收不到屠宰经验和剩余肉量（`server/MZTButcherCarcassServer.lua`）。
 - Senators Silent Arts 的“警觉”拳头从左侧图标栏改为右侧状态图标（`client/MZTAwarenessMoodle.lua`，用 MoodleFramework），分三个，条件不成立就不显示，可同时出现：警觉（拳头，红底，暴露越多颜色越深，被发现时最深并抖动一下，僵尸搜索时最浅）、隐蔽（绿色拳头，扑入灌木躲藏且未被看见；只是蹲着走进灌木不算）、倾听（耳朵，蹲下静止时，听到脚步时写明方向）。悬停显示原模组的说明。缺少任一模组时保留原图标。遗留：“甩掉追击 / 被引开”的悬停说明随图标消失，简约和详细界面仍会提示；ModernStatus 开启“隐藏原版状态图标”时这三个图标也会隐藏（该选项默认关闭）。用户需求。
 - `tools/verify.sh`：禁止在 Lua 字符串里直接写非英文字符；这两份汉化改用游戏自己的 Lua 引擎再测一遍（`tests/kahlua/CnTextsKahlua.java`）。以前只用 lua5.1 测，测不出来。
 - 管理员对燃料容器设的“禁止收购 / 允许收购”同样适用于未装满的。
-- 验证：`tests/zamazon_prices.lua`、`tests/zamazon_shop.lua`、`tests/zamazon_sell_slots.lua`、`tests/meat_expansion_hunting_cn.lua`、`tests/what_it_does_cn.lua`、`tests/ladder_stuck_fix.lua`、`tests/zamazon_vehicle_keys.lua`、`tests/awareness_moodle.lua`、`tests/name_fix_provider.lua`；测试服用真实游戏引擎逐个生成目录中的可摆放物品，核对识别结果。遗留风险：捡到的装饰摆放后再拆下就算地图家具，不能卖；这类物品仍不能交订单（可以用于赌物品）；未在游戏内实机点击。
+- 验证：`tests/zamazon_prices.lua`、`tests/zamazon_shop.lua`、`tests/zamazon_sell_slots.lua`、`tests/meat_expansion_hunting_cn.lua`、`tests/what_it_does_cn.lua`、`tests/ladder_stuck_fix.lua`、`tests/zamazon_vehicle_keys.lua`、`tests/awareness_moodle.lua`、`tests/butcher_carcass_fix.lua`、`tests/shop_corpse.lua`、`tests/name_fix_provider.lua`；测试服用真实游戏引擎逐个生成目录中的可摆放物品，核对识别结果。遗留风险：捡到的装饰摆放后再拆下就算地图家具，不能卖；这类物品仍不能交订单（可以用于赌物品）；未在游戏内实机点击。
 
 ## 0.3.72（2026-12-27）
 

@@ -14,7 +14,7 @@ local function entry(ft, dc, extra)
     return e
 end
 local cards = { "Mod.CardCommon", "Mod.CardCommon2", "Mod.CardRare" }
-local list = { entry("Base.PropaneTank", "Material"), entry("Mod.Turret", "Weapon"), entry("Mod.New", "WepFire"),
+local list = { entry("Base.PropaneTank", "Material"), entry("Base.CorpseAnimal", "Food"), entry("MeatExpansion.Elk_Whole", "Food"), entry("Mod.Turret", "Weapon"), entry("Mod.New", "WepFire"),
     entry("Mod.Gift", "Junk", { original = true, basePrice = 77 }), entry("Mod.Box", "Junk"), entry("Mod.Piece", "Junk"),
     entry("Mod.BrokenGlass", "Junk"), entry("Mod.ArmourA", "Junk"), entry("Mod.ArmourB", "Junk") }
 for _, ft in ipairs(cards) do table.insert(list, entry(ft, "PokemonCard")) end
@@ -88,7 +88,7 @@ do -- cards go by rarity, and sealed goods cost more than their cards sell for
 end
 for name in pairs(MZTShop.priceTable.car) do assert(name:find("^%w+%.%w"), "full vehicle name: " .. name) end
 local listed = MZTShop.priceTable
-MZTShop.priceTable = { price = { ["Base.PropaneTank"] = 665, ["Mod.Turret"] = 30000, ["PokemonTCG.PackBS"] = 335, ["Mod.Box"] = 100, ["Mod.Piece"] = 11, ["Mod.BrokenGlass"] = 13, ["Mod.ArmourA"] = 90, ["Mod.ArmourB"] = 90,
+MZTShop.priceTable = { price = { ["Base.PropaneTank"] = 665, ["Base.CorpseAnimal"] = 60, ["MeatExpansion.Elk_Whole"] = 120, ["Mod.Turret"] = 30000, ["PokemonTCG.PackBS"] = 335, ["Mod.Box"] = 100, ["Mod.Piece"] = 11, ["Mod.BrokenGlass"] = 13, ["Mod.ArmourA"] = 90, ["Mod.ArmourB"] = 90,
         [cards[1]] = 4, [cards[2]] = 4, [cards[3]] = 310, ["Base.Newspaper"] = 18, ["Base.Newspaper_Times_New"] = 18, ["Base.Newspaper_New"] = 20 },
     cap = { ["Mod.Turret"] = 4400, ["Mod.ArmourA"] = 0 }, car = { ["Base.Car"] = 18000 }, byCategory = { Weapon = 195 } }
 assert(loadfile("mods/MyZombieTweaks/common/media/lua/shared/MZTZamazonPrices.lua"))()
@@ -159,6 +159,27 @@ eq(Z.sellOverrideState("Mod.Box"), nil, "others have none")
 eq(by["ZF:x"], "sofa", "furniture keys still resolve")
 for ft in pairs(by) do assert(not ft:find("#"), "not listed in the catalogue") end
 eq(Z.itemKey(tank(1)), "Base.PropaneTank", "plain key outside a sale")
+-- animal corpses go by weight
+local function corpse(kg, data)
+    data = data or { AnimalType = "x", parts = true }
+    return { ft = "Base.CorpseAnimal", getFullType = function(s) return s.ft end, getModData = function() return data end,
+        getActualWeight = function() return kg end }
+end
+for _, c in ipairs({ { 150, "", 60, "deer" }, { 50, "", 60, "sheep" }, { 20, "#medium", 40, "fawn" }, { 14, "#small", 20, "raccoon" },
+    { 3, "#small", 20, "rabbit" }, { 0.1, "#scraps", 4, "mouse" } }) do
+    local key = MZTShop.itemKey(corpse(c[1]))
+    eq(key, "Base.CorpseAnimal" .. c[2], c[4]); eq(by[key].price, c[3], c[4])
+end
+eq(MZTShop.itemKey(corpse(150, { AnimalType = "doe" })), "Base.CorpseAnimal#scraps", "already butchered")
+eq(MZTShop.itemKey(corpse(150, { AnimalType = "doe", parts = true, skeleton = "true" })), "Base.CorpseAnimal#scraps", "skeleton")
+eq(MZTShop.itemKey(corpse(0.05, {})), "Base.CorpseAnimal", "no animal picked yet")
+eq(Z.orderItemOk(corpse(3)), false, "orders pay for a large one") eq(Z.orderItemOk(corpse(150)), true, "large one accepted")
+eq(by["Base.CorpseAnimal#small"].partial, false, "not labelled as part-full")
+-- Meat Expansion's carcasses
+local function elk(left) return { ft = "MeatExpansion.Elk_Whole", getModData = function()
+    return { MeatExpansionHunting = left and { remainingMeat = left, maxMeat = 11 } } end } end
+eq(MZTShop.itemKey(elk()), "MeatExpansion.Elk_Whole", "bought") eq(MZTShop.itemKey(elk(11)), "MeatExpansion.Elk_Whole", "hunted")
+eq(MZTShop.itemKey(elk(10)), "MeatExpansion.Elk_Whole#scraps", "a portion cut off") eq(by["MeatExpansion.Elk_Whole#scraps"].price, 8)
 eq(MZTShop.withPartials(function() return Z.itemKey(tank(1)) end), "Base.PropaneTank#partial", "own key during a sale")
 eq(pcall(MZTShop.withPartials, function() error("x") end), false, "errors surface")
 eq(Z.itemKey(tank(1)), "Base.PropaneTank", "restored after an error")

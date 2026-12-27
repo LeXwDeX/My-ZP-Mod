@@ -130,7 +130,7 @@ local function translateSayLine(line)
     return line
 end
 
-local function translateContextOptions(context)
+local function translateContextOptions(context, playerIndex, worldObjects)
     if not MeatExpansionHunting or not context or type(context.options) ~= "table" then
         return
     end
@@ -171,6 +171,7 @@ local function translateContextOptions(context)
                     if butcherAnimal and isKnownMEHAnimal(butcherAnimal) then
                         local cnName = "\229\177\160\229\174\176" .. translateAnimal(butcherAnimal)  -- 屠宰
                         option.name = cnName
+                        if MZTButcherCarcass and playerIndex then MZTButcherCarcass.prepare(playerIndex, option, worldObjects) end
                         local tooltip = option.toolTip
                         if tooltip then
                             if type(tooltip.name) == "string" and tooltip.name == name then
@@ -202,8 +203,12 @@ local function onPostFillSearchIconContextMenu(context)
     translateContextOptions(context)
 end
 
-local function onPostFillContextMenu(_, context)
-    translateContextOptions(context)
+local function onPostFillInventoryContextMenu(playerIndex, context)
+    translateContextOptions(context, playerIndex)
+end
+
+local function onPostFillWorldContextMenu(playerIndex, context, worldObjects)
+    translateContextOptions(context, playerIndex, worldObjects)
 end
 
 local function install()
@@ -266,10 +271,10 @@ if Events then
         Events.onFillSearchIconContextMenu.Add(onPostFillSearchIconContextMenu)
     end
     if Events.OnFillInventoryObjectContextMenu and Events.OnFillInventoryObjectContextMenu.Add then
-        Events.OnFillInventoryObjectContextMenu.Add(onPostFillContextMenu)
+        Events.OnFillInventoryObjectContextMenu.Add(onPostFillInventoryContextMenu)
     end
     if Events.OnFillWorldObjectContextMenu and Events.OnFillWorldObjectContextMenu.Add then
-        Events.OnFillWorldObjectContextMenu.Add(onPostFillContextMenu)
+        Events.OnFillWorldObjectContextMenu.Add(onPostFillWorldContextMenu)
     end
 end
 

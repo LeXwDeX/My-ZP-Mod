@@ -1033,7 +1033,7 @@ function Window:scan()
     end
     for _, g in ipairs(order) do
         -- pieces with titles of their own (dated newspapers): the card names the product, the search finds every title
-        local name = #g.names > 1 and g.entry.name or g.names[1]
+        local name = #g.names > 1 and (g.entry.name or g.entry.whole and g.entry.whole.name) or g.names[1]
         if g.broken then name = name .. " " .. zam("BrokenSuffix") end
         if g.entry.partial then name = name .. " " .. text("NotFull") end
         g.base = name

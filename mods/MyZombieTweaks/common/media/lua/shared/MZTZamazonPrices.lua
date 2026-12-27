@@ -89,21 +89,44 @@ local ALIAS = {
 }
 local UNKNOWN_PRICE = 50
 
--- fuel containers: anything short of full is worth the empty container. The game has no separate
--- item for that, so the shop sees such a piece under its own key.
-local PARTIAL = "#partial"
-local EMPTY_PRICE = {
-    ["Base.PropaneTank"] = 150,
-    ["Base.Propane_Refill"] = 40,
-    ["Base.PetrolCan"] = 65,
-    ["Base.JerryCan"] = 140,
+-- items worth less than their listed price. The game has no separate item for them, so the shop sees such a piece under
+-- its own key: a fuel container short of full is worth the empty one, an animal corpse goes by its weight in kg (all
+-- animals are one item, listed at the price of a large one)
+local PARTIAL, SCRAPS, CORPSE = "#partial", "#scraps", "Base.CorpseAnimal"
+local LESSER_PRICE = {
+    ["Base.PropaneTank"] = { [PARTIAL] = 150 },
+    ["Base.Propane_Refill"] = { [PARTIAL] = 40 },
+    ["Base.PetrolCan"] = { [PARTIAL] = 65 },
+    ["Base.JerryCan"] = { [PARTIAL] = 140 },
+    [CORPSE] = { ["#medium"] = 40, ["#small"] = 20, [SCRAPS] = 4 },
 }
+-- Meat Expansion's carcasses, once a portion has been cut off
+for _, animal in ipairs({ "Beaver", "Bison", "Elk", "GrizzlyBear", "Kangaroo", "Ostrich", "Pheasant" }) do
+    LESSER_PRICE["MeatExpansion." .. animal .. "_Whole"] = { [SCRAPS] = 8 }
+end
 
 -- exactly full: a single missing use already counts as empty
 local function isFull(item)
     local fluid = item:getFluidContainer()
     if fluid then return fluid:isFull() and fluid:contains(Fluid.Petrol) and not fluid:isMixture() end
     return item:getCurrentUses() >= item:getMaxUses()
+end
+
+local function corpseSize(item)
+    local data = item:getModData()
+    if not data.AnimalType then return nil end    -- no animal picked yet (server/MZTShopCorpse.lua)
+    local kg = item:getActualWeight()
+    if kg < 1 or data.skeleton or not data.parts then return SCRAPS end    -- mice, chicks, and what is left after butchering
+    return kg < 15 and "#small" or kg < 50 and "#medium" or nil
+end
+
+local function lesser(item, key)
+    if key == CORPSE then return corpseSize(item) end
+    local prices = LESSER_PRICE[key]
+    if not prices then return nil end
+    if prices[PARTIAL] then return not isFull(item) and PARTIAL or nil end
+    local cut = item:getModData().MeatExpansionHunting
+    return cut and cut.remainingMeat and cut.maxMeat and cut.remainingMeat < cut.maxMeat and SCRAPS or nil
 end
 
 -- one card in the Chinese shop window, but several products by the server's English names ("Old Newspaper",
@@ -147,11 +170,10 @@ end
 
 local function keyWith(plain, item)
     local key = listedKey(item, plain(item))
-    if EMPTY_PRICE[key] and not isFull(item) then return key .. PARTIAL end
-    return key
+    return key .. (lesser(item, key) or "")
 end
 function MZTShop.itemKey(item) return keyWith(Zamazon.itemKey, item) end
-function MZTShop.isPartial(item) return EMPTY_PRICE[item:getFullType()] ~= nil and not isFull(item) end
+function MZTShop.isPartial(item) return lesser(item, item:getFullType()) ~= nil end
 
 -- runs shop code with the keys above; the vending machines keep using the plain ones
 function MZTShop.withPartials(fn, ...)
@@ -169,12 +191,12 @@ local function addPartials(Z)
     local meta = getmetatable(catalog)
     local inherited = meta and meta.__index
     local entries = {}
-    for ft in pairs(EMPTY_PRICE) do
+    for ft, prices in pairs(LESSER_PRICE) do
         local whole = catalog[ft]
-        if whole then
+        for suffix in pairs(whole and prices or {}) do
             -- "original" keeps it out of bets
-            entries[ft .. PARTIAL] = { fullType = ft .. PARTIAL, displayCategory = whole.displayCategory,
-                categoryId = whole.categoryId, original = true, partial = true, price = 1 }
+            entries[ft .. suffix] = { fullType = ft .. suffix, displayCategory = whole.displayCategory, whole = whole,
+                categoryId = whole.categoryId, original = true, partial = suffix == PARTIAL, price = 1 }
         end
     end
     MZTShop.partials = entries
@@ -235,12 +257,14 @@ function MZTShop.installPrices()
         for _, e in pairs(Z.CatalogByType) do
             if Z.isBrokenEntry(e) then Z.refreshEntryPrice(e) end
         end
-        for ft, empty in pairs(EMPTY_PRICE) do
-            local e, whole = MZTShop.partials and MZTShop.partials[ft .. PARTIAL], Z.CatalogByType[ft]
-            if e and whole then
-                e.basePrice = empty
-                e.price = math.min(math.max(1, scaled(empty)), whole.price)
-                e.normalPrice = e.price
+        for ft, prices in pairs(LESSER_PRICE) do
+            for suffix, listed in pairs(prices) do
+                local e, whole = MZTShop.partials and MZTShop.partials[ft .. suffix], Z.CatalogByType[ft]
+                if e and whole then
+                    e.basePrice = listed
+                    e.price = math.min(math.max(1, scaled(listed)), whole.price)
+                    e.normalPrice = e.price
+                end
             end
         end
         local all, linked = Z.PackFrom, {}
@@ -280,11 +304,14 @@ function MZTShop.installPrices()
         return product[a] ~= nil and product[a] == product[b] or same(a, b)
     end
 
-    -- an admin's "never buy" or "always buy" for a container covers the part-full ones
+    -- an admin's "never buy" or "always buy" for an item covers its lesser ones
     local override = Z.sellOverrideState
-    if override then Z.sellOverrideState = function(ft) return override((string.gsub(ft, PARTIAL .. "$", ""))) end end
+    if override then Z.sellOverrideState = function(ft)
+        local e = MZTShop.partials and MZTShop.partials[ft]
+        return override(e and e.whole.fullType or ft)
+    end end
 
-    -- orders value a container as a full one
+    -- orders value a container as a full one, a corpse as a large one
     local orderItemOk = Z.orderItemOk
     Z.orderItemOk = function(item, player)
         return not MZTShop.isPartial(item) and orderItemOk(item, player)
