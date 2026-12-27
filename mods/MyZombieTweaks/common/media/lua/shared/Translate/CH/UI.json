@@ -111,6 +111,9 @@
     "UI_MZT_Shop_Stake": "用它下注",
     "UI_MZT_Shop_Staked": "賭注：%1",
     "UI_MZT_Shop_SubAll": "全部子類",
+    "UI_MZT_Options": "MyZombieTweaks",
+    "UI_MZT_MuteNoiseMaker": "噪音發生器靜音",
+    "UI_MZT_MuteNoiseMaker_Tip": "勾選後，噪音發生器在這台電腦上不出聲，只顯示狀態圖示和「zzZZ」文字。殭屍照樣聽得到，其他玩家不受影響。",
     "UI_MZT_Shop_HowMany": "放入多少個",
     "UI_MZT_Shop_PutIn": "放入",
     "UI_MZT_Shop_Use": "使用"

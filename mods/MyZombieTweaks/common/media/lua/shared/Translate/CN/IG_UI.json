@@ -1806,6 +1806,8 @@
   "IGUI_PTCG_Rarity_GoldStar": "金星",
   "IGUI_PTCG_Gen3": "第三世代",
   "IGUI_MZT_CartTooHeavy": "这辆推车太大了，拿不起来（%4 件，占用约 %1 KB，上限 %2 KB）。先拿出约 %3 件。",
+  "IGUI_MZT_NoiseMaker_Title": "听到噪音发生器",
+  "IGUI_MZT_NoiseMaker_Text": "附近有噪音发生器在响，距离约 %1 格，会引来僵尸。",
   "IGUI_MZT_Awareness_Title": "警觉",
   "IGUI_MZT_Concealed_Title": "隐蔽",
   "IGUI_MZT_Listening_Title": "倾听",

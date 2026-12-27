@@ -29,12 +29,27 @@ server = false
 local objects = {}
 function getCell() return { getGridSquare = function(_, x) return x == 100 and { getObjects = function() return list(objects) end } or nil end } end
 function getWorld() return { getFreeEmitter = function(_, x) return { playSound = function(_, s) loose = s .. "@" .. x end } end } end
+local muted, update = false, nil
+local moodle = { value = 0.5, getLevel = function(self) return self.value >= 0.6 and 1 or 0 end, setValue = function(self, v) self.value = v end,
+    setPicture = function(self, g, l, t) self.pic = t end, setTitle = function() end, setDescription = function(self, g, l, t) self.text = t end }
+PZAPI = { ModOptions = { create = function() return { addTickBox = function(_, _, _, value)
+    eq(value, false, "sound is on by default") return { getValue = function() return muted end } end } end } }
+function getActivatedMods() return { contains = function(_, id) return id == "MoodleFramework" end } end
+function getTexture(t) return t end
+function getText(k, a) return k .. (a and ":" .. a or "") end
+MF = { createMoodle = function() end, getMoodle = function() return moodle end }
+Events.OnPlayerUpdate = { Add = function(f) update = f end }
+local realRequire = require
+require = function() end
 dofile("mods/MyZombieTweaks/common/media/lua/client/MZTNoiseMakerSound.lua")
+require = realRequire
 local hour, drawn = 100, {}
 UIFont = { Medium = "M" }
 function getGameTime() return { getWorldAgeHours = function() return hour end } end
 function getSandboxOptions() return { getDayLengthMinutes = function() return 60 end } end
-function getSpecificPlayer() return {} end
+local px = 110
+local me = { getX = function() return px end, getY = function() return 100.5 end }
+function getSpecificPlayer() return me end
 function isoToScreenX(_, x) return x * 10 end
 function isoToScreenY(_, _, y) return y * 10 end
 function getTextManager() return { DrawStringCentre = function(_, _, x, y, text, r, _, _, a)
@@ -57,4 +72,15 @@ command(sent[1].m, sent[1].c, sent[1].a) hour = 100.8 eq(render(30600), 2, "set 
 hour = 101 eq(render(31200), 2, "over: no new text, the old ones finish") eq(render(33000), 0)
 command(sent[1].m, sent[1].c, sent[1].a) eq(render(40000), 1) index = -1 eq(render(41900), 0, "picked up")
 objects = {} index = 3 command(sent[1].m, sent[1].c, sent[1].a) eq(render(42000), 1, "shown even without the object") eq(render(48000), 0)
+-- the moodle: while it sounds, within its range; with the sound turned off too
+local function level(ms) now = ms update(me) return moodle:getLevel() end
+eq(level(50000), 0, "quiet")
+objects, muted, played, loose = { trap(75) }, true, 0, nil
+command(sent[1].m, sent[1].c, sent[1].a) eq(played, 0, "muted")
+eq(level(50300), 1, "heard") eq(moodle.text, "IGUI_MZT_NoiseMaker_Text:10") eq(moodle.pic, "Item_NoiseMaker")
+eq(render(50400), 1, "text stays")
+px = 200 eq(level(50600), 0, "too far") px = 120 eq(level(50900), 1) eq(moodle.text, "IGUI_MZT_NoiseMaker_Text:20")
+hour = hour + 1 eq(level(51200), 0, "over")
+objects = {} command(sent[1].m, sent[1].c, sent[1].a) eq(loose, nil, "muted without the object too") eq(level(51500), 1)
+muted = false command(sent[1].m, sent[1].c, sent[1].a) eq(loose, "NoiseMakerActivate@100.5", "on again")
 print("OK noise_maker_sound")

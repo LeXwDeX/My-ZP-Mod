@@ -203,6 +203,8 @@
   "IGUI_PTCG_Gen3": "第三世代",
   "IGUI_MZT_SNT_NoLineStart": "，。、；：！？）》」』】”’…",
   "IGUI_MZT_CartTooHeavy": "這輛推車太大了，拿不起來（%4 件，佔用約 %1 KB，上限 %2 KB）。先拿出約 %3 件。",
+  "IGUI_MZT_NoiseMaker_Title": "聽到噪音發生器",
+  "IGUI_MZT_NoiseMaker_Text": "附近有噪音發生器在響，距離約 %1 格，會引來殭屍。",
   "IGUI_MZT_Awareness_Title": "警覺",
   "IGUI_MZT_Concealed_Title": "隱蔽",
   "IGUI_MZT_Listening_Title": "傾聽",

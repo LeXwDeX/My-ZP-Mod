@@ -157,6 +157,8 @@
   "IGUI_MZT_SNT_NoLineStart": ",.;:!?)]}'",
   "IGUI_MZT_CartTooFull": "This cart holds too many items (%1 items, limit %2) to pick up. Take some out first.",
   "IGUI_MZT_CartTooHeavy": "This cart is too big to pick up (%4 items, about %1 KB used, limit %2 KB). Take out about %3 items first.",
+  "IGUI_MZT_NoiseMaker_Title": "Noise maker heard",
+  "IGUI_MZT_NoiseMaker_Text": "A noise maker is sounding about %1 tiles away. It attracts zombies.",
   "IGUI_MZT_Awareness_Title": "Awareness",
   "IGUI_MZT_Concealed_Title": "Concealed",
   "IGUI_MZT_Listening_Title": "Listening",

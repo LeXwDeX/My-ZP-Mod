@@ -1,17 +1,33 @@
 -- A noise maker went off on the server (server/MZTNoiseMakerSound.lua): let the one lying here sound too. The game's own
 -- code then keeps the sound going and stops it when its time is over or it is picked up. For as long, "zzZZ" rises
--- above it the way a radio's words do.
+-- above it the way a radio's words do, and a moodle says that one is heard (with MoodleFramework, Workshop 3396446795).
+-- Mod options: the sound can be turned off on this computer; the text and the moodle stay, zombies still hear it.
 if isServer() then return end
+
+local options = PZAPI.ModOptions:create("MyZombieTweaks", "UI_MZT_Options")
+local mute = options:addTickBox("muteNoiseMaker", "UI_MZT_MuteNoiseMaker", false, "UI_MZT_MuteNoiseMaker_Tip")
+local MOODLE = "MZTNoiseMaker"
+local GOOD, SHOWN, HIDDEN = 1, 0.6, 0.5
+local hasMoodles = getActivatedMods():contains("MoodleFramework")
+if hasMoodles then
+    require "MF_ISMoodle"
+    hasMoodles = MF and MF.createMoodle and MF.getMoodle and true or false
+    if hasMoodles then MF.createMoodle(MOODLE) end
+end
 
 local TEXTS = { "zz", "zzZ", "zzZZ", "bzzZZ!" }
 local EVERY_MS, LIFE_MS, RISE_PX, SWAY_PX = 500, 1800, 70, 14
 local ALONE_MS = 4000        -- the object is not in this player's game, so its own time is unknown
+local DEFAULT_RANGE = 75
+local CHECK_MS = 250
+local nextCheck = 0
 local active = {}            -- "x,y,z" -> where, until when, and the texts in the air
 
 local function show(args, object)
     local key = args.x .. "," .. args.y .. "," .. args.z
     local a = active[key] or { x = args.x + 0.5, y = args.y + 0.5, z = args.z, texts = {}, count = 0, nextAt = 0 }
     a.object = object
+    a.range = object and object:getNoiseRange() or DEFAULT_RANGE
     a.startMs = getTimestampMs()
     a.startHour = getGameTime():getWorldAgeHours()
     active[key] = a
@@ -38,6 +54,36 @@ local function draw(a, now)
         end
         tm:DrawStringCentre(UIFont.Medium, tx, ty, t.text, 1, 0.8, 0.3, alpha)
     end
+end
+
+-- distance to the nearest one this player hears
+local function nearest(player, now)
+    local best
+    for _, a in pairs(active) do
+        if isSounding(a, now) then
+            local dx, dy = player:getX() - a.x, player:getY() - a.y
+            local d = math.sqrt(dx * dx + dy * dy)
+            if d <= a.range and (not best or d < best) then best = d end
+        end
+    end
+    return best
+end
+
+if hasMoodles then
+    Events.OnPlayerUpdate.Add(function(player)
+        local now = getTimestampMs()
+        if player ~= getSpecificPlayer(0) or now < nextCheck then return end
+        nextCheck = now + CHECK_MS
+        local moodle = MF.getMoodle(MOODLE, 0)
+        if not moodle or moodle.disable then return end
+        local distance = nearest(player, now)
+        if distance then
+            moodle:setPicture(GOOD, 1, getTexture("Item_NoiseMaker"))
+            moodle:setTitle(GOOD, 1, getText("IGUI_MZT_NoiseMaker_Title"))
+            moodle:setDescription(GOOD, 1, getText("IGUI_MZT_NoiseMaker_Text", tostring(math.floor(distance + 0.5))))
+        end
+        if (distance ~= nil) ~= (moodle:getLevel() > 0) then moodle:setValue(distance and SHOWN or HIDDEN) end
+    end)
 end
 
 Events.OnPreUIDraw.Add(function()
@@ -71,12 +117,12 @@ Events.OnServerCommand.Add(function(module, command, args)
     for i = 0, objects:size() - 1 do
         local o = objects:get(i)
         if instanceof(o, "IsoTrap") and o:getNoiseRange() > 0 then
-            o:playExplosionSound()
+            if not mute:getValue() then o:playExplosionSound() end
             show(args, o)
             return
         end
     end
     -- this player's game does not have the object: at least the sound and the text, in the right place
-    if args.sound then getWorld():getFreeEmitter(args.x + 0.5, args.y + 0.5, args.z):playSound(args.sound) end
+    if args.sound and not mute:getValue() then getWorld():getFreeEmitter(args.x + 0.5, args.y + 0.5, args.z):playSound(args.sound) end
     show(args, nil)
 end)

@@ -111,6 +111,9 @@
     "UI_MZT_Shop_Stake": "Stake this",
     "UI_MZT_Shop_Staked": "Stake: %1",
     "UI_MZT_Shop_SubAll": "All types",
+    "UI_MZT_Options": "MyZombieTweaks",
+    "UI_MZT_MuteNoiseMaker": "Mute noise makers",
+    "UI_MZT_MuteNoiseMaker_Tip": "Noise makers make no sound on this computer; only the moodle and the \"zzZZ\" text are shown. Zombies still hear them, other players are not affected.",
     "UI_MZT_Shop_HowMany": "How many",
     "UI_MZT_Shop_PutIn": "Add",
     "UI_MZT_Shop_Use": "Use"
