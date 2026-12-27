@@ -336,6 +336,11 @@ local vehicleNameCN = {
     ["Lectromax Franklin Valuline"] = "\229\175\140\229\133\176\229\133\139\230\158\151\194\183\231\147\166\229\141\162\230\158\151 (\230\158\129\231\148\181\229\136\182\233\128\160)",
     ["Mass GenFac Franklin Valuline"] = "\229\175\140\229\133\176\229\133\139\230\158\151\194\183\231\147\166\229\141\162\230\158\151 (\228\184\135\230\176\145\229\136\182\233\128\160)",
     ["Transit Franklin Valuline"] = "\229\175\140\229\133\176\229\133\139\230\158\151\194\183\231\147\166\229\141\162\230\158\151 (\229\174\162\232\191\144)",
+    -- the shop's drones and crates have no vehicle name; keys from before MZTZamazonVehicleKeys
+    ["IGUI_VehicleNameZamazonDrone"] = "Zamazon \233\133\141\233\128\129\230\151\160\228\186\186\230\156\186", -- Zamazon 配送无人机
+    ["IGUI_VehicleNameZamazonAirdropCrate"] = "Zamazon \231\169\186\230\138\149\231\174\177", -- Zamazon 空投箱
+    ["IGUI_VehicleNameZamazonAirdropCrateLarge"] = "Zamazon \229\164\167\229\158\139\231\169\186\230\138\149\231\174\177", -- Zamazon 大型空投箱
+    ["IGUI_VehicleNameZamazonAirdropCrateHuge"] = "Zamazon \229\183\168\229\158\139\231\169\186\230\138\149\231\174\177", -- Zamazon 巨型空投箱
     ["Volt Mojo Franklin Valuline"] = "\229\175\140\229\133\176\229\133\139\230\158\151\194\183\231\147\166\229\141\162\230\158\151",
 }
 local function newspaperName(full, name)

@@ -153,9 +153,10 @@ w:prerender()
 w:act(1)
 eq(#requests, 0, "first click only asks")
 w:act(1)
-eq(#requests, 0, "a double click does not confirm")
-clock = clock + 500
-w:act(1)
+eq(#requests, 1, "the second click buys, however quick")
+w:act(1) w:act(1)
+eq(#requests, 1, "a third and fourth quick click do nothing")
+eq(w.arm, nil, "and do not ask about another purchase")
 eq(requests[1].op, "buy", "second click buys")
 eq(requests[1].args.qty, 10, "bought quantity")
 
@@ -412,7 +413,7 @@ clock = clock + 5000
 w:prerender(); w:render()
 w:onSell()
 eq(#requests, 2, "limited uses ask first")
-clock = clock + 500; w:onSell()
+w:onSell()
 eq(#requests[3].args.items, 2, "masked slot not sold")
 inventory = { nails1, nails2 }
 requests[3].cb({ ok = true })
@@ -446,6 +447,19 @@ Zamazon.ecoMoment, Zamazon.saleMoment = function() return moment end, function()
 w:setTab("buy"); clock = clock + 5000; w:update(); w:update()
 entry.price, moment = 9, "b"; clock = clock + 5000; w:update(); w:update()
 eq(w.buyList.cards[1].right, "$9", "event price shown")
+
+-- the confirm label is redrawn four times a second: a click on it counts until it is gone
+do
+    local before = #requests
+    w:pick(w.buyList.cards[1])
+    w:act(1); clock = clock + 3200; w:act(1)
+    eq(#requests, before + 1, "bought just after the three seconds")
+    clock = clock + 1000; w:act(1); clock = clock + 3100; w:refreshDetail()
+    eq(w.arm, nil, "label back to normal")
+    w:act(1)
+    eq(#requests, before + 1, "asks again later")
+    eq(MZTShop.pages.gamble.detail(w, { key = "a", gambleKey = "a", title = "t", price = 5 }).buttons[1].once, true, "boxes too")
+end
 
 -- weekly car: a paint chosen for the old car is dropped when the car changes
 local paints = { { skinIndex = 1 }, { skinIndex = 2 }, { skinIndex = 3 } }

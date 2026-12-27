@@ -11,7 +11,7 @@ local M = MZTShop
 
 local ALL, ORIGINALS, FURNITURE, HIDDEN, PRICED = 0, -1, -2, -3, -4
 local BUILD_MS, CONFIRM_MS, REFRESH_MS, PAGE_MS, DETAIL_MS, MAX_SELL_LINES = 8, 3000, 500, 1000, 250, 400
-local ARM_MS, PENDING_MS, DRAG_PX, MAX_ACTIONS = 400, 10000, 8, 7
+local BUY_GAP_MS, PENDING_MS, DRAG_PX, MAX_ACTIONS = 400, 10000, 8, 7
 local UI = "media/ui/NeatUI/"
 -- the palette shared by Neat Crafting, Neat Building, NeatUI Equipment and NeatUI Mechanics:
 -- near-black header, dark grey body, orange = selected, green = go, red = stop
@@ -334,7 +334,7 @@ local Window = ISPanel:derive("MZTShopWindow")
 M.Window = Window
 
 -- name -> { title(), shown(w), cards(w, query), pick(w, card, right), detail(w, card), footer(w), enter(w), leave(w), search }
--- detail returns { icon, lines = {{text, color, font, maxLines}}, buttons = {{id, label, fn, accent, off, confirm}},
+-- detail returns { icon, lines = {{text, color, font, maxLines}}, buttons = {{id, label, fn, accent, off, confirm, once}},
 --                  qty, count, onQty(n), entry, draw(w, x, y, width, height) }; icon is a card, head(w) a line for pages without a search
 M.pages = M.pages or {}
 M.tabOrder = { "buy", "sell", "cart", "offer", "gamble", "bet", "orders", "subs", "drone", "dest", "bank", "list" }
@@ -633,6 +633,8 @@ function Window:refreshDetail()
     local d = page.detail and page.detail(self, self.current) or {}
     self.detail, self.detailAt = d, now()
     if d.count then self.quantity = d.count end
+    -- the question lasts exactly as long as its label
+    if self.arm and now() - self.arm.at > CONFIRM_MS then self.arm = nil end
     local y = self.bodyY + self.bodyH
     for i, b in ipairs(self.actions) do
         local def = d.buttons and d.buttons[i]
@@ -640,7 +642,7 @@ function Window:refreshDetail()
         if def then
             y = y - self.pad / 2 - self.rowH
             b:setY(y)
-            local armed = self.arm and self.arm.id == def.id and now() - self.arm.at <= CONFIRM_MS
+            local armed = self.arm and self.arm.id == def.id
             b.label, b.accent, b.off = armed and def.confirm or def.label, def.accent, def.off
         end
     end
@@ -662,16 +664,18 @@ end
 function Window:act(i)
     local def = self.detail and self.detail.buttons and self.detail.buttons[i]
     if not def or def.off then return end
+    -- one click too many does not start the next purchase
+    if def.once and self.paidAt and now() - self.paidAt < BUY_GAP_MS then return end
     if def.confirm then
         local armed = self.arm
-        if not armed or armed.id ~= def.id or now() - armed.at > CONFIRM_MS then
+        if not armed or armed.id ~= def.id then
             self.arm = { id = def.id, at = now() }
             self:refreshDetail()
             return
         end
-        if now() - armed.at < ARM_MS then return end
         self.arm = nil
     end
+    if def.once then self.paidAt = now() end
     def.fn()
     if M.instance() == self then
         self:refreshCards()
@@ -891,14 +895,13 @@ function M.buyDetail(w, card)
     end
     if desc then table.insert(lines, { desc, COLOR.dim, nil, 8 }) end
     local buttons = {}
-    table.insert(buttons, { id = "buy", accent = true, off = card.locked,
+    table.insert(buttons, { id = "buy", once = true, accent = true, off = card.locked,
         label = card.locked or text("BuyFor", tostring(q.total)),
         -- a danger surcharge always asks, like in the original
         confirm = (q.danger > 0 or M.needsConfirm("buy")) and text("Confirm", tostring(q.total)) or nil,
         fn = function()
             if not M.canPay(q.total) then return end
-            if w.boughtAt and now() - w.boughtAt < ARM_MS then return end
-            w.boughtAt, w.coupon = now(), nil
+            w.coupon = nil
             M.buySound()
             if card.isVehicle then
                 Zamazon.request("buy", { tier = w.tier, fullType = card.fullType, vehicle = true, skin = card.skinIndex, offer = card.offerKind })
@@ -1413,7 +1416,6 @@ function Window:onSell()
             self.sellAt = now()
             return
         end
-        if now() - self.sellAt < ARM_MS then return end
     end
     self.sellAt, self.pending = nil, now()
     M.buySound()

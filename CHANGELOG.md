@@ -7,9 +7,12 @@
 - 从地图上拆下的家具和装饰（`Moveables.*`）仍由沙盒选项“出售：家具”决定，服务端目前关闭；提示里会单独说明。
 - 修复：搜寻时找到动物踪迹，右键菜单只显示“p”和“>p”。原因：自研的 Meat Expansion 狩猎汉化把中文直接写在 Lua 字符串里，游戏的 Lua 引擎只保留每个字符的低字节，“狩猎灰熊”变成“p”，“放弃狩猎灰熊”变成“>p”。现在写成转义字节，菜单、提示和角色台词都正常显示（`client/MeatExpansionHuntingCN.lua`）。What It Does 面板汉化有同样问题，一并修复（`client/WhatItDoesCN.lua`，共 429 处）。用户反馈。
 - 修复：点了上梯子，角色没上去，之后所有动作都卡住，只能退出重进（`client/MZTLadderStuckFix.lua`）。原因：游戏先给角色记上“正在爬梯子”，再向动画系统申请爬梯；只有站定（idle）状态接受申请，角色还在走、跑或瞄准时申请会被丢掉，标记却一直留着。Queued Actions（3849813213）看到标记就扣住后面的每个动作。现在会重复申请直到开始爬；2 秒内没开始，或玩家走开、按了取消，就清掉标记，并在日志写 `[MZT:Ladder]`。用户反馈。
+- 商店：购买、出售、下注等需要确认的按钮，只要还显示“确认购买”，第二次点击就生效。原来第一次点击后 0.4 秒内的点击会被忽略（防双击），点得快就要点三次。买物品、车辆或抽奖箱后 0.4 秒内多点的不算，不会接着买第二份（`client/MZTZamazonShop.lua`、`client/MZTZamazonPages.lua`）。用户反馈。
+- 修复：背包里出现“Vehicle Key - IGUI_VehicleNameZamazonDrone”。原因：商店的配送无人机和空投箱在游戏里是车辆，每次送货时游戏都可能在附近（地上、箱子里、僵尸身上）放一把它们的车钥匙，这种钥匙没有用处。现在给这些车辆加上游戏自带的“不生成钥匙”设置（`shared/MZTZamazonVehicleKeys.lua`）；已经拿到的钥匙显示为“车钥匙 - Zamazon 配送无人机”（`shared/TimeScaleNameFix.lua`）。用户反馈。
+- Senators Silent Arts 的“警觉”拳头从左侧图标栏改为右侧状态图标（`client/MZTAwarenessMoodle.lua`，用 MoodleFramework），分三个，条件不成立就不显示，可同时出现：警觉（拳头，红底，暴露越多颜色越深，被发现时最深并抖动一下，僵尸搜索时最浅）、隐蔽（绿色拳头，扑入灌木躲藏且未被看见；只是蹲着走进灌木不算）、倾听（耳朵，蹲下静止时，听到脚步时写明方向）。悬停显示原模组的说明。缺少任一模组时保留原图标。遗留：“甩掉追击 / 被引开”的悬停说明随图标消失，简约和详细界面仍会提示；ModernStatus 开启“隐藏原版状态图标”时这三个图标也会隐藏（该选项默认关闭）。用户需求。
 - `tools/verify.sh`：禁止在 Lua 字符串里直接写非英文字符；这两份汉化改用游戏自己的 Lua 引擎再测一遍（`tests/kahlua/CnTextsKahlua.java`）。以前只用 lua5.1 测，测不出来。
 - 管理员对燃料容器设的“禁止收购 / 允许收购”同样适用于未装满的。
-- 验证：`tests/zamazon_prices.lua`、`tests/zamazon_shop.lua`、`tests/zamazon_sell_slots.lua`、`tests/meat_expansion_hunting_cn.lua`、`tests/what_it_does_cn.lua`、`tests/ladder_stuck_fix.lua`；测试服用真实游戏引擎逐个生成目录中的可摆放物品，核对识别结果。遗留风险：捡到的装饰摆放后再拆下就算地图家具，不能卖；这类物品仍不能交订单（可以用于赌物品）；未在游戏内实机点击。
+- 验证：`tests/zamazon_prices.lua`、`tests/zamazon_shop.lua`、`tests/zamazon_sell_slots.lua`、`tests/meat_expansion_hunting_cn.lua`、`tests/what_it_does_cn.lua`、`tests/ladder_stuck_fix.lua`、`tests/zamazon_vehicle_keys.lua`、`tests/awareness_moodle.lua`、`tests/name_fix_provider.lua`；测试服用真实游戏引擎逐个生成目录中的可摆放物品，核对识别结果。遗留风险：捡到的装饰摆放后再拆下就算地图家具，不能卖；这类物品仍不能交订单（可以用于赌物品）；未在游戏内实机点击。
 
 ## 0.3.72（2026-12-27）
 

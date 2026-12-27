@@ -251,7 +251,7 @@ P.gamble = {
         w.quantity = math.min(w.quantity, Zamazon.maxQty())
         local total = (Zamazon.shownUnit(card, "buy") or card.price or 0) * w.quantity
         table.insert(lines, { text("Unit", tostring(card.price)), COLOR.green })
-        return { icon = card, lines = lines, qty = Zamazon.maxQty(), buttons = { { id = "open" .. card.key, accent = true, off = lock ~= nil,
+        return { icon = card, lines = lines, qty = Zamazon.maxQty(), buttons = { { id = "open" .. card.key, once = true, accent = true, off = lock ~= nil,
             label = text("BuyFor", tostring(total)), confirm = M.needsConfirm("buy") and text("Confirm", tostring(total)) or nil,
             fn = function()
                 if not M.canPay(total) then return end
