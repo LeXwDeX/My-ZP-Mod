@@ -38,11 +38,12 @@ isServer = function() return true end
 ZombRand = function(n) if #rolls > 0 then return table.remove(rolls, 1) end return math.random(0, n - 1) end
 Events = { OnServerStarted = { Add = function(fn) start = fn end } }
 triggerEvent = function(_, m, c, _, a) sent[#sent + 1] = a; eq(m, "REBows"); eq(c, "new"); eq(a.n, nil) end
-local px, free = 100, true
-getOnlinePlayers = function() return { size = function() return 1 end, get = function() return { getX = function() return px end, getY = function() return 100 end } end } end
-getCell = function() return { getGridSquare = function() return { isFree = function() return free end, getRoom = function() end } end } end
-local fail = false
+local free, open, near, safe = true, true, false, nil
+SafeHouse = { getSafeHouse = function() return safe end }
+getCell = function() return { getGridSquare = function() return { isFree = function() return free end, isOutside = function() return true end, getRoom = function() end } end } end
 ClaimableOutposts.Mutants = { SpawnHordeSpecials = function() return 2, 4 end }
+ClaimableOutposts.SpawnSafety = { SnapshotPlayers = function() return {} end, IsHordePlayerClear = function(x) return not near or x >= 135 end }
+ClaimableOutposts.HordeReachability = { HasOpenEscape = function() return open end }
 dofile(ROOT .. "/server/MZTOutpostBosses.lua"); quiet(start)
 local B = MZTOutpostBosses
 rolls = { 0, 0, 50 }; eq(#B.pick(), 1)
@@ -60,8 +61,12 @@ local args = { player = "p", origins = { { spawnX = 140, spawnY = 100, spawnZ = 
 local a, b
 quiet(function() a, b = ClaimableOutposts.Mutants.SpawnHordeSpecials(post, {}, args) end)
 eq(a, 2); eq(b, 4); eq(#sent >= 1 and #sent <= 3, true)         -- the horde's own count is not touched
-for _, s in ipairs(sent) do local d = math.sqrt((s.x - 100) ^ 2 + (s.y - 100) ^ 2); eq(d > 14 and d < 28 and s.x > 100, true) end
-sent, free = {}, false
+for _, s in ipairs(sent) do local d = math.sqrt((s.x - 100) ^ 2 + (s.y - 100) ^ 2); eq(d > 18 and d < 31 and s.x > 100, true) end
+local function attack() sent = {}; quiet(function() ClaimableOutposts.Mutants.SpawnHordeSpecials(post, {}, args) end); return #sent end
+near = true; eq(attack() >= 1, true); for _, s in ipairs(sent) do eq(s.x >= 135, true) end      -- players in the way: beside the horde
+near, open = false, false; eq(attack(), 0)      -- a walled yard
+open, safe = true, {}; eq(attack(), 0)          -- a safehouse
+safe, sent, free = nil, {}, false
 quiet(function() ClaimableOutposts.Mutants.SpawnHordeSpecials(post, {}, args) end); eq(#sent, 0)
 quiet(function() a = ClaimableOutposts.Mutants.SpawnHordeSpecials(post, {}, { origins = {} }) end); eq(a, 2)
 print("outposts_extra ok")

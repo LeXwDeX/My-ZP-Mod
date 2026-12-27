@@ -9,7 +9,7 @@ local M = {}
 MZTOutpostBosses = M
 M.BOSSES = { "retyrant", "remrx", "renemesis", "relisa", "reblacktiger", "reg3" }
 M.CHANCES = { 100, 50, 20 }
-M.FAR, M.NEAR, M.PLAYER = 26, 16, 14        -- tiles from the outpost's centre, and at least this far from a player
+M.NEAR, M.FAR = 20, 28        -- tiles from the outpost's centre
 
 function M.pick()
     local pool, out = {}, {}
@@ -21,26 +21,27 @@ function M.pick()
     return out
 end
 
-local function clearOfPlayers(x, y)
-    local list = getOnlinePlayers()
-    for i = 0, list:size() - 1 do
-        local p = list:get(i)
-        local dx, dy = p:getX() - x, p:getY() - y
-        if dx * dx + dy * dy < M.PLAYER * M.PLAYER then return false end
-    end
-    return true
+-- The horde's own rules for a place: no player near, no safehouse, outdoors, and open ground around it (never a walled yard).
+local function good(sq, x, y, players)
+    return sq and sq:isFree(false) and sq:isOutside() and not sq:getRoom() and not SafeHouse.getSafeHouse(sq)
+        and ClaimableOutposts.SpawnSafety.IsHordePlayerClear(x, y, players)
+        and ClaimableOutposts.HordeReachability.HasOpenEscape(x, y, 0)
 end
 
--- on the horde's side of the outpost and near enough to notice who defends it; if nothing is free there, any side
+-- first on the horde's side, as near as those rules allow so that it notices who defends the outpost; else beside the horde
 function M.spot(center, origin, used)
-    local cell = getCell()
+    local cell, players = getCell(), ClaimableOutposts.SpawnSafety.SnapshotPlayers()
+    if not players then return end
     local toward = math.atan2(origin.spawnY - center.y, origin.spawnX - center.x)
     for try = 1, 80 do
-        local a = toward + (ZombRand(200) - 100) / 100 * (try <= 40 and 0.6 or math.pi)
-        local d = M.NEAR + ZombRand(M.FAR - M.NEAR + 1)
-        local x, y = math.floor(center.x + math.cos(a) * d), math.floor(center.y + math.sin(a) * d)
-        local sq = cell:getGridSquare(x, y, 0)
-        if sq and not used[x .. "," .. y] and sq:isFree(false) and not sq:getRoom() and clearOfPlayers(x, y) then
+        local x, y
+        if try <= 40 then
+            local a, d = toward + (ZombRand(200) - 100) / 100 * 0.6, M.NEAR + ZombRand(M.FAR - M.NEAR + 1)
+            x, y = math.floor(center.x + math.cos(a) * d), math.floor(center.y + math.sin(a) * d)
+        else
+            x, y = math.floor(origin.spawnX) + ZombRand(9) - 4, math.floor(origin.spawnY) + ZombRand(9) - 4
+        end
+        if not used[x .. "," .. y] and good(cell:getGridSquare(x, y, 0), x, y, players) then
             used[x .. "," .. y] = true
             return x, y
         end

@@ -7,7 +7,9 @@
 --   x, y, z its centre: players claim it, and its crate stands, on this level
 --   points  1 to 4 infected locations, 40 tiles away or more: { name, x, y, radius } (names are translated the same way)
 --   radius  (12) to be cleared of zombies; days between two supplies (4); count of supplies (5)
--- An entry is always there: it takes no place in the random choice of outposts and does not change that choice.
+-- An entry is always there and does not change the random choice of outposts. (Should that choice be made anew because the
+-- world's outpost settings were changed, a claimed entry counts as one of the rural outposts.) To take one out, delete it here:
+-- the mod's admin menu cannot switch it.
 -- Every player and the server need the same list.
 local MOD = "claimableoutposts_dynamic_hordes"
 local M = {}
@@ -47,7 +49,7 @@ function M.install()
             table.insert(M.ids, e.id)
         end
     end
-    -- the last step of the world's choice of outposts; an admin's own on/off still counts
+    -- the last step of the world's choice of outposts
     local apply = CO.Admin.ApplyOverrides
     CO.Admin.ApplyOverrides = function(data)
         local ids, has = {}, {}
