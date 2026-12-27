@@ -1,0 +1,66 @@
+-- More outposts for Dynamic Outposts (Workshop 3791152383), for maps it does not know.
+-- To add one, add an entry to M.LIST; nothing else has to change. Fields:
+--   id      never change or reuse it: the save keeps the outpost's state under it
+--   map     mod id of the map it stands on; without that mod the entry is left out
+--   place   its name in English; Chinese in IG_UI.json as IGUI_CO_CN_N_<place, other characters than A-Z 0-9 as _>
+--   type    food, fuel, medical, ammo, industrial, mechanic, agricultural, construction, crafting or bar
+--   x, y, z its centre: players claim it, and its crate stands, on this level
+--   points  1 to 4 infected locations, 40 tiles away or more: { name, x, y, radius } (names are translated the same way)
+--   radius  (12) to be cleared of zombies; days between two supplies (4); count of supplies (5)
+-- An entry is always there: it takes no place in the random choice of outposts and does not change that choice.
+-- Every player and the server need the same list.
+local MOD = "claimableoutposts_dynamic_hordes"
+local M = {}
+MZTOutpostsExtra = M
+
+M.LIST = {
+    { id = "mzt_anruisi_bunker", map = "AnruisiTown", place = "Anruisi Bunker", type = "ammo", x = 12342, y = 11656, z = 0,
+        points = { { "East House", 12402, 11645, 10 }, { "Northeast house", 12403, 11617, 10 },
+            { "Self Storage Units", 12261, 11654, 12 }, { "North House", 12336, 11562, 10 } } },
+}
+
+function M.build(e)
+    local points = {}
+    for i, p in ipairs(e.points) do points[i] = { name = p[1], x = p[2], y = p[3], z = 0, radius = p[4] or 10 } end
+    local radius = e.radius or 12
+    return { id = e.id, name = e.place .. " " .. string.upper(string.sub(e.type, 1, 1)) .. string.sub(e.type, 2) .. " Outpost",
+        type = e.type, lootPool = e.type, center = { x = e.x, y = e.y, z = e.z or 0 }, clearRadius = radius, effectRadius = radius,
+        zombieReductionPerDay = 2, rewardIntervalDays = e.days or 4, rewardCount = e.count or 5, infestationPoints = points,
+        selectionPool = "rural", selectionDisabled = true }     -- never rolled; M.enable puts it in
+end
+
+function M.install()
+    local mods = getActivatedMods()
+    if M.ids or not mods:contains(MOD) then return end
+    require "ClaimableOutposts_Config"
+    require "ClaimableOutposts_AdminTools"
+    local CO = ClaimableOutposts
+    local all = CO and CO.Config and CO.Config.AllOutposts
+    if not all or not CO.Admin or not CO.Admin.ApplyOverrides then
+        print("[MyZombieTweaks] extra outposts NOT added (Dynamic Outposts changed)")
+        return
+    end
+    M.ids = {}
+    for _, e in ipairs(M.LIST) do
+        if mods:contains(e.map) then
+            table.insert(all, M.build(e))
+            table.insert(M.ids, e.id)
+        end
+    end
+    -- the last step of the world's choice of outposts; an admin's own on/off still counts
+    local apply = CO.Admin.ApplyOverrides
+    CO.Admin.ApplyOverrides = function(data)
+        local ids, has = {}, {}
+        for _, id in ipairs(data.enabledOutposts or {}) do
+            table.insert(ids, id)
+            has[tostring(id)] = true
+        end
+        for _, id in ipairs(M.ids) do
+            if not has[id] then table.insert(ids, id) end
+        end
+        data.enabledOutposts = ids
+        return apply(data)
+    end
+    print("[MyZombieTweaks] extra outposts: " .. #M.ids)
+end
+M.install()

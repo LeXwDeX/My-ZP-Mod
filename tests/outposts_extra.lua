@@ -1,0 +1,67 @@
+-- Our own outposts for Dynamic Outposts, and the bosses that come with its hordes.
+local ROOT = (arg and arg[1]) or "mods/MyZombieTweaks/common/media/lua"
+local function eq(got, want) if got ~= want then error("got " .. tostring(got) .. ", want " .. tostring(want), 2) end end
+local function quiet(f) local p = print; print = function() end; local ok, e = pcall(f); print = p; if not ok then error(e, 2) end end
+require = function() end
+local mods = { claimableoutposts_dynamic_hordes = true, AnruisiTown = true, ResidentEvilBOWs = true }
+getActivatedMods = function() return { contains = function(_, id) return mods[id] == true end } end
+local seen
+local function load()
+    ClaimableOutposts = { Config = { AllOutposts = { { id = "old" } } }, Admin = { ApplyOverrides = function(d) seen = d.enabledOutposts; return seen end } }
+    quiet(function() dofile(ROOT .. "/shared/MZTOutpostsExtra.lua") end)
+end
+load()
+local all, M = ClaimableOutposts.Config.AllOutposts, MZTOutpostsExtra
+eq(#all, 1 + #M.LIST); eq(all[2].name, "Anruisi Bunker Ammo Outpost"); eq(all[2].center.x, 12342); eq(all[2].selectionDisabled, true)
+eq(all[2].selectionPool, "rural")
+ClaimableOutposts.Admin.ApplyOverrides({ enabledOutposts = { "old" } }); eq(#seen, 1 + #M.LIST); eq(seen[2], "mzt_anruisi_bunker")
+ClaimableOutposts.Admin.ApplyOverrides({ enabledOutposts = seen }); eq(#seen, 1 + #M.LIST)      -- not twice
+ClaimableOutposts.Admin.ApplyOverrides({}); eq(#seen, #M.LIST)
+-- every entry is usable
+local TYPES = " food fuel medical ammo industrial mechanic agricultural construction crafting bar "
+local ids = {}
+local f = io.open(ROOT .. "/shared/Translate/CN/IG_UI.json"); local cn = f:read("*a"); f:close()
+local function named(n) return string.find(cn, '"IGUI_CO_CN_N_' .. string.gsub(n, "[^A-Za-z0-9]+", "_") .. '"', 1, true) ~= nil end
+for _, e in ipairs(M.LIST) do
+    eq(ids[e.id], nil); ids[e.id] = true
+    eq(string.find(TYPES, " " .. e.type .. " ", 1, true) ~= nil, true); eq(named(e.place), true)
+    eq(#e.points >= 1 and #e.points <= 4, true)
+    for _, p in ipairs(e.points) do
+        eq(named(p[1]), true); eq((p[2] - e.x) ^ 2 + (p[3] - e.y) ^ 2 >= 1600, true)
+    end
+end
+mods.AnruisiTown = false; load(); eq(#ClaimableOutposts.Config.AllOutposts, 1)      -- no map, no outpost
+
+-- bosses
+local rolls, sent, start = {}, {}, nil
+isServer = function() return true end
+ZombRand = function(n) if #rolls > 0 then return table.remove(rolls, 1) end return math.random(0, n - 1) end
+Events = { OnServerStarted = { Add = function(fn) start = fn end } }
+triggerEvent = function(_, m, c, _, a) sent[#sent + 1] = a; eq(m, "REBows"); eq(c, "new"); eq(a.n, nil) end
+local px, free = 100, true
+getOnlinePlayers = function() return { size = function() return 1 end, get = function() return { getX = function() return px end, getY = function() return 100 end } end } end
+getCell = function() return { getGridSquare = function() return { isFree = function() return free end, getRoom = function() end } end } end
+local fail = false
+ClaimableOutposts.Mutants = { SpawnHordeSpecials = function() return 2, 4 end }
+dofile(ROOT .. "/server/MZTOutpostBosses.lua"); quiet(start)
+local B = MZTOutpostBosses
+rolls = { 0, 0, 50 }; eq(#B.pick(), 1)
+rolls = { 0, 0, 49, 0, 20 }; eq(#B.pick(), 2)
+rolls = { 99, 0, 49, 0, 19, 0 }; eq(#B.pick(), 3)
+local count = { 0, 0, 0 }
+for _ = 1, 20000 do
+    local got, dup = B.pick(), {}
+    for _, t in ipairs(got) do eq(dup[t], nil); dup[t] = true end
+    count[#got] = count[#got] + 1
+end
+eq(math.abs(count[1] / 20000 - 0.5) < 0.02 and math.abs(count[3] / 20000 - 0.1) < 0.02, true)
+local post = { id = "a", center = { x = 100, y = 100, z = 0 } }
+local args = { player = "p", origins = { { spawnX = 140, spawnY = 100, spawnZ = 0 } } }
+local a, b
+quiet(function() a, b = ClaimableOutposts.Mutants.SpawnHordeSpecials(post, {}, args) end)
+eq(a, 2); eq(b, 4); eq(#sent >= 1 and #sent <= 3, true)         -- the horde's own count is not touched
+for _, s in ipairs(sent) do local d = math.sqrt((s.x - 100) ^ 2 + (s.y - 100) ^ 2); eq(d > 14 and d < 28 and s.x > 100, true) end
+sent, free = {}, false
+quiet(function() ClaimableOutposts.Mutants.SpawnHordeSpecials(post, {}, args) end); eq(#sent, 0)
+quiet(function() a = ClaimableOutposts.Mutants.SpawnHordeSpecials(post, {}, { origins = {} }) end); eq(a, 2)
+print("outposts_extra ok")
