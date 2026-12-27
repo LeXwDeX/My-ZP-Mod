@@ -1124,6 +1124,28 @@ function Window:slotLimit()
     return left, math.max(left, math.floor(tonumber(Zamazon.sb("BasicDailyUses", 10)) or 10))
 end
 
+-- a type listed at this price or more is only sold after a question that names it
+M.VALUABLE = 2000
+M.valuableDialog = {}
+
+-- the valuable stacks among these basket keys, dearest first, and a key that changes with their pieces
+function Window:valuables(keys)
+    local dear, ids = {}, {}
+    for _, key in ipairs(keys) do
+        local g, chosen = self.groups[key], self.basket[key]
+        if (g.entry.price or 0) >= M.VALUABLE then
+            table.insert(dear, { group = g, name = g.base, n = chosen.n, price = g.entry.price, amount = self:sellUnit(g) * chosen.n })
+            for id in pairs(chosen.ids) do table.insert(ids, id) end
+        end
+    end
+    table.sort(dear, function(a, b)
+        if a.price ~= b.price then return a.price > b.price end
+        return a.group.key < b.group.key
+    end)
+    table.sort(ids)
+    return dear, table.concat(ids, ",")
+end
+
 -- basket keys in the order they were put in; the first ones get the usable slots
 function Window:basketOrder()
     local keys = {}
@@ -1391,7 +1413,8 @@ function Window:tryDrop()
     return true
 end
 
-function Window:onSell()
+-- confirmed: the key of the valuable stacks the player said yes to (the sell button passes itself here)
+function Window:onSell(confirmed)
     if self.pending and now() - self.pending < PENDING_MS then
         MZTShop.log("client sell click ignored: the last sale has no answer yet")
         return
@@ -1429,8 +1452,14 @@ function Window:onSell()
         MZTShop.log("client sell click with nothing to sell: basket stacks=" .. tostring(self.slotsUsed) .. " usable=" .. tostring(self.slotsMax))
         return
     end
+    local dear, dearKey = self:valuables(sold)
+    if #dear > 0 and confirmed ~= dearKey then
+        self.sellAt = nil
+        M.askValuables(self, dear, dearKey)
+        return
+    end
     -- an unlimited scanner sells the whole queue on one click; only limited uses are worth a second one
-    if self.slotsDaily and M.needsConfirm("sell") then
+    if #dear == 0 and self.slotsDaily and M.needsConfirm("sell") then
         if not self.sellAt or now() - self.sellAt > CONFIRM_MS then
             self.sellAt = now()
             return
@@ -1641,6 +1670,7 @@ function Window:close()
     end
     self:setVisible(false)
     self:removeFromUIManager()
+    if M.valuableDialog.instance then M.valuableDialog.instance:close() end
     if ZamazonWindow.instance == self then ZamazonWindow.instance = nil end
 end
 

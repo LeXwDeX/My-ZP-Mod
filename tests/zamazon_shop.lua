@@ -448,6 +448,52 @@ clock = clock + 5000; w:onSell(); clock = clock + 500; w:onSell()
 eq(#requests, 3, "nothing to sell without uses")
 usesLeft = nil
 
+-- valuable things are only sold after a question that names them
+do
+    local kept, before = inventory, #requests
+    local dearType = Zamazon.CatalogByType["Base.Pen"]
+    dearType.price = 2000
+    inventory = { nails1, nails2, pens }
+    w.basket = {}
+    w:addAll()
+    clock = clock + 5000
+    w:onSell(w.sellButton)
+    eq(#requests, before, "asks first")
+    local ask = MZTShop.valuableDialog.instance
+    assert(ask, "dialog")
+    ask:prerender()
+    -- a second click only asks again, it never confirms
+    w:onSell(w.sellButton)
+    eq(#requests, before, "still asking"); assert(MZTShop.valuableDialog.instance ~= ask, "one dialog, renewed")
+    ask = MZTShop.valuableDialog.instance
+    -- take them out: the rest stays and sells without a question
+    ask:press(ask.opts.buttons[2])
+    eq(MZTShop.valuableDialog.instance, nil, "closed")
+    eq(w.basket["Base.Pen"], nil, "taken out"); eq(w.sellPieces, 2, "the rest stays")
+    eq(#requests, before, "nothing sold")
+    w:onSell(w.sellButton)
+    eq(#requests[before + 1].args.items, 1, "only the rest"); requests[before + 1].cb({ ok = false }); table.remove(requests)
+    -- yes: everything, at once, also with limited uses
+    usesLeft = 5; w:addAll(); w:onSell(w.sellButton)
+    ask = MZTShop.valuableDialog.instance
+    ask:press(ask.opts.buttons[1])
+    eq(#requests[before + 1].args.items, 2, "all sold on yes"); requests[before + 1].cb({ ok = false }); table.remove(requests)
+    -- another valuable piece came in while the question was open: asked again
+    w:onSell(w.sellButton); ask = MZTShop.valuableDialog.instance
+    inventory = { nails1, nails2, pens, item(41, "Base.Pen") }
+    w:refreshSell(); w:put(w.groups["Base.Pen"], 41)
+    ask:press(ask.opts.buttons[1])
+    eq(#requests, before, "not what was agreed to"); assert(MZTShop.valuableDialog.instance, "asked again")
+    MZTShop.valuableDialog.instance:close()
+    dearType.price = 1999
+    w:onSell(w.sellButton); w:onSell(w.sellButton)
+    eq(#requests, before + 1, "below the price: no question"); requests[before + 1].cb({ ok = false }); table.remove(requests)
+    dearType.price, usesLeft, inventory = 40, nil, kept
+    w.basket = {}
+    w:refreshSell()
+    w:basketAdd({ group = w.groups["Base.Nails"] })
+end
+
 -- dragging a stack across, and back
 w:basketRemove(w.basketList.cards[1])
 eq(w.slotsUsed, 0, "empty again")
@@ -520,7 +566,9 @@ assert(MZTShop.buyDetail(w, w.buyList.cards[1]).buttons[1].confirm, "surcharge a
 local dialog = MZTShop.dialog({ title = "t", lines = { { "a" } }, buttons = { { label = "ok" } } })
 dialog:prerender()
 
+MZTShop.dialog({ owner = MZTShop.valuableDialog, title = "t", buttons = {} })
 w:close()
+eq(MZTShop.valuableDialog.instance, nil, "the question goes with the window")
 eq(ZamazonWindow.instance, nil, "window released")
 eq(originalOpened, nil, "the original interface never opens")
 print = realPrint

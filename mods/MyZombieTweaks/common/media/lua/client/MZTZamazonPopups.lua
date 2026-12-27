@@ -163,6 +163,25 @@ local function openConfirm(opts)
         { label = getText("UI_No") } } })
 end
 
+local MAX_VALUABLES = 8
+
+-- before a sale with valuable things in it: names them; the second button puts them back and keeps the rest
+function M.askValuables(win, dear, key)
+    local text = K.text
+    local lines = { { text("DearQuestion"), COLOR.orange } }
+    for i = 1, math.min(#dear, MAX_VALUABLES) do
+        table.insert(lines, { text("DearLine", dear[i].name, tostring(dear[i].n), tostring(dear[i].amount)), COLOR.white, UIFont.Small, 2 })
+    end
+    if #dear > MAX_VALUABLES then table.insert(lines, { text("DearMore", tostring(#dear - MAX_VALUABLES)), COLOR.dim }) end
+    MZTShop.log("client asks before selling " .. #dear .. " valuable stacks, first " .. tostring(dear[1].group.fullType))
+    return M.dialog({ owner = M.valuableDialog, title = text("DearTitle"), icon = dear[1].group.icon, lines = lines, buttons = {
+        { label = text("DearSell"), fn = function() win:onSell(key) end },
+        { label = text("DearKeep"), accent = true, fn = function()
+            for _, d in ipairs(dear) do win.basket[d.group.key] = nil end
+            win:refreshSell()
+        end } } })
+end
+
 local function openPlace(kind, default)
     local cells
     if kind == "addr" then
