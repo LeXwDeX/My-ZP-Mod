@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.74（2026-12-27）
+
+- 买卖模组：丙烷喷灯只要用过，就按 $127 的标价卖出（没用过的仍为 $565），与没装满的丙烷罐同一比例；在出售页单独成一格并标“未满”，赌换与订单只收没用过的（`shared/MZTZamazonPrices.lua`）。用户需求。
+- 修复：服务端启动时 Dynamic Outposts（工坊 3791152383）偶尔报 `udpEngine is null`，启动检查因此判定失败并回滚（0.3.73 首次发布遇到，当天更早的两次启动也有）。原因：它的土匪模块在 `OnGameTimeLoaded` 时就向在线玩家同步，这时服务端网络还没建立。现在启动完成前查询在线玩家一律得到空列表，启动后恢复游戏原函数（`server/MZTPlayersBeforeStart.lua`）。
+
 ## 0.3.73（2026-12-27）
 
 - 修复：捡到的可摆放物品（如外科医生学位证书、挂画、海报、窗帘）卖不出。原因：游戏把这类战利品的类型改成贴图名（`Base.Mov_DegreeSurgeon` 变成 `Base.location_community_medical_01_31`），商店目录里没有这个名字。现在按物品脚本里的原名识别、定价（`shared/MZTZamazonPrices.lua`），出售窗口与服务端用同一规则（`client/MZTZamazonShop.lua`）。用户反馈。

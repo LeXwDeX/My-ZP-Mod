@@ -90,12 +90,13 @@ local ALIAS = {
 local UNKNOWN_PRICE = 50
 
 -- items worth less than their listed price. The game has no separate item for them, so the shop sees such a piece under
--- its own key: a fuel container short of full is worth the empty one, an animal corpse goes by its weight in kg (all
+-- its own key: a fuel container or blowtorch short of full is worth the empty one, an animal corpse goes by its weight in kg (all
 -- animals are one item, listed at the price of a large one)
 local PARTIAL, SCRAPS, CORPSE = "#partial", "#scraps", "Base.CorpseAnimal"
 local LESSER_PRICE = {
     ["Base.PropaneTank"] = { [PARTIAL] = 255 },
     ["Base.Propane_Refill"] = { [PARTIAL] = 40 },
+    ["Base.BlowTorch"] = { [PARTIAL] = 127 },
     ["Base.PetrolCan"] = { [PARTIAL] = 65 },
     ["Base.JerryCan"] = { [PARTIAL] = 140 },
     [CORPSE] = { ["#medium"] = 40, ["#small"] = 20, [SCRAPS] = 4 },

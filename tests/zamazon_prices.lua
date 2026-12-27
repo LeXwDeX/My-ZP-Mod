@@ -14,7 +14,7 @@ local function entry(ft, dc, extra)
     return e
 end
 local cards = { "Mod.CardCommon", "Mod.CardCommon2", "Mod.CardRare" }
-local list = { entry("Base.PropaneTank", "Material"), entry("Base.CorpseAnimal", "Food"), entry("MeatExpansion.Elk_Whole", "Food"), entry("Mod.Turret", "Weapon"), entry("Mod.New", "WepFire"),
+local list = { entry("Base.PropaneTank", "Material"), entry("Base.BlowTorch", "Tool"), entry("Base.CorpseAnimal", "Food"), entry("MeatExpansion.Elk_Whole", "Food"), entry("Mod.Turret", "Weapon"), entry("Mod.New", "WepFire"),
     entry("Mod.Gift", "Junk", { original = true, basePrice = 77 }), entry("Mod.Box", "Junk"), entry("Mod.Piece", "Junk"),
     entry("Mod.BrokenGlass", "Junk"), entry("Mod.ArmourA", "Junk"), entry("Mod.ArmourB", "Junk") }
 for _, ft in ipairs(cards) do table.insert(list, entry(ft, "PokemonCard")) end
@@ -88,7 +88,7 @@ do -- cards go by rarity, and sealed goods cost more than their cards sell for
 end
 for name in pairs(MZTShop.priceTable.car) do assert(name:find("^%w+%.%w"), "full vehicle name: " .. name) end
 local listed = MZTShop.priceTable
-MZTShop.priceTable = { price = { ["Base.PropaneTank"] = 665, ["Base.CorpseAnimal"] = 60, ["MeatExpansion.Elk_Whole"] = 120, ["Mod.Turret"] = 30000, ["PokemonTCG.PackBS"] = 335, ["Mod.Box"] = 100, ["Mod.Piece"] = 11, ["Mod.BrokenGlass"] = 13, ["Mod.ArmourA"] = 90, ["Mod.ArmourB"] = 90,
+MZTShop.priceTable = { price = { ["Base.PropaneTank"] = 665, ["Base.BlowTorch"] = 565, ["Base.CorpseAnimal"] = 60, ["MeatExpansion.Elk_Whole"] = 120, ["Mod.Turret"] = 30000, ["PokemonTCG.PackBS"] = 335, ["Mod.Box"] = 100, ["Mod.Piece"] = 11, ["Mod.BrokenGlass"] = 13, ["Mod.ArmourA"] = 90, ["Mod.ArmourB"] = 90,
         [cards[1]] = 4, [cards[2]] = 4, [cards[3]] = 310, ["Base.Newspaper"] = 18, ["Base.Newspaper_Times_New"] = 18, ["Base.Newspaper_New"] = 20 },
     cap = { ["Mod.Turret"] = 4400, ["Mod.ArmourA"] = 0 }, car = { ["Base.Car"] = 18000 }, byCategory = { Weapon = 195 } }
 assert(loadfile("mods/MyZombieTweaks/common/media/lua/shared/MZTZamazonPrices.lua"))()
@@ -131,7 +131,7 @@ eq(sell("Mod.ArmourA"), 1, "never below $1")
 eq(Z.payPrice(by["Mod.Turret"]), 17600, "bets value it by what it sells for")
 
 -- fuel containers
-local function tank(uses) return { ft = "Base.PropaneTank", getFullType = function(s) return s.ft end, getFluidContainer = function() end,
+local function tank(uses, ft) return { ft = ft or "Base.PropaneTank", getFullType = function(s) return s.ft end, getFluidContainer = function() end,
     getCurrentUses = function() return uses end, getMaxUses = function() return 5000 end } end
 local function can(ft, full, fluid) return { ft = ft, getFluidContainer = function()
     return { isFull = function() return full end, contains = function(_, f) return f == fluid end, isMixture = function() return false end }
@@ -152,6 +152,8 @@ eq(MZTShop.itemKey(moveable("Moveables.sprite_01_31", "Mod.Box")), "Moveables.sp
 eq(MZTShop.itemKey(moveable("Mod.Piece", "Mod.Box")), "Mod.Piece", "a listed type is kept")
 eq(MZTShop.withPartials(function() return Z.itemKey(moveable("Mod.sprite_01_31", "Mod.Box")) end), "Mod.Box", "the same during a sale")
 eq(by["Base.PropaneTank#partial"].price, 255, "empty price")
+eq(MZTShop.itemKey(tank(5000, "Base.BlowTorch")), "Base.BlowTorch", "unused torch")
+eq(MZTShop.itemKey(tank(4999, "Base.BlowTorch")), "Base.BlowTorch#partial", "used torch") eq(by["Base.BlowTorch#partial"].price, 127, "used torch")
 eq(Z.orderItemOk(tank(4999)), false, "orders want a full one")
 eq(Z.orderItemOk(tank(5000)), true, "full one accepted")
 eq(Z.sellOverrideState("Base.PropaneTank#partial"), "deny", "never buy covers the part-full ones")
