@@ -563,6 +563,21 @@ eq(MZTShop.buyDetail(w, w.buyList.cards[1]).buttons[1].confirm, nil, "no questio
 ZamazonWindow.cardDanger = function() return 5 end
 assert(MZTShop.buyDetail(w, w.buyList.cards[1]).buttons[1].confirm, "surcharge asks")
 
+-- toasts: the mod's own stacking from the top, mirrored to sit above the hotbar
+do
+    local bar = { y = 1900, seen = true, getIsVisible = function(self) return self.seen end, getY = function(self) return self.y end }
+    getPlayerHotbar = function() return bar end
+    ZamazonToast = { new = function() return ISPanel:new(0, 80, 340, 40) end }
+    MZTShop.installPopups()
+    local a, b = ZamazonToast:new("bought", "ok"), ZamazonToast:new("sold", "ok")
+    eq(a.y + a.height, 1900 - 19, "above the hotbar")
+    b:setY(80 + a.height + 8)
+    eq(b.y + b.height, a.y - 8, "the next one on top of it")
+    bar.seen = false; a:setY(80)
+    eq(a.y + a.height, 2019 - 19, "at the screen's edge without one")
+    getPlayerHotbar, ZamazonToast = nil, nil
+end
+
 local dialog = MZTShop.dialog({ title = "t", lines = { { "a" } }, buttons = { { label = "ok" } } })
 dialog:prerender()
 

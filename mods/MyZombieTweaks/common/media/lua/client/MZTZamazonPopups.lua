@@ -276,6 +276,21 @@ end
 M.priceDialog = {}
 
 --================================ toasts and slips =============================--
+-- The mod stacks toasts downwards from 80 pixels below the top edge, over the inventory windows. Its layout is
+-- mirrored: the first one sits right above the hotbar, later ones on top of it.
+local TOAST_TOP = 80
+
+local function toastFloor()
+    local floor = getCore():getScreenHeight()
+    local bar = getPlayerHotbar and getPlayerHotbar(0)
+    if bar and bar:getIsVisible() and bar:getY() > floor * 0.75 then floor = bar:getY() end
+    return floor - math.floor(fontH() * 0.5)
+end
+
+local function mirroredY(self, y)
+    ISPanel.setY(self, toastFloor() - (y - TOAST_TOP) - self.height)
+end
+
 local function installToast()
     local create = ZamazonToast.new
     ZamazonToast.new = function(class, message, kind, holdMs)
@@ -288,6 +303,8 @@ local function installToast()
         o:setWidth(math.floor(w + fh * 2))
         o:setHeight(#o.rows * fh + fh)
         o:setX(math.floor((getCore():getScreenWidth() - o.width) / 2))
+        o.setY = mirroredY
+        o:setY(TOAST_TOP)
         return o
     end
     ZamazonToast.prerender = function(self)
