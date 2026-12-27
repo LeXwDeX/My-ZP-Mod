@@ -53,7 +53,7 @@
    - 现象：瞄准地面近战时，原版按 `Bip01_Head`、`Bip01_Spine` 等名字找骨骼；骨架没有该骨骼（如生化危机 MOD 的 `ZombieDog`，47 根骨骼）就得到 `-1` 并直接当数组下标，抛 `ArrayIndexOutOfBoundsException`，玩家被踢回主菜单。
    - 改动：下标为负时改用根骨骼 0；没有任何骨骼数据时按“没打中”返回 `-1`。找得到骨骼时与原版相同。
    - 已知边界：缺头部骨骼的目标，打中根骨骼会按击中头部计算。
-   - `pzopt` 整类覆盖 `CombatManager`，方法签名相同，补丁同样生效。行为测试：`bonetest/`，`tools/verify.sh` 已包含。
+   - `pzopt` 整类覆盖 `CombatManager`，方法签名相同，补丁同样生效。只有本机玩家近战时才会走到这里；服务端启动时不加载 `CombatManager`，启动日志里没有这一行是正常的。行为测试：`bonetest/`，`tools/verify.sh` 已包含。
 
 ## 构建与校验
 

@@ -60,11 +60,11 @@ python3 deploy/check-lua-errors.py
 # another agent can load a class before MyZombieTweaks.jar starts; its patch is then silently missing (0.3.67)
 cid="$(docker compose ps -q pz)"
 patches="$(docker compose logs --no-color --since "$(docker inspect -f '{{.State.StartedAt}}' "$cid")" pz 2>&1 \
-  | grep -F -e '[MyZombieTweaks] Patched BaseVehicle' -e '[MyZombieTweaks] Patched CombatManager' -e '[MyZombieTweaks] Could not' || true)"
-if [[ "$patches" != *'Patched BaseVehicle'* || "$patches" != *'Patched CombatManager'* || "$patches" == *'Could not'* ]]; then
-  echo "MyZombieTweaks.jar patches incomplete: ${patches:-no Patched lines}"
+  | grep -F -e '[MyZombieTweaks] Patched BaseVehicle' -e '[MyZombieTweaks] Could not' || true)"
+if [[ "$patches" != *'Patched BaseVehicle'* || "$patches" == *'Could not'* ]]; then
+  echo "MyZombieTweaks.jar patches incomplete: ${patches:-no BaseVehicle line}"
   exit 1
 fi
-echo 'MyZombieTweaks.jar patched BaseVehicle and CombatManager'
+echo 'MyZombieTweaks.jar patched BaseVehicle'
 
 echo 'ACCEPTANCE PASSED'
