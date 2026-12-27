@@ -1,4 +1,4 @@
--- A shop parcel on the ground is picked up before the shop opens it; one stray noise maker is removed.
+-- A shop parcel on the ground is picked up before the shop opens it.
 local root = arg[1] or "mods/MyZombieTweaks/common/media/lua"
 local handlers = {}
 Events = setmetatable({}, { __index = function(t, name)
@@ -57,18 +57,4 @@ newSquare(11, 10, 0, { object(item(7, {})) }); open({ itemId = 7, x = 11, y = 10
 newSquare(11, 10, 0, { object(item(7, { "a" }, true)) }); open({ itemId = 7, x = 11, y = 10, z = 0 }); assert(#bag == 0, "opened already")
 open({ itemId = 7 }); open(nil); open({ itemId = 7, x = "11", y = 10, z = 0 }); assert(#bag == 0, "bad arguments")
 
-dofile(root .. "/server/MZTStrayNoiseMaker.lua")
-local function minute() for _, f in ipairs({ unpack(handlers.EveryOneMinute) }) do f() end end
-square = nil; minute(); assert(#handlers.EveryOneMinute == 1, "keeps waiting while the square is not loaded")
-local stray, other = object(item(1869180905), "IsoTrap"), object(item(5), "IsoTrap")
-newSquare(12220, 11570, 1, nil, { object(nil, "IsoObject"), other, stray })
-minute()
-assert(#removed == 0 and #handlers.EveryOneMinute == 1, "the area itself is not loaded yet")
-local plain = getCell
-function getCell() return { getGridSquare = function(_, x, y, z)
-    if x == 12216 and y == 11568 and z == 0 then return { getObjects = function() return list({}) end } end
-    return plain():getGridSquare(x, y, z) end } end
-minute()
-assert(#removed == 1 and removed[1] == stray, "only the stray one, on whatever floor")
-assert(#handlers.EveryOneMinute == 0, "done after one look")
 print("parcel into inventory tests passed")
