@@ -1520,6 +1520,7 @@ function Window:update()
         local moment = Zamazon.ecoMoment and Zamazon.ecoMoment() .. "#" .. Zamazon.saleMoment(Zamazon.clientSubbed())
         if moment ~= self.moment then self.moment, self.cardsAt = moment, nil end
     end
+    M.itemHint(self)
 end
 
 function Window:onMouseWheel() return true end
@@ -1671,6 +1672,7 @@ function Window:close()
     self:setVisible(false)
     self:removeFromUIManager()
     if M.valuableDialog.instance then M.valuableDialog.instance:close() end
+    M.hideHint()
     if ZamazonWindow.instance == self then ZamazonWindow.instance = nil end
 end
 

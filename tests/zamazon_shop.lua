@@ -37,6 +37,7 @@ function Base:onMouseUp() end
 for _, n in ipairs({ "drawText", "drawTextCentre", "drawRect", "drawRectBorder" }) do Base[n] = function() end end
 
 ISPanel = class(Base, "ISPanel")
+ISToolTipInv = class(ISPanel, "ISToolTipInv")
 ISButton = class(Base, "ISButton")
 function ISButton:new(x, y, w, h, title, target, onclick)
     local o = Base.new(self, x, y, w, h); o.target, o.onclick = target, onclick; return o
@@ -562,6 +563,45 @@ Zamazon.isConfirmOn = function() return false end
 eq(MZTShop.buyDetail(w, w.buyList.cards[1]).buttons[1].confirm, nil, "no question")
 ZamazonWindow.cardDanger = function() return 5 end
 assert(MZTShop.buyDetail(w, w.buyList.cards[1]).buttons[1].confirm, "surcharge asks")
+
+-- the game's item window over the right column
+do
+    local made, drawn, seen, over = 0, 0, nil, true
+    ISToolTipInv.new = function(self, i)
+        local t = ISPanel:new(0, 0, 0, 0)
+        t.item, t.backgroundColor = i, { a = 0.5 }
+        t.setItem = function(me, x) me.item = x end
+        t.setOwner = function() end
+        t.setCharacter = function() end
+        t.bringToTop = function() end
+        seen = t
+        return t
+    end
+    ISToolTipInv.render = function(self) drawn = drawn + 1; if self.item == "Base.Bad" then error("no") end end
+    instanceItem = function(ft) made = made + 1; return ft end
+    local wx, wy, wo = w.getMouseX, w.getMouseY, w.isMouseOver
+    w.getMouseX = function() return w.detailX + 5 end
+    w.getMouseY = function() return w.bodyY + 5 end
+    w.isMouseOver = function() return over end
+    local tab, detail, bottom = w.tab, w.detail, w.detailBottom
+    w.tab, w.detailBottom = "buy", w.bodyY + 300
+    local function hint(card) w.detail = { icon = card }; MZTShop.itemHint(w); return seen ~= nil and seen.visible end
+    eq(hint({ fullType = "Base.Pen" }), true, "shown"); eq(seen.item, "Base.Pen", "that item")
+    hint({ fullType = "Base.Pen" }); eq(made, 1, "made once")
+    hint({ fullType = "Base.Fork" }); eq(seen.item, "Base.Fork", "follows the selection")
+    eq(hint({ fullType = "Base.Van", isVehicle = true }), false, "no item for a car")
+    eq(hint({ fullType = "Base.CorpseAnimal" }), false, "nor for a carcass")
+    eq(hint({ icon = {} }), false, "nor for a page without goods")
+    eq(hint({ fullType = "Base.Bad" }), true, "tried"); seen:render(); eq(hint({ fullType = "Base.Bad" }), false, "a failing one only once")
+    eq(hint({ fullType = "Base.Pen" }), true, "back")
+    w.getMouseY = function() return w.bodyY + 301 end
+    eq(hint({ fullType = "Base.Pen" }), false, "not over the buttons")
+    w.getMouseY = function() return w.bodyY + 5 end; over = false
+    eq(hint({ fullType = "Base.Pen" }), false, "not when something covers the shop"); over = true
+    w.tab = "sell"; eq(hint({ fullType = "Base.Pen" }), false, "not on the sell page")
+    w.tab, w.detail, w.detailBottom = tab, detail, bottom
+    w.getMouseX, w.getMouseY, w.isMouseOver = wx, wy, wo
+end
 
 -- toasts: the mod's own stacking from the top, mirrored to sit above the hotbar
 do

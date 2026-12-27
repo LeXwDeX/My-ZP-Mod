@@ -1,6 +1,7 @@
 -- Small dialogs of the shop in NeatUI style: questions, place names, notes, survey, manual price,
 -- toasts and the slips that slide in from the right. Each replaces the original window's .open.
 require "MZTZamazonPages"
+require "ISUI/ISToolTipInv"
 
 local M = MZTShop
 local K = M.kit
@@ -274,6 +275,63 @@ function M.Window:showShopPrice(t)
             { label = zam("ShopPriceCancel") } } })
 end
 M.priceDialog = {}
+
+--================================ item hint ====================================--
+-- the game's own item window for the card on the right while the mouse is on its picture and text
+local tip, tipType, tipItem
+local broken = {}      -- types whose item cannot be made or shown: never tried again
+
+local function itemFor(fullType)
+    if broken[fullType] then return nil end
+    if tipType ~= fullType then
+        -- cars, furniture cards and pages without goods have no item script; a carcass needs its animal
+        local script = ScriptManager.instance:getItem(fullType)
+        local ok, item = pcall(function() return script and not string.find(fullType, "CorpseAnimal", 1, true) and instanceItem(fullType) or nil end)
+        tipType, tipItem = fullType, ok and item or nil
+        if not tipItem then broken[fullType] = true end
+    end
+    return tipItem
+end
+
+local function renderTip(self)
+    local ok, err = pcall(ISToolTipInv.render, self)
+    if not ok and tipType and not broken[tipType] then
+        broken[tipType] = true
+        MZTShop.log("client no item hint for " .. tipType .. ": " .. tostring(err))
+    end
+end
+
+function M.hideHint()
+    if tip and tip:getIsVisible() then
+        tip:setVisible(false)
+        tip:removeFromUIManager()
+    end
+end
+
+function M.itemHint(win)
+    local card = win.tab ~= "sell" and win.detail and win.detail.icon
+    local over = card and not card.isVehicle and not card.furniture and type(card.fullType) == "string" and card.fullType ~= ""
+        and win:isMouseOver()
+        and K.inBox({ x = win.detailX, y = win.bodyY, w = win.detailW, h = (win.detailBottom or win.bodyY) - win.bodyY }, win:getMouseX(), win:getMouseY())
+    local item = over and itemFor(card.fullType)
+    if not item then return M.hideHint() end
+    if not tip then
+        tip = ISToolTipInv:new(item)
+        tip:initialise()
+        tip.render = renderTip
+        tip.backgroundColor.a = 0.9
+        tip:setVisible(false)
+    end
+    tip:setItem(item)
+    tip:setOwner(win)
+    tip:setCharacter(getPlayer())
+    if not tip:getIsVisible() then
+        tip:setVisible(true)
+        tip:addToUIManager()
+        tip:setAlwaysOnTop(true)
+    end
+    tip:bringToTop()
+end
 
 --================================ toasts and slips =============================--
 -- The mod stacks toasts downwards from 80 pixels below the top edge, over the inventory windows. Its layout is
