@@ -10,6 +10,9 @@
 - 汉化：补上买卖模组 111 件物品的中文名（各色不锈钢武器、ZOOM 饮料、MRE 口粮、大师课、礼品卡、修理包、储物柜和货架等，以及空罐、优惠券）；背心和鸭舌帽改为颜色在前，卡片上不再单独折行一个括号（`Translate/CN/ItemName.json`）。打包时检查买卖模组的每件物品都有中文名，缺了就停止打包（`tools/vendor_overlay.py`）。用户反馈。
 - 修复：服务端启动时 Dynamic Outposts（工坊 3791152383）偶尔报 `udpEngine is null`，启动检查因此判定失败并回滚（0.3.73 首次发布遇到，当天更早的两次启动也有）。原因：它的土匪模块在 `OnGameTimeLoaded` 时就向在线玩家同步，这时服务端网络还没建立。现在启动完成前查询在线玩家一律得到空列表，启动后恢复游戏原函数（`server/MZTPlayersBeforeStart.lua`）。
 - 修复：车钥匙显示为“Vehicle Key - IGUI_VehicleNameModernCarSmashedRear”。原因：游戏自己漏了 10 种车的名字（飞驰·精英、骑士·普里马尼的各 4 种撞毁版，以及 `ModernCar_Martin`、`SportsCar_ez`），任何语言都没有。已补上 CN/CH/EN 名字，已拿到的钥匙也会显示中文；另补 11 种模组车辆（安瑞斯、液罐车、铁路车厢）的钥匙中文名。以后再遇到没有名字的车辆，只显示“车钥匙”（`shared/TimeScaleNameFix.lua`、`Translate/*/IG_UI.json`）。用户反馈。
+- 修复：买卖模组的抽奖箱、储物箱放不到地上（`client/MZTZamazonCratePlace.lua`）。原因：联机时游戏把放置交给服务端完成，而箱子的放置代码只在玩家这边有，所以从来没有执行。现在直接走商店自己的放置流程，服务端仍检查距离、空位和安全屋。用户反馈。
+- 修复：Junkyard Sentinel 的机枪炮塔不打 Resident Evil BOWs 的怪物（`server/MZTSentinelRECreatures.lua`）。原因：炮塔只在服务端的丧尸名单里找目标，而这些怪物不是丧尸。现在步枪、霰弹、狙击、鱼叉和通用炮塔都会瞄准并攻击它们，射程、视线、命中、弹药照旧，伤害按怪物模组自己的换算，护甲和韧性仍生效。遗留：炮塔的“一击必杀”对它们只算一次最高普通伤害，否则首领几枪就死；打怪物时没有激光线；特斯拉塔、迫击炮、弹簧板和无人机仍不打它们，尖刺路障单独也伤不到它们。用户反馈。
+- 修复：Resident Evil BOWs 的怪物死后仍会把人推开，挡住去路（`client/MZTREBodiesPassable.lua`）。原因：尸体仍被当作站着的角色，所有种类都有。现在可以直接走过去，右键“移除尸体”不受影响。用户反馈。
 
 ## 0.3.73（2026-12-27）
 
