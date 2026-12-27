@@ -217,6 +217,8 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 翻译值放在 UTF-8 JSON 里，由 `getText` 读取。不要在 Lua 里硬编码中文，也不要用 `string.char` 拼字节绕过。
 
+原因是游戏的 Lua 编译器只保留每个字符的低字节（“狩猎灰熊”变成“p”）。白名单（`tools/cjk-literal-allowlist.txt`）里的对照表必须写成 `\ddd` 转义的 UTF-8 字节，`verify.sh` 会检查，并用游戏引擎跑 `MeatExpansionHuntingCN.lua`、`WhatItDoesCN.lua` 的测试（`tests/kahlua/CnTextsKahlua.java`；新增对照表时把它的测试加进 `verify.sh` 那一行）。
+
 ### 3.3 同一个物品出现多个名字时怎么理解
 
 按字段拆开看：
@@ -372,7 +374,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 **skill 不可用时的做法**（2026-12-19 核对：服务端没有 `~/.agents/skills/code-review`，维护主机的技能列表里也没有）：由**实现者之外**的独立子代理（`general`）按同样的两轴审查，固定点=改动前 commit，spec=本次需求，交付 §5.7 模板；不得由实现者自审代替。hard finding 门禁不变。装上 skill 后以 skill 为准。
 
-**`tools/verify.sh` 自动强制的项**（0.3.32 起；没写在这里的规则仍靠 review 人工把关）：Lua 5.1 语法、裸 `next(`、JSON 合法、`git diff --check`、Java agent 源码重编与仓库 jar 的 class 一致、jar `Implementation-Version`、`server/manifest.json` 与 bundle 哈希、`tools/verify_checks.py` 三条（① `mod.info` modversion = `CHANGELOG.md` 首条 = `MZTCombatTuning.VERSION`；② Lua 中文字符串字面量只能出现在 `tools/cjk-literal-allowlist.txt` 列出的文件，白名单项失效也报错；③ CN 里 `MZT`/`MyZombieTweaks`/`VHSQueue` 自有键必须在 CH、EN 都有且 EN 值无中文，PTCG 前缀只要求 CN/CH）、`tests/*.lua` 与 `tests/*.py`、与 `origin/main` 同步。**不强制**：`goto`、CH 必须繁体字、code-review 报告。新增中文字面量文件时先问是否真的无法走 `getText`，确需例外再加白名单并写理由。
+**`tools/verify.sh` 自动强制的项**（0.3.32 起；没写在这里的规则仍靠 review 人工把关）：Lua 5.1 语法、裸 `next(`、JSON 合法、`git diff --check`、Java agent 源码重编与仓库 jar 的 class 一致、jar `Implementation-Version`、`server/manifest.json` 与 bundle 哈希、`tools/verify_checks.py` 三条（① `mod.info` modversion = `CHANGELOG.md` 首条 = `MZTCombatTuning.VERSION`；② Lua 中文字符串字面量只能出现在 `tools/cjk-literal-allowlist.txt` 列出的文件，白名单项失效也报错；任何 Lua 字符串里都不得直接写非英文字符，要写成 `\ddd` 字节；③ CN 里 `MZT`/`MyZombieTweaks`/`VHSQueue` 自有键必须在 CH、EN 都有且 EN 值无中文，PTCG 前缀只要求 CN/CH）、`tests/*.lua` 与 `tests/*.py`、`tests/kahlua/` 的游戏引擎测试（取不到游戏 jar 时只警告）、与 `origin/main` 同步。**不强制**：`goto`、CH 必须繁体字、code-review 报告。新增中文字面量文件时先问是否真的无法走 `getText`，确需例外再加白名单并写理由。
 
 ### 5.1 范围
 

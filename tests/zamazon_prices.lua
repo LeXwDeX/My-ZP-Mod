@@ -6,6 +6,7 @@ local function round(n) return math.floor(n + 0.5) end
 local boot = {}
 Events = { OnGameBoot = { Add = function(f) table.insert(boot, f) end } }
 Fluid = { Petrol = "petrol" }
+function instanceof(o, class) return class == "Moveable" and o.moveable == true end
 local multiplier, manual, manualCar = 100, {}, {}
 local function entry(ft, dc, extra)
     local e = { fullType = ft, displayCategory = dc, categoryId = 1, price = 500 }
@@ -33,6 +34,7 @@ Z = {
     manualFinal = function(n) return n end,
     isBrokenEntry = function(e) return e.fullType:find("Broken") ~= nil end,
     orderItemOk = function() return true end,
+    sellOverrideState = function(ft) return ft == "Base.PropaneTank" and "deny" or nil end,
     refreshPackPrices = function()
         for ft, link in pairs(Z.PackFrom) do Z.CatalogByType[ft].price = Z.CatalogByType[link.src].price / link.n end
     end,
@@ -140,9 +142,20 @@ eq(MZTShop.itemKey(tank(0)), "Base.PropaneTank#partial", "empty tank")
 eq(MZTShop.itemKey(can("Base.PetrolCan", true, "petrol")), "Base.PetrolCan", "full of petrol")
 eq(MZTShop.itemKey(can("Base.PetrolCan", true, "water")), "Base.PetrolCan#partial", "full of water")
 eq(MZTShop.itemKey({ ft = "Mod.Box" }), "Mod.Box", "other items untouched")
+-- placeable loot carries the name of its picture, its script the listed one
+local function moveable(ft, script) return { ft = ft, moveable = true,
+    getScriptItem = function() return script and { getFullName = function() return script end } end } end
+eq(MZTShop.itemKey(moveable("Mod.sprite_01_31", "Mod.Box")), "Mod.Box", "looted decoration is known by its script")
+eq(MZTShop.itemKey(moveable("Mod.sprite_01_31", "Mod.Unlisted")), "Mod.sprite_01_31", "a script the shop does not list")
+eq(MZTShop.itemKey(moveable("Mod.sprite_01_31")), "Mod.sprite_01_31", "no script")
+eq(MZTShop.itemKey(moveable("Moveables.sprite_01_31", "Mod.Box")), "Moveables.sprite_01_31", "furniture from the map stays furniture")
+eq(MZTShop.itemKey(moveable("Mod.Piece", "Mod.Box")), "Mod.Piece", "a listed type is kept")
+eq(MZTShop.withPartials(function() return Z.itemKey(moveable("Mod.sprite_01_31", "Mod.Box")) end), "Mod.Box", "the same during a sale")
 eq(by["Base.PropaneTank#partial"].price, 150, "empty price")
 eq(Z.orderItemOk(tank(4999)), false, "orders want a full one")
 eq(Z.orderItemOk(tank(5000)), true, "full one accepted")
+eq(Z.sellOverrideState("Base.PropaneTank#partial"), "deny", "never buy covers the part-full ones")
+eq(Z.sellOverrideState("Mod.Box"), nil, "others have none")
 eq(by["ZF:x"], "sofa", "furniture keys still resolve")
 for ft in pairs(by) do assert(not ft:find("#"), "not listed in the catalogue") end
 eq(Z.itemKey(tank(1)), "Base.PropaneTank", "plain key outside a sale")

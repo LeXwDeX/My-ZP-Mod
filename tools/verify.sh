@@ -293,7 +293,10 @@ if [ -x "$JDK/bin/javac" ] && sudo -n cat "${PZ_PROD_ROOT:-/DATA/AppData/Project
   if klout=$("$JDK/bin/javac" -cp "$KL/pz.jar" -d "$KL/o" "$ROOT/tests/kahlua/SableLuzWrapKahlua.java" 2>&1 && cd "$KL" && "$JDK/bin/java" -cp "$KL/pz.jar:$KL/o" SableLuzWrapKahlua "$ROOT" 2>&1) && grep -q '^SABLELUZ_KAHLUA OK' <<<"$klout"; then
     say "光剑中文换行（游戏 Lua 引擎）：$(grep '^SABLELUZ_KAHLUA OK' <<<"$klout")"
   else bad "光剑中文换行（游戏 Lua 引擎）失败：$(tail -2 <<<"$klout")"; fi
-else say "WARN  取不到游戏 jar 或 JDK，跳过光剑中文换行的引擎测试"; fi
+  if klout=$("$JDK/bin/javac" -cp "$KL/pz.jar" -d "$KL/o" "$ROOT/tests/kahlua/CnTextsKahlua.java" 2>&1 && cd "$KL" && "$JDK/bin/java" -cp "$KL/pz.jar:$KL/o" CnTextsKahlua "$ROOT" tests/meat_expansion_hunting_cn.lua tests/what_it_does_cn.lua 2>&1) && grep -q '^CNTEXTS_KAHLUA OK' <<<"$klout"; then
+    say "写在 Lua 里的中文（游戏 Lua 引擎）：$(grep '^CNTEXTS_KAHLUA OK' <<<"$klout")"
+  else bad "写在 Lua 里的中文（游戏 Lua 引擎）失败：$(tail -2 <<<"$klout")"; fi
+else say "WARN  取不到游戏 jar 或 JDK，跳过光剑中文换行和写在 Lua 里的中文这两项引擎测试"; fi
 rm -rf "$KL"
 rm -rf "$BR_DIR" "$SN_DIR"
 case "$sn_out" in

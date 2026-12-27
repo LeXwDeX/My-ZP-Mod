@@ -135,8 +135,18 @@ end
 local serverType = {}
 function MZTShop.serverType(key) return serverType[key] or key end
 
+-- the game renames placeable things it hands out as loot after their picture: "Base.Mov_DegreeSurgeon" becomes
+-- "Base.location_community_medical_01_31", which is not in the catalogue. Their script still knows the listed name.
+-- Furniture taken from the map ("Moveables.<picture>") is another matter, the SellCatFurniture sandbox option decides on it
+local function listedKey(item, key)
+    if Zamazon.CatalogByType[key] or string.find(key, "^Moveables%.") or not instanceof(item, "Moveable") then return key end
+    local script = item:getScriptItem()
+    local name = script and script:getFullName()
+    return name and Zamazon.CatalogByType[name] and name or key
+end
+
 local function keyWith(plain, item)
-    local key = plain(item)
+    local key = listedKey(item, plain(item))
     if EMPTY_PRICE[key] and not isFull(item) then return key .. PARTIAL end
     return key
 end
@@ -269,6 +279,10 @@ function MZTShop.installPrices()
         if a ~= b and worth(a) and worth(b) and worth(a) ~= worth(b) then return false end
         return product[a] ~= nil and product[a] == product[b] or same(a, b)
     end
+
+    -- an admin's "never buy" or "always buy" for a container covers the part-full ones
+    local override = Z.sellOverrideState
+    if override then Z.sellOverrideState = function(ft) return override((string.gsub(ft, PARTIAL .. "$", ""))) end end
 
     -- orders value a container as a full one
     local orderItemOk = Z.orderItemOk

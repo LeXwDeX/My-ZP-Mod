@@ -146,6 +146,24 @@ def lua_string_literals(source):
         i += 1
 
 
+def raw_literals(root):
+    """[(relative path, line)] of string literals with a character typed directly instead of as \\ddd bytes.
+
+    The game's Lua compiler keeps only the low byte of such a character, so the text is garbage on screen."""
+    found = []
+    for folder, _dirs, files in os.walk(os.path.join(root, MOD_REL)):
+        for name in sorted(files):
+            if not name.endswith(".lua"):
+                continue
+            path = os.path.join(folder, name)
+            # same scan, with the characters in question marked by a byte no escape in the MOD uses
+            source = re.sub("[^\x00-\x7f]", "\x7f", read_text(path))
+            for line, text in lua_string_literals(source):
+                if "\x7f" in text:
+                    found.append((os.path.relpath(path, root).replace(os.sep, "/"), line))
+    return found
+
+
 def cjk_literal_files(root):
     """{relative path: first line with a CJK string literal} for every Lua file under the MOD directory."""
     found = {}
@@ -195,6 +213,10 @@ def check_cjk(root):
                 fail("白名单过期：%s 已不含中文字符串字面量，请从白名单删除" % rel)
             else:
                 fail("白名单过期：%s 不存在，请从白名单删除" % rel)
+    for rel, line in raw_literals(root):
+        bad += 1
+        fail("字符串里直接写了非英文字符：%s:%d（游戏的 Lua 引擎只保留低字节，会显示成乱码；用 getText，白名单文件里写成 \\ddd 字节）"
+             % (rel, line))
     if not bad:
         ok("中文字面量白名单：%d 个文件含中文字符串字面量，全部在白名单（%d 项）" % (len(found), len(allow)))
 

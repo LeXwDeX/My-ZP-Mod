@@ -22,7 +22,8 @@ end
 local function fullStake(handler, player, a)
     local sellable = Zamazon.itemSellable
     Zamazon.itemSellable = function(item, p) return not MZTShop.isPartial(item) and sellable(item, p) end
-    local ok, err = pcall(handler, player, a)
+    -- the same item keys as when the bet began, or a decoration accepted then would be "gone" now
+    local ok, err = pcall(MZTShop.withPartials, handler, player, a)
     Zamazon.itemSellable = sellable
     if not ok then error(err, 0) end
 end

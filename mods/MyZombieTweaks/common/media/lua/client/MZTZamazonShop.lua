@@ -984,7 +984,7 @@ end
 -- a card can stand for several item types; the one of a piece the player can stake, as the server knows it
 function M.stakeType(card)
     local held, player = {}, getPlayer()
-    collect(player:getInventory(), player, held, 0, Zamazon.itemSellable)
+    MZTShop.withPartials(collect, player:getInventory(), player, held, 0, Zamazon.itemSellable)
     for _, item in ipairs(held) do
         local key = MZTShop.itemKey(item)
         local entry = Zamazon.CatalogByType[key]
@@ -1001,7 +1001,7 @@ function Window:scan()
     local items, groups, order, byId = {}, {}, {}, {}
     if not Zamazon.refined then Zamazon.refineCatalog() end
     local player = getPlayer()
-    collect(player:getInventory(), player, items, 0, Zamazon.itemSellableShop)
+    MZTShop.withPartials(collect, player:getInventory(), player, items, 0, Zamazon.itemSellableShop)
     for _, item in ipairs(items) do
         local own = MZTShop.itemKey(item)
         local entry = Zamazon.CatalogByType[own]
@@ -1207,18 +1207,50 @@ function Window:logBasket(what, tally)
         .. " perType=" .. tostring(Zamazon.maxSellQty()))
 end
 
--- for the log: why the shop does not take an item dropped on the window
+-- why the shop does not take an item dropped on the window
 local function refusal(item, player)
     local ok, why = pcall(function()
         local key = MZTShop.itemKey(item)
+        if string.find(key, "^Moveables%.") and not Zamazon.fullTypeSellableShop(key) then return "furniture" end
         if not Zamazon.CatalogByType[key] then return "notInCatalogue" end
         if not Zamazon.fullTypeSellableShop(key) then return "typeNotBought" end
         if item:isFavorite() then return "favourite" end
-        if player:isEquipped(item) then return "equipped" end
+        if player:isEquipped(item) or player:isEquippedClothing(item) then return "equipped" end
+        if item:IsInventoryContainer() and item:getInventory():getItems():size() > 0 then return "notEmpty" end
         if item:getOutermostContainer() ~= player:getInventory() then return "notCarried" end
         return "otherRule"
     end)
-    return tostring(MZTShop.itemKey(item)) .. "#" .. tostring(item:getID()) .. "=" .. (ok and why or "unknown")
+    return ok and why or "unknown"
+end
+
+-- the texts for those reasons; the ones not listed read RefusedOther
+local REFUSED = { furniture = "RefusedFurniture", notInCatalogue = "RefusedType", typeNotBought = "RefusedType",
+    favourite = "RefusedFavourite", equipped = "RefusedEquipped", notEmpty = "RefusedNotEmpty", notCarried = "RefusedNotCarried" }
+local MAX_NAMED = 3
+
+-- one message per reason, naming the items it holds for
+local function tellRefused(refused, reasons)
+    local order, byText = {}, {}
+    for _, item in ipairs(refused) do
+        local key = REFUSED[reasons[item]] or "RefusedOther"
+        local r = byText[key]
+        if not r then
+            r = { key = key, names = {}, seen = {}, pieces = 0 }
+            byText[key] = r
+            table.insert(order, r)
+        end
+        r.pieces = r.pieces + 1
+        local name = item:getDisplayName()
+        if not r.seen[name] then
+            r.seen[name] = true
+            table.insert(r.names, name)
+        end
+    end
+    for _, r in ipairs(order) do
+        local names = table.concat(r.names, " / ", 1, math.min(#r.names, MAX_NAMED))
+        if #r.names > MAX_NAMED then names = text("RefusedMore", names, tostring(r.pieces)) end
+        Zamazon.toast(text("Refused", names, text(r.key)), "error")
+    end
 end
 
 -- count: how many to add, nil = the whole stack
@@ -1316,17 +1348,24 @@ function Window:tryDrop()
     self.moving = false
     if self.tab ~= "sell" then self:setTab("sell") end
     self:refreshSell()
-    local refused, tally = {}, {}
+    local refused, reasons, tally = {}, {}, {}
     for _, item in ipairs(items) do
         local group = self.byId[item:getID()]
-        if group then self:putCounted(tally, group, item:getID()) else table.insert(refused, item) end
+        if group then
+            self:putCounted(tally, group, item:getID())
+        else
+            table.insert(refused, item)
+            reasons[item] = refusal(item, getPlayer())
+        end
     end
-    if #refused > 0 then Zamazon.toast(text("Refused", tostring(#refused)), "error") end
+    tellRefused(refused, reasons)
     self.sellAt = nil
     self:refreshSell()
     tally.refused = #refused
     self:logBasket("drop of " .. #items .. " pieces", tally)
-    MZTShop.logList("client refused", refused, function(item) return refusal(item, getPlayer()) end)
+    MZTShop.logList("client refused", refused, function(item)
+        return tostring(MZTShop.itemKey(item)) .. "#" .. tostring(item:getID()) .. "=" .. reasons[item]
+    end)
     return true
 end
 

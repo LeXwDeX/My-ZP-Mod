@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.73（2026-12-27）
+
+- 修复：捡到的可摆放物品（如外科医生学位证书、挂画、海报、窗帘）卖不出。原因：游戏把这类战利品的类型改成贴图名（`Base.Mov_DegreeSurgeon` 变成 `Base.location_community_medical_01_31`），商店目录里没有这个名字。现在按物品脚本里的原名识别、定价（`shared/MZTZamazonPrices.lua`），出售窗口与服务端用同一规则（`client/MZTZamazonShop.lua`）。用户反馈。
+- 把不收的物品拖进出售窗口时，提示写明是哪件、为什么：里面还有东西、已收藏、正在使用、不在身上、商店不收等；同一原因合并成一条。原来只显示件数。日志同样写明“非空容器”（`notEmpty`）。
+- 从地图上拆下的家具和装饰（`Moveables.*`）仍由沙盒选项“出售：家具”决定，服务端目前关闭；提示里会单独说明。
+- 修复：搜寻时找到动物踪迹，右键菜单只显示“p”和“>p”。原因：自研的 Meat Expansion 狩猎汉化把中文直接写在 Lua 字符串里，游戏的 Lua 引擎只保留每个字符的低字节，“狩猎灰熊”变成“p”，“放弃狩猎灰熊”变成“>p”。现在写成转义字节，菜单、提示和角色台词都正常显示（`client/MeatExpansionHuntingCN.lua`）。What It Does 面板汉化有同样问题，一并修复（`client/WhatItDoesCN.lua`，共 429 处）。用户反馈。
+- `tools/verify.sh`：禁止在 Lua 字符串里直接写非英文字符；这两份汉化改用游戏自己的 Lua 引擎再测一遍（`tests/kahlua/CnTextsKahlua.java`）。以前只用 lua5.1 测，测不出来。
+- 管理员对燃料容器设的“禁止收购 / 允许收购”同样适用于未装满的。
+- 验证：`tests/zamazon_prices.lua`、`tests/zamazon_shop.lua`、`tests/zamazon_sell_slots.lua`、`tests/meat_expansion_hunting_cn.lua`、`tests/what_it_does_cn.lua`；测试服用真实游戏引擎逐个生成目录中的可摆放物品，核对识别结果。遗留风险：捡到的装饰摆放后再拆下就算地图家具，不能卖；这类物品仍不能交订单（可以用于赌物品）；未在游戏内实机点击。
+
 ## 0.3.72（2026-12-27）
 
 - 修复：商店卖不出带标题的报纸（如《诺克斯新闻 - 1993年7月1日》）。原因：中文里 7 种报纸都叫“报纸”，商店窗口把它们并成一张卡并只上报 `Base.Newspaper`；服务端按英文名比对（Old Newspaper / Newspaper），找不到就以 `noItems` 拒绝。现在窗口仍显示一张卡、占一个格子，但按每件物品的真实类型逐行上报（`client/MZTZamazonShop.lua`）；同一张卡的几行仍只算一个格子（`server/MZTZamazonSellSlots.lua`）。军用防护箱、小型军用防护箱、平底煮锅（意大利面）、发胶纸箱、部分宝可梦卡（尼多兰等）有同样的名称冲突，一并修复；赌物品同样改报真实类型，订单按同名表识别（`shared/MZTZamazonPrices.lua`）。

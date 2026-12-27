@@ -33,7 +33,7 @@ def good_tree(root):
     write(root, "CHANGELOG.md", "# Changelog\n\n## 1.2.3（2026-12-19）\n\n- x\n\n## 1.2.2\n")
     write(root, os.path.join(LUA, "shared", "MZTCombatTuning.lua"), 'local M = {}\nMZTCombatTuning = M\nMZTCombatTuning.VERSION = "1.2.3"\n')
     write(root, "tools/cjk-literal-allowlist.txt", "# comment\n%s   # why\n" % ALLOW)
-    write(root, os.path.join(LUA, "client", "ListedCN.lua"), 'local t = { a = "中文" }\n')
+    write(root, os.path.join(LUA, "client", "ListedCN.lua"), 'local t = { a = "\\228\\184\\173\\230\\150\\135" }  -- 中文\n')
     write(root, os.path.join(LUA, "client", "Clean.lua"), '-- 注释里的中文不算\n--[[ 块注释里的中文\n也不算 ]]\nlocal s = "ascii"\n')
     cn = {"IGUI_MZT_A": "甲", "IGUI_VHSQueue_B": "乙", "ContextMenu_MyZombieTweaks_C": "丙", "IGUI_Other_D": "丁", "IGUI_PTCG_E": "戊"}
     ch = {"IGUI_MZT_A": "甲", "IGUI_VHSQueue_B": "乙", "ContextMenu_MyZombieTweaks_C": "丙", "IGUI_PTCG_E": "戊"}
@@ -141,6 +141,9 @@ mutate("cjk: comment mentioning a string does not hide a later literal", ("cjk",
        add_lua('-- "ascii"\nlocal x = "字"\n'))
 mutate("cjk: allowlist entry no longer has a literal", ("cjk",), "白名单过期",
        lambda r: write(r, os.path.join(LUA, "client", "ListedCN.lua"), '-- 只有注释里的中文\nlocal t = "ascii"\n'))
+mutate("cjk: a listed file must use escapes", ("cjk",), "ListedCN.lua:1（游戏的 Lua 引擎只保留低字节",
+       lambda r: write(r, os.path.join(LUA, "client", "ListedCN.lua"), 'local t = { a = "中文" }\n'))
+mutate("cjk: a typed non-Chinese character", ("cjk",), "Bad.lua:1（游戏的 Lua 引擎只保留低字节", add_lua('local x = "a → b"\n'))
 mutate("cjk: allowlist entry whose file is gone", ("cjk",), "不存在",
        lambda r: os.remove(os.path.join(r, LUA, "client", "ListedCN.lua")))
 mutate("cjk: missing allowlist file", ("cjk",), "读不到白名单",

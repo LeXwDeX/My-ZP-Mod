@@ -168,6 +168,43 @@ eq(w.sellPieces, 1, "favourite refused")
 eq(#toasts, 1, "refusal is reported")
 assert(table.concat(logged, "\n"):find("drop of 2 pieces: added=1 .-refused=1"), "the drop is logged")
 assert(table.concat(logged, "\n"):find("client refused 1%-1/1: Base.Nails#3="), "with the refused piece")
+-- each reason is told once, with the items it is about
+do
+    local plain, kept = getText, inventory
+    getText = function(k, ...) return table.concat({ (k:gsub("UI_MZT_Shop_", "")), ... }, ",") end
+    local carried = player:getInventory()
+    player.getInventory = function() return carried end
+    player.isEquipped = function(_, i) return i.worn == true end
+    player.isEquippedClothing = function() return false end
+    Zamazon.fullTypeSellableShop = function(ft) return Zamazon.CatalogByType[ft] ~= nil end
+    local function refusedItem(id, ft, name, extra)
+        local i = item(id, ft, true)
+        i.getDisplayName = function() return name end
+        i.isFavorite = function(self) return self.star == true end
+        i.IsInventoryContainer = function(self) return self.inside ~= nil end
+        i.getInventory = function(self) return { getItems = function() return list(self.inside) end } end
+        i.getOutermostContainer = function(self) return not self.elsewhere and carried or nil end
+        for k, v in pairs(extra or {}) do i[k] = v end
+        return i
+    end
+    local function told(...)
+        toasts = {}
+        ISMouseDrag.dragging = { ... }
+        w:tryDrop()
+        return table.concat(toasts, "|")
+    end
+    local bag = refusedItem(41, "Base.Pen", "Handbag", { inside = { pens } })
+    eq(told(bag, refusedItem(42, "Base.Pen", "Trash Bag", { inside = { pens } }), refusedItem(43, "Mod.Odd", "Odd")),
+        "Refused,Handbag / Trash Bag,RefusedNotEmpty|Refused,Odd,RefusedType", "one message per reason")
+    assert(logged[#logged]:find("Base.Pen#41=notEmpty, Base.Pen#42=notEmpty, Mod.Odd#43=notInCatalogue", 1, true), "same reasons in the log")
+    eq(told(refusedItem(44, "Base.Pen", "A", { star = true }), refusedItem(45, "Base.Pen", "B", { worn = true }),
+        refusedItem(46, "Base.Pen", "C", { elsewhere = true }), refusedItem(47, "Moveables.sofa_1", "D"), refusedItem(48, "Base.Pen", "E")),
+        "Refused,A,RefusedFavourite|Refused,B,RefusedEquipped|Refused,C,RefusedNotCarried|Refused,D,RefusedFurniture|Refused,E,RefusedOther",
+        "every reason")
+    eq(told(refusedItem(51, "Mod.O", "O"), refusedItem(52, "Mod.O", "O"), refusedItem(53, "Mod.P", "P"), refusedItem(54, "Mod.Q", "Q"),
+        refusedItem(55, "Mod.R", "R")), "Refused,RefusedMore,O / P / Q,5,RefusedType", "long lists are cut")
+    getText, inventory = plain, kept
+end
 ISMouseDrag.dragging = { nails1 }
 w:tryDrop()
 eq(w.sellPieces, 1, "same item is not counted twice")

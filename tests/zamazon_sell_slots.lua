@@ -19,7 +19,8 @@ S = {
 Zamazon = { Srv = S }
 local count = S.dailyCount
 
-MZTShop = { withPartials = function(fn, ...) return fn(...) end, isPartial = function(i) return i.partial end }
+local own = 0
+MZTShop = { withPartials = function(fn, ...) own = own + 1 return fn(...) end, isPartial = function(i) return i.partial end }
 assert(loadfile("mods/MyZombieTweaks/common/media/lua/server/MZTZamazonSellSlots.lua"))()
 local stakes = {}
 Zamazon.itemSellable = function() return true end
@@ -28,6 +29,7 @@ MZTShop.limitSellSlots()
 MZTShop.limitSellSlots()
 S.handlers.igBet({}, {})
 eq(stakes[1], false, "a container emptied after the bet started is refused")
+eq(own, 1, "the draw uses the same item keys as the start of the bet")
 eq(stakes[2], true, "other stakes pass")
 eq(Zamazon.itemSellable({ partial = true }), true, "check restored after the bet")
 
