@@ -38,12 +38,12 @@ isServer = function() return true end
 ZombRand = function(n) if #rolls > 0 then return table.remove(rolls, 1) end return math.random(0, n - 1) end
 Events = { OnServerStarted = { Add = function(fn) start = fn end } }
 triggerEvent = function(_, m, c, _, a) sent[#sent + 1] = a; eq(m, "REBows"); eq(c, "new"); eq(a.n, nil) end
-local free, open, near, safe = true, true, false, nil
+local free, open, near, safe, way = true, true, false, nil, {}
 SafeHouse = { getSafeHouse = function() return safe end }
 getCell = function() return { getGridSquare = function() return { isFree = function() return free end, isOutside = function() return true end, getRoom = function() end } end } end
 ClaimableOutposts.Mutants = { SpawnHordeSpecials = function() return 2, 4 end }
-ClaimableOutposts.SpawnSafety = { SnapshotPlayers = function() return {} end, IsHordePlayerClear = function(x) return not near or x >= 135 end }
-ClaimableOutposts.HordeReachability = { HasOpenEscape = function() return open end }
+ClaimableOutposts.SpawnSafety = { SnapshotPlayers = function() return {} end, IsWithinOutpostHordeRing = function() return true end, IsHordePlayerClear = function(x) return not near or x >= 135 end }
+ClaimableOutposts.HordeReachability = { HasOpenEscape = function() return open end, Build = function() return way end, Contains = function(g, x) return g ~= nil and x <= 12390 end }
 dofile(ROOT .. "/server/MZTOutpostBosses.lua"); quiet(start)
 local B = MZTOutpostBosses
 rolls = { 0, 0, 50 }; eq(#B.pick(), 1)
@@ -69,4 +69,17 @@ open, safe = true, {}; eq(attack(), 0)          -- a safehouse
 safe, sent, free = nil, {}, false
 quiet(function() ClaimableOutposts.Mutants.SpawnHordeSpecials(post, {}, args) end); eq(#sent, 0)
 quiet(function() a = ClaimableOutposts.Mutants.SpawnHordeSpecials(post, {}, { origins = {} }) end); eq(a, 2)
+-- a walled place: outside its yard only, by the gate, with a way in
+mods.AnruisiTown = true
+local mutants, safety, reach = ClaimableOutposts.Mutants, ClaimableOutposts.SpawnSafety, ClaimableOutposts.HordeReachability
+load(); ClaimableOutposts.Mutants, ClaimableOutposts.SpawnSafety, ClaimableOutposts.HordeReachability = mutants, safety, reach
+post, free, open, near = ClaimableOutposts.Config.AllOutposts[2], true, true, false
+args.origins = { { spawnX = 12350, spawnY = 11626, spawnZ = 0 } }
+for _ = 1, 50 do
+    eq(attack() >= 1, true)
+    for _, s in ipairs(sent) do eq(s.x > 12383 and s.x < 12391 and s.y > 11645 and s.y < 11671, true) end
+end
+way = nil; eq(attack(), 0)
+eq(safety.IsWithinOutpostHordeRing(12350, 11640, 12342, 11656), false); eq(safety.IsWithinOutpostHordeRing(12350, 11628, 12342, 11656), true)
+eq(safety.IsWithinOutpostHordeRing(12350, 11640, 1, 1), true)        -- another outpost
 print("outposts_extra ok")

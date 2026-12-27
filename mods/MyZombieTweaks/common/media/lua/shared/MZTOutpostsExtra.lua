@@ -7,6 +7,8 @@
 --   x, y, z its centre: players claim it, and its crate stands, on this level
 --   points  1 to 4 infected locations, 40 tiles away or more: { name, x, y, radius } (names are translated the same way)
 --   radius  (12) to be cleared of zombies; days between two supplies (4); count of supplies (5)
+--   yard    closed ground around it (walls, water) as { x1, y1, x2, y2 }: hordes and bosses appear outside of it only
+--   gate    { x, y } just outside the yard's way in: bosses appear near it, where a way on foot leads to the centre
 -- An entry is always there and does not change the random choice of outposts. (Should that choice be made anew because the
 -- world's outpost settings were changed, a claimed entry counts as one of the rural outposts.) To take one out, delete it here:
 -- the mod's admin menu cannot switch it.
@@ -17,6 +19,7 @@ MZTOutpostsExtra = M
 
 M.LIST = {
     { id = "mzt_anruisi_bunker", map = "AnruisiTown", place = "Anruisi Bunker", type = "ammo", x = 12342, y = 11656, z = 0,
+        yard = { 12318, 11631, 12382, 11690 }, gate = { 12384, 11658 },     -- fence; the river in the south; gate in the east
         points = { { "East House", 12402, 11645, 10 }, { "Northeast house", 12403, 11617, 10 },
             { "Self Storage Units", 12261, 11654, 12 }, { "North House", 12336, 11562, 10 } } },
 }
@@ -28,7 +31,7 @@ function M.build(e)
     return { id = e.id, name = e.place .. " " .. string.upper(string.sub(e.type, 1, 1)) .. string.sub(e.type, 2) .. " Outpost",
         type = e.type, lootPool = e.type, center = { x = e.x, y = e.y, z = e.z or 0 }, clearRadius = radius, effectRadius = radius,
         zombieReductionPerDay = 2, rewardIntervalDays = e.days or 4, rewardCount = e.count or 5, infestationPoints = points,
-        selectionPool = "rural", selectionDisabled = true }     -- never rolled; M.enable puts it in
+        yard = e.yard, gate = e.gate, selectionPool = "rural", selectionDisabled = true }     -- never rolled; M.enable puts it in
 end
 
 function M.install()

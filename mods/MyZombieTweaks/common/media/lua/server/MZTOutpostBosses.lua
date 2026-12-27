@@ -28,20 +28,39 @@ local function good(sq, x, y, players)
         and ClaimableOutposts.HordeReachability.HasOpenEscape(x, y, 0)
 end
 
--- first on the horde's side, as near as those rules allow so that it notices who defends the outpost; else beside the horde
-function M.spot(center, origin, used)
+local function inside(yard, x, y) return x >= yard[1] and x <= yard[3] and y >= yard[2] and y <= yard[4] end
+
+-- An outpost with a yard (MZTOutpostsExtra): nothing of its hordes may appear in it. All of the mod's choices of a place for
+-- an attacker go through this one check, which knows the outpost by its centre.
+function M.guardYards()
+    local safety = ClaimableOutposts.SpawnSafety
+    local ring = safety.IsWithinOutpostHordeRing
+    safety.IsWithinOutpostHordeRing = function(x, y, cx, cy)
+        for _, o in ipairs(ClaimableOutposts.Config.AllOutposts or {}) do
+            if o.yard and o.center.x == cx and o.center.y == cy and inside(o.yard, math.floor(x), math.floor(y)) then return false end
+        end
+        return ring(x, y, cx, cy)
+    end
+end
+
+-- first on the horde's side, as near as those rules allow so that it notices who defends the outpost; else beside the horde.
+-- With a yard: outside, by its gate, else beside the horde, and only where a way on foot leads to the centre ("graph").
+function M.spot(outpost, origin, used, graph)
+    local center, gate, reach = outpost.center, outpost.gate, ClaimableOutposts.HordeReachability
     local cell, players = getCell(), ClaimableOutposts.SpawnSafety.SnapshotPlayers()
     if not players then return end
     local toward = math.atan2(origin.spawnY - center.y, origin.spawnX - center.x)
     for try = 1, 80 do
         local x, y
-        if try <= 40 then
+        if try <= 40 and gate then
+            x, y = gate[1] + ZombRand(17) - 8, gate[2] + ZombRand(25) - 12
+        elseif try <= 40 then
             local a, d = toward + (ZombRand(200) - 100) / 100 * 0.6, M.NEAR + ZombRand(M.FAR - M.NEAR + 1)
             x, y = math.floor(center.x + math.cos(a) * d), math.floor(center.y + math.sin(a) * d)
         else
             x, y = math.floor(origin.spawnX) + ZombRand(9) - 4, math.floor(origin.spawnY) + ZombRand(9) - 4
         end
-        if not used[x .. "," .. y] and good(cell:getGridSquare(x, y, 0), x, y, players) then
+        if not used[x .. "," .. y] and not (outpost.yard and (inside(outpost.yard, x, y) or not reach.Contains(graph, x, y, 0))) and good(cell:getGridSquare(x, y, 0), x, y, players) then
             used[x .. "," .. y] = true
             return x, y
         end
@@ -52,8 +71,9 @@ function M.spawn(outpost, args)
     local origin, player = args.origins and args.origins[1], args.player
     if not origin or not origin.spawnX or not origin.spawnY or not player then return 0 end
     local n, used = 0, {}
+    local graph = outpost.yard and ClaimableOutposts.HordeReachability.Build(outpost.center.x, outpost.center.y, outpost.center.z)
     for _, kind in ipairs(M.pick()) do
-        local x, y = M.spot(outpost.center, origin, used)
+        local x, y = M.spot(outpost, origin, used, graph)
         if x then
             triggerEvent("OnClientCommand", "REBows", "new", player, { t = kind, x = x + 0.5, y = y + 0.5, z = 0 })
             n = n + 1
@@ -74,6 +94,7 @@ function M.install()
         if not ok then print("[MyZombieTweaks] outpost bosses: " .. tostring(err)) end
         return spawned, wanted
     end
+    M.guardYards()
     return true
 end
 
