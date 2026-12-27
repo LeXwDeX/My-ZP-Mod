@@ -69,6 +69,7 @@ do -- the cheapest goods are told apart at a glance
     local dung, shirt, trousers = p["Base.Dung_Rat"], p["Base.Tshirt_DefaultTEXTURE"], p["Base.Trousers_DefaultTEXTURE"]
     assert(dung <= 2 and shirt >= dung + 10 and trousers >= shirt + 8, "cheap goods are spread out")
 end
+eq(MZTShop.priceTable.price["Base.SleepingBag_Camo"], 220, "sleeping bag") eq(MZTShop.priceTable.price["Base.SleepingBag_HighQuality_Brown"], 550, "good sleeping bag")
 do -- cards go by rarity, and sealed goods cost more than their cards sell for
     local p, n = MZTShop.priceTable.price, 0
     eq(p["PokemonTCG.BS046Charmander"], 10, "common card")
@@ -200,7 +201,16 @@ eq(Z.sameCatalogEntry("Base.Newspaper", "Base.Newspaper_Times_New"), true, "one 
 eq(Z.sameCatalogEntry("Base.Newspaper", "Base.Newspaper_New"), false, "unless the prices differ")
 eq(Z.sameCatalogEntry("Base.Newspaper", "Base.PastaPan"), false, "products stay apart")
 Z.CatalogByType[cards[2] .. "Dirty"] = Z.CatalogByType[cards[2]]
-Z.refineBegin(); Z.refineStep()
+MZTShop.priceTable.price["Base.Mov_PalletEmpty"], MZTShop.priceTable.price["Base.Pen"] = 19, 1
+local pallet = { fullType = "Base.Mov_PalletEmpty", displayCategory = "Furniture", price = 19 }
+Z.CatalogByType["Base.Mov_PalletEmpty"], Z.CatalogByType["Base.Pen"] = pallet, { fullType = "Base.Pen", displayCategory = "Junk", price = 1 }
+ScriptManager = { instance = { getItem = function() return { getDisplayName = function() return "Empty Pallet" end } end } }
+Z.refineBegin()
+Z.CatalogByType["Base.Mov_PalletEmpty"], Z.CatalogByType["Base.Pen"] = nil, nil     -- no icon: the shop drops them
+Z.refineStep()
+eq(by["Base.Mov_PalletEmpty"], pallet, "furniture without an icon can still be sold") eq(pallet.name, "Empty Pallet")
+eq(by["Base.Pen"], nil, "other things without one stay out")
+eq(MZTShop.itemKey(moveable("Base.construction_01_5", "Base.Mov_PalletEmpty")), "Base.Mov_PalletEmpty", "a carried pallet is recognised")
 eq(by[cards[2] .. "Dirty"].fullType, cards[1], "a dirty one follows its item to the card")
 eq(MZTShop.serverType(cards[2] .. "Dirty"), cards[2], "and is sold as its item")
 eq(by[cards[2]].fullType, cards[1], "equal ones merged")

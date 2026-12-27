@@ -256,7 +256,7 @@ function MZTShop.installPrices()
     Z.refreshPackPrices = function()
         -- broken goods are not on sale, so the shop never refreshes them, but players can sell them
         for _, e in pairs(Z.CatalogByType) do
-            if Z.isBrokenEntry(e) then Z.refreshEntryPrice(e) end
+            if Z.isBrokenEntry(e) or e.sellOnly then Z.refreshEntryPrice(e) end
         end
         for ft, prices in pairs(LESSER_PRICE) do
             for suffix, listed in pairs(prices) do
@@ -347,6 +347,13 @@ function MZTShop.installPrices()
             for _, ft in ipairs(types) do
                 local now = Z.CatalogByType[ft]
                 local entry = old[ft]
+                -- furniture without an icon of its own (an empty pallet) is no card for the window, which then forgets it
+                -- altogether. The piece a player carries does have a picture, and the server buys it: keep it for sales
+                if not now and entry.fullType == ft and T.price[ft] and string.find(ft, "%.Mov_") then
+                    local script = ScriptManager.instance:getItem(ft)
+                    entry.name, entry.sellOnly = script and script:getDisplayName() or ft, true
+                    Z.CatalogByType[ft] = entry
+                end
                 if now and now ~= entry and entry.fullType == ft and worth(ft) and worth(ft) ~= worth(now.fullType) then
                     local key = now.fullType .. "|" .. worth(ft)
                     if not kept[key] then
