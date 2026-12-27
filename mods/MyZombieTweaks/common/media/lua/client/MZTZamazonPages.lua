@@ -255,6 +255,7 @@ P.gamble = {
             label = text("BuyFor", tostring(total)), confirm = M.needsConfirm("buy") and text("Confirm", tostring(total)) or nil,
             fn = function()
                 if not M.canPay(total) then return end
+                M.buySound()
                 Zamazon.request("gamble", { tier = w.tier, key = card.gambleKey, qty = w.quantity })
             end } } }
     end,

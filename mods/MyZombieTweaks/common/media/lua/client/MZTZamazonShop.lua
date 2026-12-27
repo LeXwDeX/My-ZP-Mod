@@ -94,10 +94,29 @@ local function three(el, name, x, y, w, h, a, r, g, b)
         getTexture(UI .. name .. "R.png"), a, r, g, b)
 end
 
+-- the square button art cut into two ends and a middle: the cuts are inside one picture, so nothing shows between them
+local function bigFace(el, x, y, w, h, r, g, b, a)
+    local fill, border = getTexture(UI .. "Button/Background.png"), getTexture(UI .. "Button/Boarder.png")
+    if not fill or not border then return false end
+    local side = math.floor(math.min(h, w) / 2)
+    local function draw(tex, alpha, r1, g1, b1)
+        el:drawSubTexture(tex, 0, 0, 32, 64, x, y, side, h, alpha, r1, g1, b1)
+        if w > 2 * side then el:drawSubTexture(tex, 31, 0, 2, 64, x + side, y, w - 2 * side, h, alpha, r1, g1, b1) end
+        el:drawSubTexture(tex, 32, 0, 32, 64, x + w - side, y, side, h, alpha, r1, g1, b1)
+    end
+    draw(fill, a, r, g, b)
+    draw(border, a, 0.4, 0.4, 0.4)
+    return true
+end
+
 -- NeatUI button: a solid fill under the framework's outline, a rounded square for square buttons and a
 -- pill for the rest (the square art stretched to a two-character label looked blurred). Shared with the re-drawn machine windows
 local function face(el, x, y, w, h, r, g, b, a)
     a = a or 1
+    -- the machine windows are scaled: parts of a pixel left lines between the pieces
+    x, y, w, h = math.floor(x), math.floor(y), math.floor(w), math.floor(h)
+    -- the framework's art is 64 high; enlarged, its three pieces show their seams and the corner steps below leave holes
+    if h > 64 and bigFace(el, x, y, w, h, r, g, b, a) then return end
     if w < h * 1.2 then
         local fill, border = getTexture(UI .. "Button/Background.png"), getTexture(UI .. "Button/Boarder.png")
         if fill and border then

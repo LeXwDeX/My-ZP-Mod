@@ -263,6 +263,30 @@ MZTShop.kit.face(el, 0, 0, 86, 53, 1, 1, 1)
 eq(pills, 2, "both are pills")
 MZTShop.kit.face(el, 0, 0, 53, 53, 1, 1, 1)
 eq(pills, 2, "square buttons keep the square outline")
+-- a button higher than the 64 pixel art: whole pixels, no gap or overlap, never the three separate pictures
+do
+    local parts, plainTexture = {}, getTexture
+    getTexture = function(name) return name end
+    el.drawSubTexture = function(_, tex, sx, _, sw, _, x, y, width, height) table.insert(parts, { tex, sx, sw, x, y, width, height }) end
+    for _, size in ipairs({ { 290.3, 219.5 }, { 393.7, 106.2 }, { 90, 90 }, { 71, 101 } }) do
+        parts = {}
+        MZTShop.kit.face(el, 10.6, 20.4, size[1], size[2], 1, 1, 1)
+        local at, tex = 10, nil
+        for _, p in ipairs(parts) do
+            if p[1] ~= tex then
+                if tex then eq(at, 10 + math.floor(size[1]), "reaches the right edge") end
+                at, tex = 10, p[1]
+            end
+            eq(p[4], at, "joins the piece before it"); at = at + p[6]
+            eq(p[5], 20, "whole pixels"); eq(p[7], math.floor(size[2]), "full height")
+            assert(p[2] >= 0 and p[2] + p[3] <= 64, "inside the picture")
+        end
+        eq(at, 10 + math.floor(size[1]), "reaches the right edge")
+        assert(#parts >= 4, "fill and outline")
+    end
+    eq(pills, 2, "not made of the three pictures")
+    getTexture = plainTexture
+end
 NeatTool = nil
 
 -- the mod's own gift menu: prices in the shop's format, player names untouched, the menu class restored
@@ -459,6 +483,15 @@ do
     w:act(1)
     eq(#requests, before + 1, "asks again later")
     eq(MZTShop.pages.gamble.detail(w, { key = "a", gambleKey = "a", title = "t", price = 5 }).buttons[1].once, true, "boxes too")
+    local rung, sound, pay = 0, MZTShop.buySound, MZTShop.canPay
+    MZTShop.buySound, MZTShop.canPay = function() rung = rung + 1 end, function() return false end
+    local open = MZTShop.pages.gamble.detail(w, { key = "a", gambleKey = "a", title = "t", price = 5 }).buttons[1].fn
+    before = #requests
+    open(); eq(rung, 0, "no money, no sound"); eq(#requests, before, "nothing bought")
+    MZTShop.canPay = function() return true end
+    open(); eq(rung, 1, "a box sounds like any purchase"); eq(#requests, before + 1, "bought")
+    table.remove(requests)
+    MZTShop.buySound, MZTShop.canPay = sound, pay
 end
 
 -- weekly car: a paint chosen for the old car is dropped when the car changes

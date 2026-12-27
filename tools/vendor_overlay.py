@@ -7,6 +7,7 @@ Usage: vendor_overlay.py <vendored mod dir> <staged MyZombieTweaks dir>
 """
 import json
 import os
+import re
 import shutil
 import sys
 
@@ -58,6 +59,26 @@ for part in ("42", "common"):
                     with open(out, "wb") as f:
                         f.write(data.replace(b'"ZamazonTradingB42"', b'"MyZombieTweaks"'))
                 copied += 1
+
+# every item of the shop mod needs a Chinese name; its author adds items with an English script name only
+with open(os.path.join(target_root, "lua", "shared", "Translate", "CN", "ItemName.json"), encoding="utf-8-sig") as f:
+    chinese = json.load(f)
+unnamed = []
+for part in ("42", "common"):
+    for root, _, files in os.walk(os.path.join(src, part, "media", "scripts")):
+        for name in sorted(files):
+            if not name.endswith(".txt"):
+                continue
+            module = "Base"
+            with open(os.path.join(root, name), encoding="utf-8-sig") as f:
+                for line in re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S).splitlines():
+                    found = re.match(r"\s*(module|item)\s+(\w+)\s*\{?\s*$", line)
+                    if found and found[1] == "module":
+                        module = found[2]
+                    elif found and module + "." + found[2] not in chinese:
+                        unnamed.append(module + "." + found[2])
+if unnamed:
+    sys.exit("shop items without a Chinese name: " + ", ".join(unnamed))
 
 with open(os.path.join(src, "42", "mod.info"), "rb") as f:
     wanted = [l.strip() for l in f.read().splitlines() if l.startswith((b"pack=", b"tiledef="))]
