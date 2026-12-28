@@ -362,7 +362,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 - 凡改变交付给客户端的文件，包括纯翻译修订，均提升 mod.info 的 modversion。正式 ZIP 与该版本一致，变更记录写入 CHANGELOG。非发布演练按 §2.5 的 `-sim`/`-draft` 规则执行，不产生正式版本号与同名包。
 - 版本/CHANGELOG 是 review 的 hard finding，不得由执行 Agent 以“先修 bug”“版本先放下”为由押后；行为修复按 patch 递增（`0.3.x` → `0.3.x+1`），没有用户当轮“不发布”豁免时必须补齐后再 commit。
-- 自动发布由流程按 §7.7 完成：预检 0 人 → 版本/CHANGELOG → verify 初检 → review → 修 hard findings → verify 终验 → commit/push → 打包 → 测试服 → 正式服 → NAS。
+- 自动发布由流程按 §7.7 完成：预检 0 人 → 版本/CHANGELOG → verify 初检 → review → 修 hard findings → verify 终验 → commit/push → 打包 → 正式服 → NAS。
 - 每次变更写 CHANGELOG：日期、版本、问题、根因、改动、验证、残余风险。
 - 提交信息用一句话说清“改了什么”，不写“fix bug”这种空话。
 
@@ -483,20 +483,20 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ## 7. 交付
 
-发布顺序固定为：**预检（含正式服 RCON 人数）→ 版本/CHANGELOG → verify 初检 → review/修 hard findings → verify 终验 → commit/push → 候选 ZIP → 测试服候选验收 → 分支（0 人自动发布 / >0 人仅候选）→ 清理与交付**。正常路径只有两个出口；hard gate 失败是 `BLOCKED` 异常出口。
+发布顺序固定为：**预检（含正式服 RCON 人数）→ 版本/CHANGELOG → verify 初检 → review/修 hard findings → verify 终验 → commit/push → 候选 ZIP → 分支（0 人自动发布 / >0 人仅候选）→ 清理与交付**。发布不经过测试服（2026-12-28 用户决定）；测试服只用于 MOD 清单变更、调试，或用户要求时。正常路径只有两个出口；hard gate 失败是 `BLOCKED` 异常出口。
 
 ### 7.1 版本
 
 - 行为变更升 `mod.info` 的 `modversion`；客户端包名带版本和修订号。`先修 bug`、`版本先放下` 不豁免；没有用户当轮“不发布”指令时必须补齐版本与 CHANGELOG 后再 commit。
 - 行为修复按 patch 递增（`0.3.x` → `0.3.x+1`）；大版本/次版本只有用户明确要求时才跳。
-- 候选版在测试服验证；当前对客户端唯一生效的版本由正式发布的 `mod.info` 指定；共享区只维护这 1 个最新正式版本，且必须与**正式服当前运行版本**一致（开发仓在验收前可领先）。
+- 候选版由正式服启动验收把关，不通过就从备份退回；当前对客户端唯一生效的版本由正式发布的 `mod.info` 指定；共享区只维护这 1 个最新正式版本，且必须与**正式服当前运行版本**一致（开发仓在验收前可领先）。
 - 交付前读回 `mod.info`，确认版本、包名、CHANGELOG 三者一致。
 
 ### 7.2 构建候选包与测试
 
 - 用 `mods/MyZombieTweaks/` 打包主 MOD；`patches/` 下的负重、营养等服务端补丁作为同一个 MyZombieTweaks 交付包的内部组件，不再创建第二个 MOD ID，也不在 `Mods`/`WorkshopItems` 中单列。
 - 不要只发改动文件；客户端需要完整目录。
-- `tools/package.sh` 出候选 ZIP 后，计算字节数和 SHA-256，写进交付消息；候选 ZIP 必须先解到临时目录，再以 `rebuild-test.sh --mod-dir <临时>/mods/MyZombieTweaks` 进测试服。脚本一律用仓库这份：`sudo -n bash /DATA/Coding/My-ZP-Mod/server/scripts/rebuild-test.sh --yes --mod-dir <临时>/mods/MyZombieTweaks`；只发 MOD 时不传 `--bundle`，改了 Java agent / manifest / `server/scripts` 时再加 `--bundle <仓库>/dist/server-bundle`（bundle 同时覆盖 jar、manifest 和全部 `server/scripts/*`，见 §7.3）；`/DATA/AppData/ProjectZomboid/deploy/rebuild-test.sh` 是 2026-12-12 的旧副本，没有 `--mod-dir`，不要用。
+- `tools/package.sh` 出候选 ZIP 后，计算字节数和 SHA-256，写进交付消息。需要用测试服时，候选 ZIP 先解到临时目录，再以 `rebuild-test.sh --mod-dir <临时>/mods/MyZombieTweaks` 进测试服。脚本一律用仓库这份：`sudo -n bash /DATA/Coding/My-ZP-Mod/server/scripts/rebuild-test.sh --yes --mod-dir <临时>/mods/MyZombieTweaks`；只发 MOD 时不传 `--bundle`，改了 Java agent / manifest / `server/scripts` 时再加 `--bundle <仓库>/dist/server-bundle`（bundle 同时覆盖 jar、manifest 和全部 `server/scripts/*`，见 §7.3）；`/DATA/AppData/ProjectZomboid/deploy/rebuild-test.sh` 是 2026-12-12 的旧副本，没有 `--mod-dir`，不要用。
 - 有玩家时只把候选 Lua/jar/ZIP 写入 `模组发布/发布候选/`；正式服验收通过前不得写 live `MyZombieTweaks_lua`、`MyZombieTweaks_jar`、`发布包/`。
 
 ### 7.3 服务端同步
@@ -540,7 +540,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 **`AUTO_RELEASE`（正式服 0 人）**
 1. 预检：记录正式服当前 `modversion`、在线人数、备份路径；确认工作副本干净且上游最新。
 2. 在服务端开发仓执行 版本/CHANGELOG → verify 初检 → review → 修 hard findings → verify 终验 → commit/push → `tools/package.sh`；review 未过或 verify 非 `VERIFY_OK` 立即 `BLOCKED`。
-3. 候选 ZIP 解到临时目录，测试服 `--mod-dir` 验收；必须候选版本、`ACCEPTANCE PASSED`、0 Lua Error、0 条 checksum 不匹配（口径见 §7.4）。
+3. 不经过测试服，直接进入下一步；正式服的启动验收（第 6 步）是唯一一次启动检查，必须 `ACCEPTANCE PASSED`、0 Lua Error、0 条 checksum 不匹配（口径见 §7.4）。
 4. RCON 再确认 0 人 → `save` → 完整备份到 `/DATA/Backup/ProjectZomboid/manual-mzt-<版本>-<UTC>/`（`MyZombie.ini`、`MyZombie_SandboxVars.lua`、`MyZombie.db`、`world-MyZombie.tar`、两处旧 MOD）。示例：
    ```bash
    TS=$(date -u +%Y%m%dT%H%M%SZ); D=/DATA/Backup/ProjectZomboid/manual-mzt-<版本>-$TS
@@ -728,7 +728,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - [ ] 发布模式已判定：`AUTO_RELEASE`（0 人）/ `STAGING_ONLY`（>0 人）/ `BLOCKED`
 - [ ] 版本号/CHANGELOG/git commit/push
 - [ ] `code-review` 两轴已过，hard findings 已修，`verify.sh` 为 `VERIFY_OK`
-- [ ] 客户端 zip 根目录正确，测试服以候选 ZIP 的 `--mod-dir` 验收
+- [ ] 客户端 zip 根目录正确，正式服启动验收通过
 - [ ] SHA-256/字节数
 - [ ] 0 人：服务端两处已同步并读回；>0 人：只写 `发布候选/`，live 三处未动
 - [ ] 是否重启已说明；0 人 `AUTO_RELEASE` 重启且启动后验收（§7.7 第 6 步）通过
