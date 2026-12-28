@@ -42,7 +42,10 @@ local free, open, near, safe, way = true, true, false, nil, {}
 SafeHouse = { getSafeHouse = function() return safe end }
 getCell = function() return { getGridSquare = function() return { isFree = function() return free end, isOutside = function() return true end, getRoom = function() end } end } end
 ClaimableOutposts.Mutants = { SpawnHordeSpecials = function() return 2, 4 end }
-ClaimableOutposts.SpawnSafety = { SnapshotPlayers = function() return {} end, IsWithinOutpostHordeRing = function() return true end, IsHordePlayerClear = function(x) return not near or x >= 135 end }
+ClaimableOutposts.DynamicHordeSpawner = { ResolveSatelliteHordeAnchor = function(o, p) return p and { x = 1, y = 1, z = 0 } end }
+local went
+ClaimableOutposts.HordeNavigation = { Route = function(_, c) went = c; return 'issued' end }
+ClaimableOutposts.SpawnSafety = { IsPlayerNearHordeSpawn = function() return true end, SnapshotPlayers = function() return {} end, IsWithinOutpostHordeRing = function() return true end, IsHordePlayerClear = function(x) return not near or x >= 135 end }
 ClaimableOutposts.HordeReachability = { HasOpenEscape = function() return open end, Build = function() return way end, Contains = function(g, x) return g ~= nil and x <= 12390 end }
 dofile(ROOT .. "/server/MZTOutpostBosses.lua"); quiet(start)
 local B = MZTOutpostBosses
@@ -72,14 +75,26 @@ quiet(function() a = ClaimableOutposts.Mutants.SpawnHordeSpecials(post, {}, { or
 -- a walled place: outside its yard only, by the gate, with a way in
 mods.AnruisiTown = true
 local mutants, safety, reach = ClaimableOutposts.Mutants, ClaimableOutposts.SpawnSafety, ClaimableOutposts.HordeReachability
+local spawner, nav = ClaimableOutposts.DynamicHordeSpawner, ClaimableOutposts.HordeNavigation
 load(); ClaimableOutposts.Mutants, ClaimableOutposts.SpawnSafety, ClaimableOutposts.HordeReachability = mutants, safety, reach
 post, free, open, near = ClaimableOutposts.Config.AllOutposts[2], true, true, false
-args.origins = { { spawnX = 12350, spawnY = 11626, spawnZ = 0 } }
+args.origins = { { spawnX = 12385, spawnY = 11630, spawnZ = 0 } }
 for _ = 1, 50 do
     eq(attack() >= 1, true)
-    for _, s in ipairs(sent) do eq(s.x > 12383 and s.x < 12391 and s.y > 11645 and s.y < 11671, true) end
+    for _, s in ipairs(sent) do eq((s.x > 12383 and s.x < 12388 and s.y > 11644 and s.y < 11671) or (s.x > 12388 and s.x < 12391 and s.y > 11654 and s.y < 11660), true) end
 end
 way = nil; eq(attack(), 0)
-eq(safety.IsWithinOutpostHordeRing(12350, 11640, 12342, 11656), false); eq(safety.IsWithinOutpostHordeRing(12350, 11628, 12342, 11656), true)
+eq(safety.IsWithinOutpostHordeRing(12350, 11640, 12342, 11656), false); eq(safety.IsWithinOutpostHordeRing(12350, 11628, 12342, 11656), false)
+eq(safety.IsWithinOutpostHordeRing(12385, 11630, 12342, 11656), true); eq(safety.IsWithinOutpostHordeRing(12398, 11656, 12342, 11656), true)
+for _ = 1, 200 do       -- the group's middle: on a road, away from the players
+    near = true; local clear = safety.IsHordePlayerClear; safety.IsHordePlayerClear = function(_, y) return y <= 11640 end
+    local p = spawner.ResolveSatelliteHordeAnchor(post, {}); safety.IsHordePlayerClear = clear
+    eq(p.x >= 12383 and p.x <= 12387 and p.y >= 11622 and p.y <= 11640, true)
+end
+eq(spawner.ResolveSatelliteHordeAnchor(post, nil), nil); eq(spawner.ResolveSatelliteHordeAnchor({ center = post.center }, {}).x, 1)
+-- through the gate, then to the centre
+local function goes(x, y, c) nav.Route({ getX = function() return x end, getY = function() return y end }, c or post.center, "i"); return went.x, went.y end
+local gx, gy = goes(12385.5, 11630.5); eq(gx, 12384); eq(gy, 11657)
+eq(goes(12384.5, 11657.5), 12342); eq(goes(12370.5, 11657.5), 12342); eq(goes(5, 5, { x = 9, y = 9 }), 9)
 eq(safety.IsWithinOutpostHordeRing(12350, 11640, 1, 1), true)        -- another outpost
 print("outposts_extra ok")

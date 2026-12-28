@@ -122,6 +122,14 @@
 |Parasite Zombie|寄生僵尸|||
 |Spawn chance / Spawn places|刷新几率 / 刷新地点|||
 
+## 暴乱余波（Aftermath）
+
+|英文|中文|不要用|说明|
+|-|-|-|-|
+|Aftermath|暴乱余波（Aftermath）||模组选项页的标题由上游写死为 Aftermath，所以保留英文名|
+|Barricade（街上）|街垒||钉在门窗上的仍按原版译法|
+|Roadblock|路障|||
+
 ## 动态前哨站（Dynamic Outposts）
 
 |英文|中文|不要用|说明|

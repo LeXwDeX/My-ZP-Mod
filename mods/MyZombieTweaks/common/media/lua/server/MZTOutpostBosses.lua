@@ -30,21 +30,67 @@ end
 
 local function inside(yard, x, y) return x >= yard[1] and x <= yard[3] and y >= yard[2] and y <= yard[4] end
 
--- An outpost with a yard (MZTOutpostsExtra): nothing of its hordes may appear in it. All of the mod's choices of a place for
--- an attacker go through this one check, which knows the outpost by its centre.
+local function onRoad(roads, x, y)
+    for _, r in ipairs(roads) do if inside(r, x, y) then return true end end
+    return false
+end
+
+-- our outpost with this centre
+local function ours(cx, cy)
+    for _, o in ipairs(ClaimableOutposts.Config.AllOutposts or {}) do
+        if (o.yard or o.roads) and o.center.x == cx and o.center.y == cy then return o end
+    end
+end
+
+-- An outpost with a yard or roads (MZTOutpostsExtra): its hordes appear outside of the yard, on the roads. All of the mod's
+-- choices of a place for an attacker go through this one check, which knows the outpost by its centre.
 function M.guardYards()
     local safety = ClaimableOutposts.SpawnSafety
     local ring = safety.IsWithinOutpostHordeRing
     safety.IsWithinOutpostHordeRing = function(x, y, cx, cy)
-        for _, o in ipairs(ClaimableOutposts.Config.AllOutposts or {}) do
-            if o.yard and o.center.x == cx and o.center.y == cy and inside(o.yard, math.floor(x), math.floor(y)) then return false end
+        local o = ours(cx, cy)
+        if not o then return ring(x, y, cx, cy) end
+        local fx, fy = math.floor(x), math.floor(y)
+        if o.yard and inside(o.yard, fx, fy) then return false end
+        if not o.roads then return ring(x, y, cx, cy) end
+        local d = (x - cx) ^ 2 + (y - cy) ^ 2
+        return onRoad(o.roads, fx, fy) and d >= 20 * 20 and d <= 65 * 65
+    end
+    -- the middle of the group: a place on the roads which that check and the distance from the players allow
+    local spawner = ClaimableOutposts.DynamicHordeSpawner
+    local anchor = spawner.ResolveSatelliteHordeAnchor
+    spawner.ResolveSatelliteHordeAnchor = function(outpost, point)
+        local a = anchor(outpost, point)
+        if not a or not outpost.roads then return a end
+        local players = safety.SnapshotPlayers() or {}
+        for try = 1, 60 do
+            local r = outpost.roads[ZombRand(#outpost.roads) + 1]
+            local x, y = r[1] + ZombRand(r[3] - r[1] + 1), r[2] + ZombRand(r[4] - r[2] + 1)
+            if try == 1 or (safety.IsWithinOutpostHordeRing(x, y, outpost.center.x, outpost.center.y)
+                and safety.IsPlayerNearHordeSpawn(x, y, players) and safety.IsHordePlayerClear(x, y, players)) then
+                a.x, a.y, a.projected = x, y, true
+                if try > 1 then break end
+            end
         end
-        return ring(x, y, cx, cy)
+        return a
+    end
+    -- attackers outside of the yard go to its gate first
+    local nav = ClaimableOutposts.HordeNavigation
+    local route = nav.Route
+    nav.Route = function(zombie, center, instance)
+        local o = zombie and center and ours(tonumber(center.x), tonumber(center.y))
+        if o and o.yard and o.gate then
+            local x, y = zombie:getX(), zombie:getY()
+            if not inside(o.yard, math.floor(x), math.floor(y)) and (x - o.gate[1]) ^ 2 + (y - o.gate[2]) ^ 2 > 16 then
+                center = { x = o.gate[1], y = o.gate[2], z = 0 }
+            end
+        end
+        return route(zombie, center, instance)
     end
 end
 
 -- first on the horde's side, as near as those rules allow so that it notices who defends the outpost; else beside the horde.
--- With a yard: outside, by its gate, else beside the horde, and only where a way on foot leads to the centre ("graph").
+-- With a yard: outside, by its gate (and on its roads), else beside the horde, and only where a way on foot leads to the centre ("graph").
 function M.spot(outpost, origin, used, graph)
     local center, gate, reach = outpost.center, outpost.gate, ClaimableOutposts.HordeReachability
     local cell, players = getCell(), ClaimableOutposts.SpawnSafety.SnapshotPlayers()
@@ -60,7 +106,8 @@ function M.spot(outpost, origin, used, graph)
         else
             x, y = math.floor(origin.spawnX) + ZombRand(9) - 4, math.floor(origin.spawnY) + ZombRand(9) - 4
         end
-        if not used[x .. "," .. y] and not (outpost.yard and (inside(outpost.yard, x, y) or not reach.Contains(graph, x, y, 0))) and good(cell:getGridSquare(x, y, 0), x, y, players) then
+        if not used[x .. "," .. y] and not (outpost.yard and (inside(outpost.yard, x, y) or not reach.Contains(graph, x, y, 0))) and (not outpost.roads or onRoad(outpost.roads, x, y))
+            and good(cell:getGridSquare(x, y, 0), x, y, players) then
             used[x .. "," .. y] = true
             return x, y
         end

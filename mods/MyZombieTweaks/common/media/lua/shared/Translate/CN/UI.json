@@ -3007,5 +3007,21 @@
     "Sandbox_ClaimableOutposts_hordeDaysThreat1": "尸群天数：1 个感染地点",
     "Sandbox_ClaimableOutposts_hordeDaysThreat2": "尸群天数：2 个感染地点",
     "Sandbox_ClaimableOutposts_hordeDaysThreat3": "尸群天数：3 个感染地点",
-    "Sandbox_ClaimableOutposts_hordeDaysThreat4": "尸群天数：4 个感染地点"
+    "Sandbox_ClaimableOutposts_hordeDaysThreat4": "尸群天数：4 个感染地点",
+    "UI_RiotAftermath_Viewpoint": "暴乱余波（Aftermath）与 Project Viewpoint\\n\\n本模组添加的部分物体目前只显示为简单形状。\\n要看到完整的 3D 模型：\\n1. 在主菜单的模组列表里启用 Aftermath\\n2. 关闭游戏后重新启动\\n\\n这条消息只显示一次。",
+    "UI_RiotAftermath_Welcome": "暴乱余波（Aftermath）\\n\\n头 15 分钟左右可能会有些卡顿，因为模组正在生成你周围的区域。\\n之后应该会恢复正常。\\n第一次进入城镇的新区域时，可能会短暂卡一下。\\n\\n还是卡？请开启“低配电脑模式”：\\n新存档：沙盒设置里的“暴乱余波（Aftermath）”页\\n当前存档：选项 > 模组 > Aftermath（仅限单人）\\n\\n每个存档只显示一次这条消息。",
+    "UI_RiotAftermath_LowEnd": "低配电脑模式（仅限单人）",
+    "UI_RiotAftermath_LowEnd_tooltip": "用于已经开始的存档。没有烟雾，你还没去过的地方会大幅减少垃圾、残骸、尸体和额外的僵尸。",
+    "UI_RiotAftermath_NoPoliceStands": "警察局不设最后防线（仅限单人）",
+    "UI_RiotAftermath_NoPoliceStands_tooltip": "用于已经开始的存档。警察局不会有街垒和破坏。已有的街垒会在你下次经过时拆除。",
+    "UI_RiotAftermath_CleanUp": "清理垃圾",
+    "UI_RiotAftermath_TakeDown": "拆除封条",
+    "UI_RiotAftermath_TakePaper": "撕下海报",
+    "UI_RiotAftermath_Scrub": "擦洗墙面",
+    "UI_RiotAftermath_ScrubNeeds": "需要汽油，以及擦洗用的工具：毛巾、抹布、扫帚或拖把。",
+    "UI_RiotAftermath_Here": "这里",
+    "UI_RiotAftermath_Around": "附近全部",
+    "UI_RiotAftermath_Room": "整个房间",
+    "UI_RiotAftermath_House": "整栋房子",
+    "UI_RiotAftermath_All": "全部"
 }

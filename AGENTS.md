@@ -483,7 +483,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ## 7. 交付
 
-发布顺序固定为：**预检（含正式服 RCON 人数）→ 版本/CHANGELOG → verify 初检 → review/修 hard findings → verify 终验 → commit/push → 候选 ZIP → 分支（0 人自动发布 / >0 人仅候选）→ 清理与交付**。发布不经过测试服（2026-12-28 用户决定）；测试服只用于 MOD 清单变更、调试，或用户要求时。正常路径只有两个出口；hard gate 失败是 `BLOCKED` 异常出口。
+发布顺序固定为：**预检（含正式服 RCON 人数）→ 版本/CHANGELOG → verify 初检 → review/修 hard findings → verify 终验 → commit/push → 候选 ZIP → 分支（0 人自动发布 / >0 人仅候选）→ 清理与交付**。发布不经过测试服（2026-12-28 用户决定）；测试服只用于新增 MOD 或顺序调整、调试，或用户要求时。正常路径只有两个出口；hard gate 失败是 `BLOCKED` 异常出口。
 
 ### 7.1 版本
 
