@@ -4,7 +4,7 @@ MZTAnruisiDashboard - new layout for the helicopter dashboard of AnruisiTown (Wo
 AnruisFlight/HUD.lua draws at fixed pixels in a 660 x 158 box made for a 14 px font, so at bigger font sizes
 labels, values and buttons run into each other. Here everything is placed from the measured fonts and texts.
 
-Visibility, the values (self.data), the four buttons' actions and their colours stay with the author's update()
+Visibility, the values (self.data), the buttons' actions and their colours stay with the author's update()
 and handlers, reached through the instance (see MZTPanelRestyle). The author keeps the scanned zombies in a file
 local, so the small map scans on its own, with the same range, interval and limit of dots.
 Texts are the author's; no Chinese in this file.
@@ -19,7 +19,7 @@ require "MZTPanelRestyle"
 local floor, max, min = math.floor, math.max, math.min
 local BOTTOM = 30                                     -- distance to the bottom of the screen, as before
 local SCAN_RANGE, SCAN_MS, MAX_DOTS = 100, 500, 60    -- as in the author's file
-local TAKEOFF_S = 5
+local TAKEOFF_S = 3                                   -- Flight.lua: state.spaceHold >= 3.0
 local GREEN, AMBER, RED, BLUE = { 0.40, 0.85, 0.45 }, { 0.95, 0.75, 0.30 }, { 0.95, 0.42, 0.30 }, { 0.45, 0.80, 1 }
 
 local function T(key, fallback)
@@ -31,8 +31,8 @@ local function contacts(n)
     if n <= 0 then return T("CONTACT_NONE", "Contacts: none") end
     return T("CONTACT", "Contacts") .. ": " .. n .. T("CONTACT_UNIT", "")
 end
-local function mode(strafe)
-    return T("MODE", "Mode") .. ": " .. (strafe and T("MODE_STRAFE", "Strafe") or T("MODE_NORMAL", "Normal"))
+local function mode(strafe, slide)
+    return T("MODE", "Mode") .. ": " .. (slide and T("MODE_SLIDE", "Slide") or strafe and T("MODE_STRAFE", "Strafe") or T("MODE_NORMAL", "Normal"))
 end
 local function altitude(high) return high and T("HIGHALT", "High altitude") or T("NORMALALT", "Normal altitude") end
 
@@ -41,7 +41,11 @@ local BUTTONS = {
     { "btnLock", "LOCK", "Lock", "onLock" },
     { "btnAC", "AC", "A/C", "onAC" },
     { "btnLight", "LIGHT", "Light", "onLight" },
+    { "btnAuto", "AUTOPILOT", "Autopilot", "onAutopilot" },     -- the author's update() hides it where there is none
+    { "btnHide", nil, nil, "onHideHud" },                       -- the author's button brings the window back
 }
+
+local function buttonText(b) return b[2] and T(b[2], b[3]) or getText("IGUI_MZT_HeliDash_Hide") end
 
 local function measure(K, sw, sh)
     local fh, big = K.fontH(), UIFont.Medium
@@ -65,16 +69,16 @@ local function measure(K, sw, sh)
     L.bars = { T("ROTOR", "ROTOR"), T("FUEL", "FUEL"), T("ENGINE", "ENGINE"), T("TAKEOFF", "TAKEOFF") }
     local labelW = 0
     for _, s in ipairs(L.bars) do labelW = max(labelW, K.textW(s)) end
-    local valueW = max(K.textW("100%"), K.textW("5.0/5.0s"))
+    local valueW = max(K.textW("100%"), K.textW("3.0/3.0s"))
     local infoW = 0
-    for _, s in ipairs({ contacts(0), contacts(MAX_DOTS), mode(true), mode(false), altitude(true), altitude(false) }) do
+    for _, s in ipairs({ contacts(0), contacts(MAX_DOTS), mode(true), mode(false), mode(false, true), altitude(true), altitude(false) }) do
         infoW = max(infoW, K.textW(s))
     end
 
     -- buttons: equal width; the help button closes the row
     L.btnH = floor(fh * 1.4)
     local btnW = 0
-    for _, b in ipairs(BUTTONS) do btnW = max(btnW, K.textW(T(b[2], b[3])) + fh) end
+    for _, b in ipairs(BUTTONS) do btnW = max(btnW, K.textW(buttonText(b)) + fh) end
     L.btnW, L.btnGap = btnW, tight
     local buttonsW = #BUTTONS * (btnW + tight) + L.btnH
 
@@ -108,14 +112,14 @@ local function createChildren(self)
     local K, L = MZTShop.kit, self.mztDash
     local x = L.pad
     for _, b in ipairs(BUTTONS) do
-        local button = K.newButton(self, x, L.btnY, L.btnW, L.btnH, T(b[2], b[3]), self[b[4]])
+        local button = K.newButton(self, x, L.btnY, L.btnW, L.btnH, buttonText(b), self[b[4]])
         button.render = drawButton
         self[b[1]] = button
         x = x + L.btnW + L.btnGap
     end
     local help = K.newButton(self, L.right - L.btnH, L.btnY, L.btnH, L.btnH, "?", function() end)
     local lines = { T("HELP_TITLE", "Controls") }
-    for i = 1, 6 do
+    for i = 1, 7 do
         local s = T("HELP_" .. i)
         if s then table.insert(lines, s) end
     end
@@ -190,7 +194,7 @@ local function prerender(self)
     local strafe = isKeyDown(Keyboard.KEY_LSHIFT) or isKeyDown(Keyboard.KEY_RSHIFT)
     local infoY = L.rowsY + floor((L.rowH - fh) / 2)
     put(contacts(#dots), L.infoX, infoY, #dots > 20 and RED or COLOR.white)
-    put(mode(strafe), L.infoX, infoY + L.rowH, strafe and BLUE or COLOR.white)
+    put(mode(strafe, d.slide), L.infoX, infoY + L.rowH, (strafe or d.slide) and BLUE or COLOR.white)
     put(altitude(d.high), L.infoX, infoY + L.rowH * 2, d.high and BLUE or COLOR.white)
 
     K.slot(self, L.mapX, L.pad, L.map, L.map)

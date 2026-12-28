@@ -62,6 +62,7 @@ local function newProbe(item)
         getContainingItem = function() return item end,
         getType = function() return "mzt_probe" end,
         getParent = function() return nil end,
+        getVehiclePart = function() return nil end,      -- asked by AnruisiChinookTrunk.lua (since 2026-12-28)
         getContentsWeight = function() weighed = true return 0 end,
         getCapacityWeight = function() weighed = true return 0 end,
         getEffectiveCapacity = function() return 0 end,

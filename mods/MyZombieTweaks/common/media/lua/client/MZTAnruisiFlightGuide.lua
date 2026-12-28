@@ -30,6 +30,8 @@ local CONTROLS = {
     { "Turn", { "A", "D" } },
     { "Strafe", { "Shift", "+", "W", "A", "S", "D" } },
     { "High", { "Tab" } },
+    { "Auto" },
+    { "Sling" },
 }
 local GAUGES = { { "Rotor" }, { "Fuel" }, { "Engine" }, { "Charge" } }
 

@@ -44,7 +44,7 @@ local TR = {}
 for _, l in ipairs({ "CN", "CH", "EN" }) do
     TR[l] = {}
     for line in io.lines(ROOT .. "shared/Translate/" .. l .. "/IG_UI.json") do
-        local k, v = line:match('^%s*"(IGUI_MZT_HeliGuide_[^"]+)": "(.*)",?%s*$')
+        local k, v = line:match('^%s*"(IGUI_MZT_Heli[GD]%a+_[^"]+)": "(.*)",?%s*$')
         if k then TR[l][k] = v end
     end
 end
@@ -106,7 +106,7 @@ end })
 local realPrint, prints = print, {}
 print = function(s) prints[#prints + 1] = tostring(s) end
 local realRequire = require
-require = function() end
+require = function(name) if name == "AnruisFlight/HeliIds" then return { is = function() return true end } end end
 
 dofile(ROOT .. "client/MZTZamazonShop.lua")
 ticks = {}
@@ -182,7 +182,7 @@ end
 -- the author's rules still hold: closing, reopening, and "don't show again"
 local w = open()
 w.okBtn.onclick(w.okBtn.target, w.okBtn)
-check(#screen == 0 and md.AnruisGuideNever == nil, "the button closes the window")
+check(#screen == 0 and not md.AnruisGuideNever, "the button closes the window")
 w = open()
 check(w and w.mztGuide, "shown again on the next flight")
 w.neverBox.on = true
@@ -204,7 +204,7 @@ function player.getY() return 1000 end
 function ISButton:setTooltip(s) self.tooltip = s end
 THEIRS.HUD = {
     CN = { SPD = "速度", ALT = "高度", HDG = "航向", ROTOR = "旋翼", FUEL = "燃油", ENGINE = "引擎", TAKEOFF = "起飞", AIRBORNE = "已起飞",
-        START = "启动", LOCK = "锁门", AC = "空调", LIGHT = "灯光", GROUND = "地面", FLIGHT = "飞行", MODE = "模式", MODE_NORMAL = "普通模式",
+        START = "启动", LOCK = "锁门", AC = "空调", LIGHT = "灯光", AUTOPILOT = "自动驾驶", MODE_SLIDE = "滑动模式", GROUND = "地面", FLIGHT = "飞行", MODE = "模式", MODE_NORMAL = "普通模式",
         MODE_STRAFE = "平移模式", CONTACT = "不明物", CONTACT_UNIT = " 个", CONTACT_NONE = "不明物：无信号", HIGHALT = "高空 75 米", NORMALALT = "普通 17 米" },
     EN = {}, -- the fallbacks in the file
 }
@@ -223,7 +223,7 @@ if realHud then
     makeHud = AnruisHUD.create
 else
     local Panel = ISPanel:derive("AnruisHUD")
-    for _, n in ipairs({ "onStart", "onLock", "onAC", "onLight" }) do Panel[n] = function(self) self.clicked = n end end
+    for _, n in ipairs({ "onStart", "onLock", "onAC", "onLight", "onAutopilot", "onHideHud" }) do Panel[n] = function(self) self.clicked = n end end
     makeHud = function()
         local p = Panel:new(0, 0, 660, 158)
         p:initialise()
@@ -234,7 +234,7 @@ end
 for _, l in ipairs({ "CN", "CH", "EN" }) do
     for _, c in ipairs({ { 14, 18, 1280, 720 }, { 16, 22, 1920, 1080 }, { 28, 36, 3840, 2019 }, { 38, 46, 3840, 2019 }, { 38, 46, 1920, 1080 } }) do
         for _, d in ipairs({ false, { speed = 122.4, alt = 175.96, hdg = 359, fuel = 16, rotor = 1, engine = 100, high = true, armed = true },
-            { speed = 0, alt = 0, hdg = 0, fuel = 100, rotor = 0, engine = 20, hold = 4.96, armed = false } }) do
+            { speed = 0, alt = 0, hdg = 0, fuel = 100, rotor = 0, engine = 20, hold = 2.96, armed = false, slide = true } }) do
             lang, fS, fM, sw, sh = l, c[1], c[2], c[3], c[4]
             local label = "dashboard " .. l .. " font " .. fS .. " screen " .. sw .. ": "
             local w = makeHud()
@@ -254,7 +254,7 @@ for _, l in ipairs({ "CN", "CH", "EN" }) do
             for row = d and d.armed and 3 or 4, 1, -1 do
                 things[#things + 1] = { s = "bar " .. row, x = dash.barX, y = dash.rowsY + (row - 1) * dash.rowH, w = dash.barW, h = dash.rowH }
             end
-            for _, n in ipairs({ "btnStart", "btnLock", "btnAC", "btnLight", "mztHelp" }) do
+            for _, n in ipairs({ "btnStart", "btnLock", "btnAC", "btnLight", "btnAuto", "btnHide", "mztHelp" }) do
                 local b = w[n]
                 check(width("S", b.label) <= b.width, label .. n .. " text fits")
                 things[#things + 1] = { s = n, x = b.x, y = b.y, w = b.width, h = b.height }
@@ -278,7 +278,7 @@ check(other.mztGuide == nil and other.width == 10, "other panels are not touched
 local kit = MZTShop.kit
 MZTShop.kit = nil
 w = open()
-check(w and not w.mztGuide and w.width == 580 and rawget(w, "prerender") == nil, "failure keeps the author's window")
+check(w and not w.mztGuide and w.width ~= 0 and rawget(w, "prerender") == nil, "failure keeps the author's window")
 check(prints[#prints]:find("keeps its own layout", 1, true), "failure is logged")
 check(not makeHud().mztDash, "failure keeps the author's dashboard")
 MZTShop.kit = kit

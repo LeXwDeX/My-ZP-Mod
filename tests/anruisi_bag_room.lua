@@ -32,6 +32,7 @@ local function newGame(isServerSide)
     index = {
         getContainingItem = function(self) return rawget(self, "item") end,
         getContentsWeight = function(self) return rawget(self, "contents") end,
+        getVehiclePart = function() return nil end,
         getEffectiveCapacity = function(self) return rawget(self, "capacity") end,
         getType = function(self) return rawget(self, "kind") or "bag" end,
         -- the game: weight against capacity, and never more than the floor tile allows
@@ -293,7 +294,19 @@ end
 for _, side in ipairs({ false, true }) do cases(side, "models") end
 local used = "models"
 if has("MilitaryStorageBackpackCapacity.lua") then
-    anruisi = function() realFile("MilitaryStorageBackpackCapacity.lua")() end
+    local trunk = has("AnruisiChinookTrunk.lua")
+    getSandboxOptions = function() return nil end
+    anruisi = function()
+        if trunk then realFile("AnruisiChinookTrunk.lua")() end
+        realFile("MilitaryStorageBackpackCapacity.lua")()
+    end
+    -- the engine logs an error for a method our probes lack, also when the author's pcall catches it
+    local pcall0 = pcall
+    pcall = function(...)
+        local r = { pcall0(...) }
+        check(r[1] or not tostring(r[2]):find("attempt to call method", 1, true), "a probe lacks a method: " .. tostring(r[2]))
+        return unpack(r, 1, 4)
+    end
     used = used .. ", real AnruisiTown"
     if has("TFC_VoidStorage_Shared.lua") then
         void = function() realFile("TFC_VoidStorage_Shared.lua")() end
