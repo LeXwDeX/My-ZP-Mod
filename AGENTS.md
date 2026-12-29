@@ -7,7 +7,7 @@
 新会话先判断 Agent 所在机器：Windows 主机读取 `[Environment]::MachineName`（失败用 `$env:COMPUTERNAME`），只有完整匹配 `LEX-GAMING🐱` 才是维护主机；无法识别按客户端。Pi Hermes（Linux，本机或 SSH 进入）是**发布执行**角色，不得按 Windows 客户端处理。SSH 目标主机名用于识别服务器。
 
 - 开发在游戏服务端的**唯一开发仓** `/DATA/Coding/My-ZP-Mod`（SSH 目标 `lex@<服务端地址>`：家庭取值 `lex@192.168.50.200`，公司（Pi 经 NAT）取值 `lex@10.0.1.200`；开发机 Dev-110 已停用，不再使用）：`git pull` → 改代码 → 版本/`CHANGELOG` → `bash tools/verify.sh` 初检 → **`code-review` skill 强制门禁**（Standards / Spec 两轴；固定点=改动前 commit，spec=本次需求；修复 hard findings 并复验）→ 再跑 `verify.sh` 至 `VERIFY_OK` → commit/push → `bash tools/package.sh` 出 ZIP。版本/CHANGELOG 必须在 review 前补齐；未过 review 不得出包、不得发布。
-- **发布执行（Pi Hermes、维护主机）**：经 SSH 在服务端开发仓执行上述构建/审查/commit/push；运行测试服、正式服部署/验收/回滚。正式服 0 人时按 §7.7 自动发布；>0 人时只准备 `发布候选/`，不碰 live 三处。源码改动只在服务端开发仓，开发与部署同在一台机器，不再来回传输。
+- **发布执行（Pi Hermes、维护主机）**：经 SSH 在服务端开发仓执行上述构建/审查/commit/push；运行测试服、正式服部署/验收/回滚（Pi 的默认操作范围见共享根 AGENTS.md 第 1 节）。除维护 Windows 游戏客户端外一律在服务端用 bash。正式服 0 人时按 §7.7 自动发布；>0 人时只准备 `发布候选/`，不碰 live 三处。源码改动只在服务端开发仓，开发与部署同在一台机器，不再来回传输。
 - 只维护一个自定义 MOD，ID 为 MyZombieTweaks。功能补丁和汉化归在这里；工坊原模组仍由 Steam 提供。
 - 根共享目录是 Windows 的 `\\nas2\Public\僵尸毁灭工程共享`。外部 Agent 或普通客户端进共享目录后只读根 AGENTS.md 和模组发布 AGENTS.md，按「客户机同步内容」清单同步当前唯一最新版 Lua MOD（`MyZombieTweaks_lua`）、Java 补丁（`MyZombieTweaks_jar/MyZombieTweaks.jar`）、`default.txt` 及已安装 `PZ_Optimization` 客户端的 `pzopt\options.ini`（核对 Steam 启动参数参考），无需访问仓库、SSH 或测试服。
 - 测试服 `/DATA/AppData/ProjectZomboid_test` **永远从正式服整站重建**：不做增量同步、不保留旧改动。全自动脚本 `server/scripts/rebuild-test.sh` 负责停旧→归档→复制基线→生成测试配置→按 manifest 重写 vmArgs→起服→验收→停服→删除测试根；候选 ZIP 解到临时目录后以 `--mod-dir` 注入。任何经 SSH 到达服务端的 Agent（含维护主机、Pi）可自主重建、部署候选、修改测试服自己的 ini / SandboxVars、启停与调试，无需用户授权、不要求正式服 0 人，只读正式服；用完必须 `docker compose down` 并清成空壳（见共享根 AGENTS.md 第 5 节）。正式服按 §7.7 执行。
