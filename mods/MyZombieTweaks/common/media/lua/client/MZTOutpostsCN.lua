@@ -80,6 +80,7 @@ function panelText(text)
     end
     return cache[text]
 end
+MZTOutpostsText = panelText -- for MZTOutpostPanel.lua
 
 local function dress(class)
     local drawInfoLine, drawText, drawTextCentre, syncStatusStrip = class.drawInfoLine, class.drawText, class.drawTextCentre, class.syncStatusStrip
@@ -107,6 +108,7 @@ Events.OnTick.Add(findPanel)
 -- what the server and the mod let the player say ----------------------------------------------------------------------
 local SAID = {
     ["Outpost territory: access denied"] = "Denied", ["Invalid satellite point."] = "SatInvalid",
+    ["Defence reward put into the supply crate."] = "DefenceReward",
     ["This satellite is disabled. Re-enable it before clearing its infestation."] = "SatIsOff",
     ["[Outpost] Multiple supply crates found; leave one eligible crate and retry reconnect."] = "ManyCrates",
     ["[Outpost] Replacement supply crate identification failed."] = "CrateFail",

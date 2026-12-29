@@ -3286,6 +3286,7 @@
   "IGUI_CO_CN_SatFail": "无法更改外围感染点：%1",
   "IGUI_CO_CN_SatInvalid": "无效的外围感染点。",
   "IGUI_CO_CN_SatIsOff": "这个外围感染点已禁用，请先启用再清理。",
+  "IGUI_CO_CN_DefenceReward": "守住奖励已放进补给箱。",
   "IGUI_CO_CN_ManyCrates": "找到多个补给箱，只留一个可用的再重新连接。",
   "IGUI_CO_CN_CrateFail": "无法识别替换用的补给箱。",
   "IGUI_CO_CN_R_admin_required": "需要管理员权限",
