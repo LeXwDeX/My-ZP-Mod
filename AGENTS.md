@@ -556,7 +556,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 7. 验收通过后同步 NAS live 三处（目录用 `mv live live.old-<UTC>` → `mv staging live`，不要用 `rename` 覆盖非空目录；旧 ZIP 先移走），手工回读：`发布包/` 只有 1 个 `MyZombieTweaks-<版本>.zip` 且 SHA-256 与 `dist/` 一致、live `mod.info` 与 ZIP 内一致、jar 哈希与正式服 `deploy/MyZombieTweaks.jar` 一致；清空 `发布候选/`（`pz_publish.py` 在服务端、仓库、NAS 均不存在，2026-12-19 核对；若要脚本化，先入库 `tools/`）。报告“只剩用户运行 `安装或更新MyZombieTweaks.cmd`”。发布完成后回读 `配置备份/mod加载顺序.txt`：`PZOptimizationChinese` 在且唯一、`MyZombieTweaks` 唯一且末尾；安装后再回读本机 `default.txt` 验证同一组不变量（客户端另需 Steam 订阅 `PZ_Optimization` 前置）。
 
 **`STAGING_ONLY`（正式服 >0 人）**
-- 只把候选 Lua/jar/ZIP 写入 `模组发布/发布候选/`，逐文件 SHA-256 + `mod.info` 回读；live 三处和正式服进程都不动。
+- 只把候选 ZIP 写入 `模组发布/发布候选/`，回读 SHA-256；live 三处和正式服进程都不动。
 - 报告 `WAITING_EMPTY`，列出候选路径、版本、哈希；不声称已完成客户端安装内容。
 - 期间人数归零可重新预检并转入 `AUTO_RELEASE`；人数增加则保持 staging。
 
