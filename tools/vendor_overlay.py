@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Merge the private vendored shop mod into a staged MyZombieTweaks package.
+"""Merge a private vendored mod into a staged MyZombieTweaks package.
 
 The vendored files are another author's work kept for this server only, so they live
 outside this public repository and are added at package time.
@@ -47,6 +47,19 @@ for part in ("42", "common"):
                 with open(old, "ab") as f:
                     f.write(b"\n" + b"".join(l for l in lines if not l.strip().startswith(b"VERSION")))
                 merged += 1
+            elif old and name == "tileGeometry.txt":
+                # the game reads one such file per mod: put the tilesets of both into it
+                with open(old, encoding="utf-8-sig") as f:
+                    ours = f.read()
+                with open(path, encoding="utf-8-sig") as f:
+                    more = f.read()
+                heads = [re.match(r"\s*tileGeometry\s*\{\s*VERSION = 2,\s*", t) for t in (ours, more)]
+                names = [re.findall(r"^\s*name = ([^,\n]+),", t, re.M) for t in (ours, more)]
+                if not all(heads) or set(names[0]) & set(names[1]):
+                    sys.exit("cannot merge tileGeometry.txt: other version or the same tileset twice")
+                with open(old, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(ours.rstrip()[:-1].rstrip() + "\n\n    " + more[heads[1].end():])
+                merged += 1
             elif old:
                 sys.exit("unexpected collision: %s" % rel)
             else:
@@ -60,7 +73,13 @@ for part in ("42", "common"):
                         f.write(data.replace(b'"ZamazonTradingB42"', b'"MyZombieTweaks"'))
                 copied += 1
 
-# every item of the shop mod needs a Chinese name; its author adds items with an English script name only
+# Linux keeps folders apart that differ only in case, Windows joins them: the installed copy would never match the package
+folders = {}
+for root, _, _ in os.walk(target_root):
+    if folders.setdefault(root.lower(), root) != root:
+        sys.exit("folders differ only in case: %s, %s" % (folders[root.lower()], root))
+
+# every item of the vendored mod needs a Chinese name; its author adds items with an English script name only
 with open(os.path.join(target_root, "lua", "shared", "Translate", "CN", "ItemName.json"), encoding="utf-8-sig") as f:
     chinese = json.load(f)
 unnamed = []
@@ -78,7 +97,7 @@ for part in ("42", "common"):
                     elif found and module + "." + found[2] not in chinese:
                         unnamed.append(module + "." + found[2])
 if unnamed:
-    sys.exit("shop items without a Chinese name: " + ", ".join(unnamed))
+    sys.exit("vendored items without a Chinese name: " + ", ".join(unnamed))
 
 with open(os.path.join(src, "42", "mod.info"), "rb") as f:
     wanted = [l.strip() for l in f.read().splitlines() if l.startswith((b"pack=", b"tiledef="))]

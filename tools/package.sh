@@ -38,6 +38,9 @@ cp -a "$JAR" "$STAGE/MyZombieTweaks_jar/MyZombieTweaks.jar"
 VENDOR="${VENDOR:-/DATA/Coding/MyZombieShop/mods/ZamazonTradingB42}"
 [ -d "$VENDOR" ] || { echo "缺少私有整合内容：$VENDOR" >&2; exit 2; }
 python3 "$ROOT/tools/vendor_overlay.py" "$VENDOR" "$STAGE/mods/MyZombieTweaks"
+VENDOR_TILES="${VENDOR_TILES:-/DATA/Coding/MyZombieTownMaps/mods/TilePacks}"
+[ -d "$VENDOR_TILES" ] || { echo "缺少私有整合内容：$VENDOR_TILES" >&2; exit 2; }
+python3 "$ROOT/tools/vendor_overlay.py" "$VENDOR_TILES" "$STAGE/mods/MyZombieTweaks"
 find "$STAGE" -type f -exec touch -d '2026-01-01 00:00:00' {} +
 
 ( cd "$STAGE" && zip -qr9D "$ZIP" mods MyZombieTweaks_jar )

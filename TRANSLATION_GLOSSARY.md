@@ -59,6 +59,16 @@
 |Rag|碎布条||`Base.RippedSheets`|
 |Shotgun|霰弹枪|散弹枪||
 
+## 地图素材（LiuDing_Tiles、Rocco's Tiles）
+
+|英文|中文|不要用|说明|
+|-|-|-|-|
+|Portable TV|便携电视机|||
+|Vintage Television|老式电视机|||
+|IBC Container|吨桶|||
+|Oil Barrel|油桶|||
+|Plastic Barrel|塑料桶|||
+
 ## 地名
 
 |英文|中文|不要用|说明|
