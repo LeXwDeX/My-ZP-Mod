@@ -6,7 +6,7 @@ set -uo pipefail
 VER="$1"; SHA="$2"
 R="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"; P=/DATA/AppData/ProjectZomboid
 ZIP=$R/dist/MyZombieTweaks-$VER.zip; B=$R/dist/server-bundle
-DIRS="$P/data/mods/MyZombieTweaks $P/steam/Zomboid/mods/MyZombieTweaks"
+DIRS="$P/data/mods/MyZombieTweaks"
 DEP="MyZombieTweaks.jar server-manifest.json acceptance.sh"
 say() { echo "$(date +%T) $*"; }
 blocked() { say "BLOCKED: $*"; exit 1; }
@@ -27,10 +27,9 @@ D=/DATA/Backup/ProjectZomboid/manual-mzt-$VER-$(date -u +%Y%m%dT%H%M%SZ); mkdir 
 cp -a $P/data/Server/MyZombie.ini $P/data/Server/MyZombie_SandboxVars.lua "$D/" || blocked cfg
 sqlite3 $P/data/db/MyZombie.db ".backup '$D/MyZombie.db'" || blocked db
 rc=0; tar -C $P/data -cf "$D/world-MyZombie.tar" Saves/Multiplayer/MyZombie || rc=$?; [ $rc -le 1 ] || blocked "world tar $rc"
-tar -C $P/data/mods -cf "$D/mods-data.tar" MyZombieTweaks & a=$!; tar -C $P/steam/Zomboid/mods -cf "$D/mods-steam.tar" MyZombieTweaks & b=$!
-wait $a || blocked tar1; wait $b || blocked tar2
+tar -C $P/data/mods -cf "$D/mods-data.tar" MyZombieTweaks || blocked tar
 for f in $DEP; do cp -a $P/deploy/$f "$D/deploy/" || blocked "backup $f"; done
-for f in MyZombie.ini MyZombie_SandboxVars.lua MyZombie.db world-MyZombie.tar mods-data.tar mods-steam.tar; do [ -s "$D/$f" ] || blocked "empty $f"; done
+for f in MyZombie.ini MyZombie_SandboxVars.lua MyZombie.db world-MyZombie.tar mods-data.tar; do [ -s "$D/$f" ] || blocked "empty $f"; done
 say "backup $D"
 STARTED=0
 restart() { systemctl restart projectzomboid; }
@@ -39,7 +38,7 @@ rollback() {
   [ $STARTED = 0 ] || empty || blocked "$* - players are online, nothing rolled back, backup $D"
   say "ROLLBACK: $*"; local f
   for f in $DEP; do cat "$D/deploy/$f" > $P/deploy/$f; done; PZ_ROOT=$P python3 $P/deploy/prepare.py >/dev/null
-  rm -rf $DIRS; tar -C $P/data/mods -xpf "$D/mods-data.tar"; tar -C $P/steam/Zomboid/mods -xpf "$D/mods-steam.tar"
+  rm -rf $DIRS; tar -C $P/data/mods -xpf "$D/mods-data.tar"
   [ $STARTED = 0 ] || restart
   blocked "$*"
 }

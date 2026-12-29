@@ -213,11 +213,10 @@ VHS 部分基于 VHS Queue 0.9.2 的 Lua 代码并入本 MOD，服务端不再�
 
 ### 服务端
 
-两个位置都要放：
+只放一处（`-cachedir=/zomboid` 即宿主机的 `data/`）：
 
 ```text
 /DATA/AppData/ProjectZomboid/data/mods/MyZombieTweaks
-/DATA/AppData/ProjectZomboid/steam/Zomboid/mods/MyZombieTweaks
 ```
 
 在 `MyZombie.ini` 的 `Mods=` 中加入 `MyZombieTweaks`；这是本地 MOD，不写入 `WorkshopItems`。文件属主保持 `999:982`。部署后需要重启服务端才会加载新 ID。
@@ -225,7 +224,7 @@ VHS 部分基于 VHS Queue 0.9.2 的 Lua 代码并入本 MOD，服务端不再�
 ### 从 TimeScaleCompensation 迁移
 
 1. 客户端删除 `Zomboid\mods\TimeScaleCompensation`，安装 `MyZombieTweaks`。
-2. 服务端把两处 `TimeScaleCompensation` 目录改名为 `MyZombieTweaks`，或移走旧目录后放入新目录。
+2. 服务端把 `TimeScaleCompensation` 目录改名为 `MyZombieTweaks`，或移走旧目录后放入新目录。
 3. `MyZombie.ini` 的 `Mods=` 把 `TimeScaleCompensation` 改为 `MyZombieTweaks`，位置保持在原处。
 4. 沙盒命名空间从 `SandboxVars.TimeScaleCompensation` 变为 `SandboxVars.MyZombieTweaks`；启动前把旧值（`ReferenceDayMinutes`、`GlobalScalePercent`、`DebugLog`）写入新块，或在游戏内重新设置。
 5. 旧目录不能留在 mods 扫描路径里，否则同功能会重复加载。
@@ -233,7 +232,7 @@ VHS 部分基于 VHS Queue 0.9.2 的 Lua 代码并入本 MOD，服务端不再�
 
 ## 版本与兼容
 
-- 当前正式服版本：**0.2.12**（MOD ID `MyZombieTweaks`，显示名 `My Zombie Tweaks`）；以正式服两处 `common/mod.info` 与当前 `MyZombie.ini` 为最终基准。
+- 当前正式服版本：**0.2.12**（MOD ID `MyZombieTweaks`，显示名 `My Zombie Tweaks`）；以正式服 `common/mod.info` 与当前 `MyZombie.ini` 为最终基准。
 - 仓库源码：**0.2.12**，与正式服同版。正式服于 2026-12-06 23:58 CST 部署 0.2.11，当前 118 个 Mods / 101 项 WorkshopItems；0.2.7 WaterPipes 水槽登记、0.2.8/0.2.9 负重 Java agent、0.2.10 普通货架残留物品修正、0.2.11 Zombita 车辆装甲 342 条 CN 汉化、0.2.12 YAII 大批量转移分片均已包含。
 - 目标游戏版本：Build 42（`versionMin=42.0`），当前正式服 42.23.0（revision bda9fe80f6，2026-12-19 核对）。
 - 服务端与客户端必须同版本；服务端 Lua 改动会导致旧客户端校验失败。

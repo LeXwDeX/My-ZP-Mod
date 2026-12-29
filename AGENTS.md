@@ -501,9 +501,8 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ### 7.3 服务端同步
 
-- 两个位置都要同步：
+- 只同步一处（`steam/Zomboid/mods` 下的副本游戏不读，2026-12-29 经测试服与正式服验证后取消）：
   - `/DATA/AppData/ProjectZomboid/data/mods/MyZombieTweaks`
-  - `/DATA/AppData/ProjectZomboid/steam/Zomboid/mods/MyZombieTweaks`
 - 文件属主保持 `pzserver:pzserver`（`999:982`）。
 - 同步后读回关键文件，确认内容/版本正确；不能只看 `scp` 返回 0。
 - 旧版备份目录放在 `/DATA/Backup/ProjectZomboid/` 下，**不能留在 mods 扫描目录里**。PZ 会扫描到同 ID 的 `MyZombieTweaks.old-*`，可能启动时加载旧版本（0.1.39 部署后曾复现 0.1.37 被加载）。
@@ -514,10 +513,10 @@ local text = getText("ContextMenu_VHSQueue_Start")
 ### 7.4 启停与验收
 
 - 测试服由发布执行角色自主启动、验证和停止。**测试服默认是陈旧的**：可能数周或数月未操作，MOD、Java agent、JVM 参数、ini、SandboxVars 和工坊清单都可能落后；禁止把测试服现状当作正式服事实。
-- 每次使用测试服前，先只读回读正式服的 `MyZombie.ini`、`MyZombie_SandboxVars.lua`、`ProjectZomboid64.json`、`/deploy` 和两处 `MyZombieTweaks`，以正式服为唯一基线；再按候选 ZIP 重建测试服。
+- 每次使用测试服前，先只读回读正式服的 `MyZombie.ini`、`MyZombie_SandboxVars.lua`、`ProjectZomboid64.json`、`/deploy` 和 `MyZombieTweaks`，以正式服为唯一基线；再按候选 ZIP 重建测试服。
 - 测试必须显示候选版本、`ACCEPTANCE PASSED`、0 Lua Error、0 条 checksum 不匹配（`checksum mismatch` / `do not match`；`Checksum: Warning`、`scriptChecksum:`、`luaChecksum:` 是正常输出行，不算）；测试根随后删除。测试结果只证明该候选改动。
 - 正式服 0 人时按 §7.7 自动 save/备份/部署/重启；>0 人时只做候选，不部署、不重启。用户明确要求不重启时保持现有进程。
-- 核验本轮容器 StartedAt 对应的启动日志、RCON、MOD 顺序、两处 `mod.info` 及所需工坊最新清单。失败立即从备份回滚并报 `BLOCKED`。
+- 核验本轮容器 StartedAt 对应的启动日志、RCON、MOD 顺序、`mod.info` 及所需工坊最新清单。失败立即从备份回滚并报 `BLOCKED`。
 
 ### 7.5 交付消息必须包含
 
@@ -525,7 +524,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 改了什么、为什么改
 - CODE_REVIEW 结果
 - 客户端包路径 + SHA-256 + 字节数
-- 服务端两处是否已同步；NAS live 三处是否已更新
+- 服务端 MOD 是否已同步；NAS live 三处是否已更新
 - 是否重启；当前在线人数
 - 残余风险和用户验证步骤
 
@@ -541,7 +540,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 1. 预检：记录正式服当前 `modversion`、在线人数、备份路径；确认工作副本干净且上游最新。
 2. 在服务端开发仓执行 版本/CHANGELOG → verify 初检 → review → 修 hard findings → verify 终验 → commit/push → `tools/package.sh`；review 未过或 verify 非 `VERIFY_OK` 立即 `BLOCKED`。
 3. 不经过测试服，直接进入下一步；正式服的启动验收（第 6 步）是唯一一次启动检查，必须 `ACCEPTANCE PASSED`、0 Lua Error、0 条 checksum 不匹配（口径见 §7.4）。
-4. RCON 再确认 0 人 → `save` → 完整备份到 `/DATA/Backup/ProjectZomboid/manual-mzt-<版本>-<UTC>/`（`MyZombie.ini`、`MyZombie_SandboxVars.lua`、`MyZombie.db`、`world-MyZombie.tar`、两处旧 MOD）。示例：
+4. RCON 再确认 0 人 → `save` → 完整备份到 `/DATA/Backup/ProjectZomboid/manual-mzt-<版本>-<UTC>/`（`MyZombie.ini`、`MyZombie_SandboxVars.lua`、`MyZombie.db`、`world-MyZombie.tar`、旧 MOD）。示例：
    ```bash
    TS=$(date -u +%Y%m%dT%H%M%SZ); D=/DATA/Backup/ProjectZomboid/manual-mzt-<版本>-$TS
    sudo mkdir -p "$D"
@@ -550,11 +549,10 @@ local text = getText("ContextMenu_VHSQueue_Start")
    sudo sqlite3 /DATA/AppData/ProjectZomboid/data/db/MyZombie.db ".backup '$D/MyZombie.db'"
    sudo tar -C /DATA/AppData/ProjectZomboid/data -cf "$D/world-MyZombie.tar" Saves/Multiplayer/MyZombie
    sudo tar -C /DATA/AppData/ProjectZomboid/data/mods -cf "$D/mods-data.tar" MyZombieTweaks
-   sudo tar -C /DATA/AppData/ProjectZomboid/steam/Zomboid/mods -cf "$D/mods-steam.tar" MyZombieTweaks
    ```
    `tar` 退出码 1（读取期间文件有变化，`save` 之后服务仍会写 `Saves` 目录）可接受；退出码 ≥2 或其他命令失败即 `BLOCKED`。备份后回读各文件大小非 0。
-5. 从候选 ZIP 同步正式服两处 MOD（属主 `pzserver:pzserver`），回读 `mod.info` 与哈希；再单独执行 `sudo systemctl restart projectzomboid`。
-6. 启动后验收（唯一定义在共享根 `AGENTS.md` 第 5 节“启动后验收”，本仓不再另列；只看本轮 StartedAt 之后的日志）：`SERVER STARTED`、工坊清单就绪数、MOD 顺序与 0 缺失依赖、日志出现 `mod "MyZombieTweaks"` 覆盖项、0 条 checksum 不匹配（口径见 §7.4）、`server tuning active (<版本>)`、0 自研报错、RCON 可用、两处 `modversion` 一致；任一失败立即从备份回滚并报 `BLOCKED`。
+5. 从候选 ZIP 同步正式服 MOD（属主 `pzserver:pzserver`），回读 `mod.info` 与哈希；再单独执行 `sudo systemctl restart projectzomboid`。
+6. 启动后验收（唯一定义在共享根 `AGENTS.md` 第 5 节“启动后验收”，本仓不再另列；只看本轮 StartedAt 之后的日志）：`SERVER STARTED`、工坊清单就绪数、MOD 顺序与 0 缺失依赖、日志出现 `mod "MyZombieTweaks"` 覆盖项、0 条 checksum 不匹配（口径见 §7.4）、`server tuning active (<版本>)`、0 自研报错、RCON 可用、`modversion` 正确；任一失败立即从备份回滚并报 `BLOCKED`。
 7. 验收通过后同步 NAS live 三处（目录用 `mv live live.old-<UTC>` → `mv staging live`，不要用 `rename` 覆盖非空目录；旧 ZIP 先移走），手工回读：`发布包/` 只有 1 个 `MyZombieTweaks-<版本>.zip` 且 SHA-256 与 `dist/` 一致、live `mod.info` 与 ZIP 内一致、jar 哈希与正式服 `deploy/MyZombieTweaks.jar` 一致；清空 `发布候选/`（`pz_publish.py` 在服务端、仓库、NAS 均不存在，2026-12-19 核对；若要脚本化，先入库 `tools/`）。报告“只剩用户运行 `安装或更新MyZombieTweaks.cmd`”。发布完成后回读 `配置备份/mod加载顺序.txt`：`PZOptimizationChinese` 在且唯一、`MyZombieTweaks` 唯一且末尾；安装后再回读本机 `default.txt` 验证同一组不变量（客户端另需 Steam 订阅 `PZ_Optimization` 前置）。
 
 **`STAGING_ONLY`（正式服 >0 人）**
@@ -590,8 +588,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 | 正式服根 | /DATA/AppData/ProjectZomboid |
 | 测试服根 | /DATA/AppData/ProjectZomboid_test |
 | 测试服定位 | 临时验证环境，可能长期未操作而陈旧；每次使用以正式服当前环境和配置为基线 |
-| 自研 MOD 目录 A | data/mods/MyZombieTweaks，相对于对应服务端根 |
-| 自研 MOD 目录 B | steam/Zomboid/mods/MyZombieTweaks，相对于对应服务端根 |
+| 自研 MOD 目录 | data/mods/MyZombieTweaks，相对于对应服务端根 |
 | RCON 脚本 | 对应服务器目录下的 `deploy/rcon.py`；临时 bundle 为 `/tmp/server-bundle/scripts/rcon.py` |
 | 发布与客户端操作 | 共享根 AGENTS.md 与模组发布 AGENTS.md |
 
@@ -730,7 +727,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - [ ] `code-review` 两轴已过，hard findings 已修，`verify.sh` 为 `VERIFY_OK`
 - [ ] 客户端 zip 根目录正确，正式服启动验收通过
 - [ ] SHA-256/字节数
-- [ ] 0 人：服务端两处已同步并读回；>0 人：只写 `发布候选/`，live 三处未动
+- [ ] 0 人：服务端 MOD 已同步并读回；>0 人：只写 `发布候选/`，live 三处未动
 - [ ] 是否重启已说明；0 人 `AUTO_RELEASE` 重启且启动后验收（§7.7 第 6 步）通过
 - [ ] 0 人：共享 `模组发布/MyZombieTweaks_lua`、`模组发布/MyZombieTweaks_jar` 与唯一最新版 `发布包/MyZombieTweaks-<版本>.zip` 已当场同步并清理旧版 ZIP；>0 人：报告 `WAITING_EMPTY`
 - [ ] 残余风险和用户验证步骤已写

@@ -80,7 +80,7 @@ mkdir -p "$TEST/data"
 
 # 3. copy the production baseline (config, mods, agents, game install)
 rsync -a --delete "$PROD/server/" "$TEST/server/"
-rsync -a --delete "$PROD/steam/" "$TEST/steam/"
+rsync -a --delete --exclude '/Zomboid/mods/MyZombieTweaks' "$PROD/steam/" "$TEST/steam/"
 rsync -a --delete "$PROD/data/mods/" "$TEST/data/mods/"
 rsync -a --delete --exclude '*.bak*' --exclude '*.mods-order-manual*' "$PROD/data/Server/" "$TEST/data/Server/"
 mkdir -p "$TEST/data/db"
@@ -89,17 +89,14 @@ rsync -a --delete "$PROD/deploy/" "$TEST/deploy/"
 mkdir -p "$TEST/data/Saves/Multiplayer"
 cp "$PROD/.env" "$TEST/.env"
 
-# 3b. overlay the candidate MOD on both server-side copies. The test server is
-#     rebuilt from prod first, so this is the only difference from prod.
+# 3b. overlay the candidate MOD. The test server is rebuilt from prod first, so
+#     this is the only difference from prod.
 if [[ -n "$MOD_DIR" ]]; then
-  mkdir -p "$TEST/data/mods/MyZombieTweaks" "$TEST/steam/Zomboid/mods/MyZombieTweaks"
+  mkdir -p "$TEST/data/mods/MyZombieTweaks"
   # --checksum: package.sh pins every mtime, so a same-length edit (0.3.15 -> 0.3.16)
   # looks unchanged to the size+mtime quick check of rsync and the OLD file would be kept.
   rsync -a --checksum --delete "$MOD_DIR/" "$TEST/data/mods/MyZombieTweaks/"
-  rsync -a --checksum --delete "$MOD_DIR/" "$TEST/steam/Zomboid/mods/MyZombieTweaks/"
-  for copy in "$TEST/data/mods/MyZombieTweaks" "$TEST/steam/Zomboid/mods/MyZombieTweaks"; do
-    diff -rq "$MOD_DIR" "$copy" >/dev/null || { echo "candidate MOD differs from $copy after overlay" >&2; exit 1; }
-  done
+  diff -rq "$MOD_DIR" "$TEST/data/mods/MyZombieTweaks" >/dev/null || { echo "candidate MOD differs after overlay" >&2; exit 1; }
   echo "candidate MOD overlaid: $CAND_VERSION"
 fi
 
@@ -180,9 +177,6 @@ fi
 # 6b. container user ownership (files above were written as root)
 PZ_UID=$(sed -n 's/^PZ_UID=//p' "$TEST/.env"); PZ_GID=$(sed -n 's/^PZ_GID=//p' "$TEST/.env")
 chown -R "${PZ_UID:-1000}:${PZ_GID:-1000}" "$TEST/data" "$TEST/deploy" "$TEST/compose.yaml" "$TEST/.env"
-if [[ -n "$MOD_DIR" && -d "$TEST/steam/Zomboid/mods/MyZombieTweaks" ]]; then
-  chown -R "${PZ_UID:-1000}:${PZ_GID:-1000}" "$TEST/steam/Zomboid/mods/MyZombieTweaks"
-fi
 
 # 7. regenerate vmArgs from the manifest (fails on any hash mismatch)
 PZ_ROOT="$TEST" PZ_XMS=4g PZ_XMX=6g python3 "$TEST/deploy/prepare.py"
