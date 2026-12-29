@@ -10,7 +10,9 @@
 --   yard    closed ground around it (walls, water) as { x1, y1, x2, y2 }: hordes and bosses appear outside of it only
 --   gate    { x, y } just outside the yard's way in: bosses appear near it, where a way on foot leads to the centre, and the
 --           attackers go there first, then to the centre
---   roads   { { x1, y1, x2, y2 }, ... }: hordes and bosses appear on these only (20 to 65 tiles from the centre)
+--   bridge  { x, y } the inner end of the way behind the gate: attackers go there next, then to the centre
+--   roads   { { x1, y1, x2, y2 }, ... }: hordes and bosses appear on these only (20 to 85 tiles from the centre). They must
+--           also be 25 to 50 tiles from a player: leave places for those at the centre and for those at the gate
 -- An entry is always there and does not change the random choice of outposts. (Should that choice be made anew because the
 -- world's outpost settings were changed, a claimed entry counts as one of the rural outposts.) To take one out, delete it here:
 -- the mod's admin menu cannot switch it.
@@ -21,8 +23,9 @@ MZTOutpostsExtra = M
 
 M.LIST = {
     { id = "mzt_anruisi_bunker", map = "AnruisiTown", place = "Anruisi Bunker", type = "ammo", x = 12342, y = 11656, z = 0,
-        yard = { 12318, 11631, 12382, 11690 }, gate = { 12384, 11657 },     -- fence; the river in the south; gate in the east
-        roads = { { 12383, 11622, 12387, 11686 }, { 12388, 11654, 12404, 11659 } },     -- Spike Boulevard and the road opposite the gate
+        yard = { 12318, 11631, 12382, 11690 }, gate = { 12384, 11657 },     -- high fence; the river in the south; gate in the east
+        bridge = { 12366, 11658 },      -- from the gate over the stream (x 12369 to 12381)
+        roads = { { 12383, 11644, 12387, 11672 }, { 12388, 11654, 12424, 11659 } },     -- Spike Boulevard before the gate, the road opposite
         points = { { "East House", 12402, 11645, 10 }, { "Northeast house", 12403, 11617, 10 },
             { "Self Storage Units", 12261, 11654, 12 }, { "North House", 12336, 11562, 10 } } },
 }
@@ -34,7 +37,7 @@ function M.build(e)
     return { id = e.id, name = e.place .. " " .. string.upper(string.sub(e.type, 1, 1)) .. string.sub(e.type, 2) .. " Outpost",
         type = e.type, lootPool = e.type, center = { x = e.x, y = e.y, z = e.z or 0 }, clearRadius = radius, effectRadius = radius,
         zombieReductionPerDay = 2, rewardIntervalDays = e.days or 4, rewardCount = e.count or 5, infestationPoints = points,
-        yard = e.yard, gate = e.gate, roads = e.roads, selectionPool = "rural", selectionDisabled = true }     -- never rolled; M.enable puts it in
+        yard = e.yard, gate = e.gate, bridge = e.bridge, roads = e.roads, selectionPool = "rural", selectionDisabled = true }     -- never rolled; M.enable puts it in
 end
 
 function M.install()

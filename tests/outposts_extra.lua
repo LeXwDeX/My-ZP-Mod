@@ -44,7 +44,7 @@ getCell = function() return { getGridSquare = function() return { isFree = funct
 ClaimableOutposts.Mutants = { SpawnHordeSpecials = function() return 2, 4 end }
 ClaimableOutposts.DynamicHordeSpawner = { ResolveSatelliteHordeAnchor = function(o, p) return p and { x = 1, y = 1, z = 0 } end }
 local went
-ClaimableOutposts.HordeNavigation = { Route = function(_, c) went = c; return 'issued' end }
+ClaimableOutposts.HordeNavigation = { Route = function(_, c) went = c; return 'issued' end, Wake = function(_, _, c) went = c; return true end }
 ClaimableOutposts.SpawnSafety = { IsPlayerNearHordeSpawn = function() return true end, SnapshotPlayers = function() return {} end, IsWithinOutpostHordeRing = function() return true end, IsHordePlayerClear = function(x) return not near or x >= 135 end }
 ClaimableOutposts.HordeReachability = { HasOpenEscape = function() return open end, Build = function() return way end, Contains = function(g, x) return g ~= nil and x <= 12390 end }
 dofile(ROOT .. "/server/MZTOutpostBosses.lua"); quiet(start)
@@ -85,16 +85,42 @@ for _ = 1, 50 do
 end
 way = nil; eq(attack(), 0)
 eq(safety.IsWithinOutpostHordeRing(12350, 11640, 12342, 11656), false); eq(safety.IsWithinOutpostHordeRing(12350, 11628, 12342, 11656), false)
-eq(safety.IsWithinOutpostHordeRing(12385, 11630, 12342, 11656), true); eq(safety.IsWithinOutpostHordeRing(12398, 11656, 12342, 11656), true)
+eq(safety.IsWithinOutpostHordeRing(12385, 11650, 12342, 11656), true); eq(safety.IsWithinOutpostHordeRing(12420, 11656, 12342, 11656), true)
+for x = 12250, 12440 do for y = 11560, 11750 do     -- in the east only, before the gate
+    if safety.IsWithinOutpostHordeRing(x, y, 12342, 11656) then eq(x > 12382 and y >= 11644 and y <= 11672, true) end
+end end
+-- there is a place for those who defend from the centre, from the bridge and from the gate
+for _, px in ipairs({ 12342, 12370, 12382 }) do
+    local n = 0
+    for x = 12383, 12424 do for y = 11644, 11672 do
+        local d = (x - px) ^ 2 + (y - 11657) ^ 2
+        if d >= 625 and d <= 2500 and safety.IsWithinOutpostHordeRing(x, y, 12342, 11656) then n = n + 1 end
+    end end
+    eq(n >= 60, true)
+end
 for _ = 1, 200 do       -- the group's middle: on a road, away from the players
-    near = true; local clear = safety.IsHordePlayerClear; safety.IsHordePlayerClear = function(_, y) return y <= 11640 end
+    near = true; local clear = safety.IsHordePlayerClear; safety.IsHordePlayerClear = function(_, y) return y <= 11650 end
     local p = spawner.ResolveSatelliteHordeAnchor(post, {}); safety.IsHordePlayerClear = clear
-    eq(p.x >= 12383 and p.x <= 12387 and p.y >= 11622 and p.y <= 11640, true)
+    eq(p.x >= 12383 and p.x <= 12387 and p.y >= 11644 and p.y <= 11650, true)
 end
 eq(spawner.ResolveSatelliteHordeAnchor(post, nil), nil); eq(spawner.ResolveSatelliteHordeAnchor({ center = post.center }, {}).x, 1)
--- through the gate, then to the centre
+-- through the gate, over the bridge, then to the centre
 local function goes(x, y, c) nav.Route({ getX = function() return x end, getY = function() return y end }, c or post.center, "i"); return went.x, went.y end
 local gx, gy = goes(12385.5, 11630.5); eq(gx, 12384); eq(gy, 11657)
-eq(goes(12384.5, 11657.5), 12342); eq(goes(12370.5, 11657.5), 12342); eq(goes(5, 5, { x = 9, y = 9 }), 9)
+eq(goes(12384.5, 11657.5), 12366); eq(goes(12380.5, 11657.5), 12366); eq(goes(12340.5, 11623.5), 12384)
+eq(goes(12370.5, 11657.5), 12342); eq(goes(12350.5, 11640.5), 12342)
+nav.Wake({ getX = function() return 12400 end, getY = function() return 11657 end }, "i", post.center); eq(went.x, 12384)
+eq(goes(5, 5, { x = 9, y = 9 }), 9)
+for _, p in ipairs({ { 12385, 11644 }, { 12385, 11672 }, { 12424, 11656 } }) do      -- a whole walk: each stop once, none reached (the mod ends the way there)
+    local x, y, stops, last = p[1] + 0.5, p[2] + 0.5, {}, nil
+    for _ = 1, 500 do
+        local tx, ty = goes(x, y)
+        local d = math.sqrt((tx - x) ^ 2 + (ty - y) ^ 2)
+        if tx ~= last then stops[#stops + 1] = tx; last = tx end
+        if d <= 2.6 then break end
+        x, y = x + (tx - x) / d * 0.5, y + (ty - y) / d * 0.5
+    end
+    eq(table.concat(stops, " "), "12384 12366 12342"); eq(math.abs(x - 12342) < 3, true)
+end
 eq(safety.IsWithinOutpostHordeRing(12350, 11640, 1, 1), true)        -- another outpost
 print("outposts_extra ok")

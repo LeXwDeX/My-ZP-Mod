@@ -42,6 +42,16 @@ local function ours(cx, cy)
     end
 end
 
+-- Where an attacker at x, y goes next: outside of the yard to its gate, from there over the bridge, then to the centre.
+function M.goal(o, center, x, y)
+    if not o or not o.yard or not o.gate then return center end
+    local g, b = o.gate, o.bridge
+    local toGate = (x - g[1]) ^ 2 + (y - g[2]) ^ 2
+    if not inside(o.yard, math.floor(x), math.floor(y)) and toGate > 16 then return { x = g[1], y = g[2], z = 0 } end
+    if b and toGate < (x - b[1]) ^ 2 + (y - b[2]) ^ 2 then return { x = b[1], y = b[2], z = 0 } end
+    return center
+end
+
 -- An outpost with a yard or roads (MZTOutpostsExtra): its hordes appear outside of the yard, on the roads. All of the mod's
 -- choices of a place for an attacker go through this one check, which knows the outpost by its centre.
 function M.guardYards()
@@ -54,7 +64,7 @@ function M.guardYards()
         if o.yard and inside(o.yard, fx, fy) then return false end
         if not o.roads then return ring(x, y, cx, cy) end
         local d = (x - cx) ^ 2 + (y - cy) ^ 2
-        return onRoad(o.roads, fx, fy) and d >= 20 * 20 and d <= 65 * 65
+        return onRoad(o.roads, fx, fy) and d >= 20 * 20 and d <= 85 * 85
     end
     -- the middle of the group: a place on the roads which that check and the distance from the players allow
     local spawner = ClaimableOutposts.DynamicHordeSpawner
@@ -74,19 +84,15 @@ function M.guardYards()
         end
         return a
     end
-    -- attackers outside of the yard go to its gate first
+    -- the way in, for each step and for an attacker that was unloaded and comes back
     local nav = ClaimableOutposts.HordeNavigation
-    local route = nav.Route
-    nav.Route = function(zombie, center, instance)
+    local route, wake = nav.Route, nav.Wake
+    local function nextStop(zombie, center)
         local o = zombie and center and ours(tonumber(center.x), tonumber(center.y))
-        if o and o.yard and o.gate then
-            local x, y = zombie:getX(), zombie:getY()
-            if not inside(o.yard, math.floor(x), math.floor(y)) and (x - o.gate[1]) ^ 2 + (y - o.gate[2]) ^ 2 > 16 then
-                center = { x = o.gate[1], y = o.gate[2], z = 0 }
-            end
-        end
-        return route(zombie, center, instance)
+        return o and M.goal(o, center, zombie:getX(), zombie:getY()) or center
     end
+    nav.Route = function(zombie, center, instance) return route(zombie, nextStop(zombie, center), instance) end
+    if wake then nav.Wake = function(zombie, instance, center) return wake(zombie, instance, nextStop(zombie, center)) end end
 end
 
 -- first on the horde's side, as near as those rules allow so that it notices who defends the outpost; else beside the horde.
