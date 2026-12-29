@@ -512,7 +512,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 
 ### 7.4 启停与验收
 
-- 测试服由发布执行角色自主启动、验证和停止。**测试服默认是陈旧的**：可能数周或数月未操作，MOD、Java agent、JVM 参数、ini、SandboxVars 和工坊清单都可能落后；禁止把测试服现状当作正式服事实。
+- 测试服用于开发和调试：维护主机可自主启动、验证和停止；Pi 默认只做更新、不启用测试服，仅在用户明确要求开发或调试时使用（共享根 AGENTS.md 第 1 节）。**测试服默认是陈旧的**：可能数周或数月未操作，MOD、Java agent、JVM 参数、ini、SandboxVars 和工坊清单都可能落后；禁止把测试服现状当作正式服事实。
 - 每次使用测试服前，先只读回读正式服的 `MyZombie.ini`、`MyZombie_SandboxVars.lua`、`ProjectZomboid64.json`、`/deploy` 和 `MyZombieTweaks`，以正式服为唯一基线；再按候选 ZIP 重建测试服。
 - 测试必须显示候选版本、`ACCEPTANCE PASSED`、0 Lua Error、0 条 checksum 不匹配（`checksum mismatch` / `do not match`；`Checksum: Warning`、`scriptChecksum:`、`luaChecksum:` 是正常输出行，不算）；测试根随后删除。测试结果只证明该候选改动。
 - 正式服 0 人时按 §7.7 自动 save/备份/部署/重启；>0 人时只做候选，不部署、不重启。用户明确要求不重启时保持现有进程。
