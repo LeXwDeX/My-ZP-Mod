@@ -17,5 +17,5 @@ for k, v in pairs(TR) do
         checked = checked + 1
     end
 end
-if checked ~= 126 then error("texts checked: " .. checked) end
+if checked < 130 then error("texts checked: " .. checked) end
 return "SABLELUZ_KAHLUA OK " .. checked

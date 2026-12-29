@@ -101,6 +101,24 @@
 |Finisher|终结技|||
 |Scout droid|侦察机器人|||
 |AI core / Power cell|AI 核心 / 能量电池|||
+|Archive / Journal / Quest log|档案 / 日记 / 任务日志|||
+|Sith / Sith Apprentice / Sith Lord|西斯 / 西斯学徒 / 西斯尊主|||
+|Jedi Order / Inquisitorius|绝地武士团 / 审判庭|||
+|Inquisitor / High Inquisitor|审判官 / 高阶审判官|||
+|Ilen / Lord Karvoss / Naveth / Walter|伊伦 / 卡沃斯尊主 / 娜薇丝 / 沃尔特||娜薇丝是男性，用“他”|
+|The Burned One / The Listener|焚身者 / 聆听者|||
+|Temple Guard / Elder Temple Guard|圣殿守卫 / 圣殿长老守卫|||
+|Sentinel / Elder Sentinel|哨卫 / 长老哨卫|||
+|Hidden Temple / Buried Temple|隐秘圣殿 / 地下圣殿|||
+|Heart / Holocron / Pillar|心核 / 全息仪 / 石柱|||
+|Trials of the Knight / Rule of Two|武士试炼 / 二人法则|||
+|Guard / Parry / Clash|格挡 / 招架 / 拼剑||perfect parry 是“完美招架”|
+|Medium / Agile / Strong style|标准剑式 / 敏捷剑式 / 强力剑式|||
+|Lightsaber pike|光剑长戟|||
+|Blaster / Blaster cell|爆能枪 / 爆能枪能量匣|||
+|Blaster rifle / carbine|爆能步枪 / 爆能短步枪|||
+|Purge Trooper / Staff Trooper|清洗士兵 / 持杖士兵|||
+|Locator / Onboard recorder / Comlink|定位器 / 舰载记录仪 / 通讯器|||
 
 ## 生化危机怪物（Resident Evil BOWs）
 
