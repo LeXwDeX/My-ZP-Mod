@@ -497,7 +497,7 @@ local text = getText("ContextMenu_VHSQueue_Start")
 - 用 `mods/MyZombieTweaks/` 打包主 MOD；`patches/` 下的负重、营养等服务端补丁作为同一个 MyZombieTweaks 交付包的内部组件，不再创建第二个 MOD ID，也不在 `Mods`/`WorkshopItems` 中单列。
 - 不要只发改动文件；客户端需要完整目录。
 - `tools/package.sh` 出候选 ZIP 后，计算字节数和 SHA-256，写进交付消息。需要用测试服时，候选 ZIP 先解到临时目录，再以 `rebuild-test.sh --mod-dir <临时>/mods/MyZombieTweaks` 进测试服。脚本一律用仓库这份：`sudo -n bash /DATA/Coding/My-ZP-Mod/server/scripts/rebuild-test.sh --yes --mod-dir <临时>/mods/MyZombieTweaks`；只发 MOD 时不传 `--bundle`，改了 Java agent / manifest / `server/scripts` 时再加 `--bundle <仓库>/dist/server-bundle`（bundle 同时覆盖 jar、manifest 和全部 `server/scripts/*`，见 §7.3）；`/DATA/AppData/ProjectZomboid/deploy/rebuild-test.sh` 是 2026-12-12 的旧副本，没有 `--mod-dir`，不要用。
-- 有玩家时只把候选 Lua/jar/ZIP 写入 `模组发布/发布候选/`；正式服验收通过前不得写 live `MyZombieTweaks_lua`、`MyZombieTweaks_jar`、`发布包/`。
+- 有玩家时只把候选 ZIP 写入 `模组发布/发布候选/`；正式服验收通过前不得写 live `MyZombieTweaks_lua`、`MyZombieTweaks_jar`、`发布包/`。
 
 ### 7.3 服务端同步
 
