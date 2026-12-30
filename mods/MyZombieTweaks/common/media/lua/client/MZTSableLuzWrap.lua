@@ -7,6 +7,8 @@ space is put at each break; the mod's own code then breaks there. Texts without 
 
 The quest window (SableLuz_MisionesVentana.lua) has fixed sizes made for the smallest font: with a larger one its title
 ran into the line below it and the tabs, lists and buttons over each other. It grows with the font here.
+So does the Force window (SableLuz_FuerzaPanel.lua), which is also wider, and the text over the power bar
+(SableLuz_FuerzaBarra.lua) stands above the bar instead of behind it.
 ]]--
 
 if isServer() then return end
@@ -143,6 +145,95 @@ local function fitQuestWindow(V, archive, style)
     end
 end
 
+-- the Force window is laid out for 640 x 770 at the smallest font. It keeps its own numbers: what it draws is scaled,
+-- and it is told the font and the mouse in its own units.
+local FORCE_W, FORCE_H, WIDER = 640, 770, 1.15
+
+local function forceScale()
+    local k = math.max(1, getTextManager():getFontHeight(UIFont.Small) / WINDOW_FONT_H)
+    local core = getCore()
+    return math.max(1, math.min(k * WIDER, (core:getScreenWidth() - 20) / FORCE_W)),
+        math.max(1, math.min(k, (core:getScreenHeight() - 20) / FORCE_H))
+end
+
+local function round(v) return math.floor(v + 0.5) end
+
+-- drawing and measuring of one window in its own units: a size of 1 stays at least 1
+local function scaled(ui, kx, ky)
+    local function size(v, k) return v == 0 and 0 or math.max(1, round(v * k)) end
+    local out = {}
+    for _, name in ipairs({ "drawText", "drawTextRight", "drawTextCentre" }) do
+        local draw = ui[name]
+        out[name] = function(self, text, x, y, ...) return draw(self, text, round(x * kx), round(y * ky), ...) end
+    end
+    for _, name in ipairs({ "drawRect", "drawRectBorder" }) do
+        local draw = ui[name]
+        out[name] = function(self, x, y, w, h, ...) return draw(self, round(x * kx), round(y * ky), size(w, kx), size(h, ky), ...) end
+    end
+    local texture, mouseX, mouseY, height = ui.drawTextureScaled, ui.getMouseX, ui.getMouseY, ui.getHeight
+    -- icons and rings stay square, around the same middle
+    out.drawTextureScaled = function(self, tex, x, y, w, h, ...)
+        if w ~= h then return texture(self, tex, round(x * kx), round(y * ky), size(w, kx), size(h, ky), ...) end
+        local side = size(w, ky)
+        return texture(self, tex, round((x + w / 2) * kx - side / 2), round(y * ky), side, side, ...)
+    end
+    out.getMouseX = function(self) return mouseX(self) / kx end
+    out.getMouseY = function(self) return mouseY(self) / ky end
+    out.getHeight = function(self) return height(self) / ky end
+    return out
+end
+
+local function scaledText(tm, kx, ky)
+    return {
+        getFontHeight = function(_, font) return tm:getFontHeight(font) / ky end,
+        MeasureStringX = function(_, font, text) return tm:MeasureStringX(font, text) / kx end,
+    }
+end
+
+local function fitForceWindow(panel)
+    local render = panel.render
+    panel.render = function(self)
+        if not self.drawText or not self.getHeight then return render(self) end
+        local kx, ky = forceScale()
+        local own, old, real, tall = scaled(self, kx, ky), {}, getTextManager, self.alto
+        local tm = scaledText(real(), kx, ky)
+        for name, f in pairs(own) do old[name] = rawget(self, name) or false; self[name] = f end
+        getTextManager = function() return tm end
+        self.alto = nil
+        local ok, err = pcall(render, self)
+        getTextManager = real
+        for name, f in pairs(old) do self[name] = f or nil end
+        self.alto = self.alto and round(self.alto * ky) or tall
+        for _, z in ipairs(self.zonas or {}) do z.x, z.y, z.w, z.h = z.x * kx, z.y * ky, z.w * kx, z.h * ky end
+        if not ok then error(err) end
+    end
+    local prerender = panel.prerender
+    if not prerender then return end
+    -- the window keeps to the screen with the width it has now
+    panel.prerender = function(self)
+        prerender(self)
+        local width = round(FORCE_W * forceScale())
+        if self:getWidth() ~= width then self:setWidth(width) end
+        local x = math.max(0, math.min(self:getX(), getCore():getScreenWidth() - width - (self.pos and 0 or 10)))
+        if x ~= self:getX() then self:setX(x) end
+    end
+end
+
+-- the text over the bar is drawn from 0 and the bar at 16, whatever the font
+local BAR_Y = 16
+local function liftBarText(bar)
+    local draw = bar.dibujar
+    bar.dibujar = function(self, ...)
+        local text, own = self.drawTextCentre, rawget(self, "drawTextCentre")
+        self.drawTextCentre = function(ui, s, x, y, r, g, b, a, font)
+            return text(ui, s, x, y + math.min(0, BAR_Y - 1 - getTextManager():getFontHeight(font)), r, g, b, a, font)
+        end
+        local ok, err = pcall(draw, self, ...)
+        self.drawTextCentre = own
+        if not ok then error(err) end
+    end
+end
+
 local function install()
     local S = SableLuz
     if type(S) ~= "table" or S.mztWrap then return end
@@ -176,7 +267,10 @@ local function install()
             getText = real
             if not ok then error(err) end
         end
+        fitForceWindow(panel)
     end
+    local found, bar = pcall(require, "SableLuz_FuerzaBarra")
+    if found and type(bar) == "table" and bar.dibujar then liftBarText(bar) end
 
     local style, quests, note = S.Estilo, S.Misiones, S.MisionNota
     if style and style.partir then

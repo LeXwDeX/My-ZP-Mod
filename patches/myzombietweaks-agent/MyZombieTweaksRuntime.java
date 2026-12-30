@@ -104,6 +104,62 @@ public final class MyZombieTweaksRuntime {
     private MyZombieTweaksRuntime() {
     }
 
+    // ---- Resident Evil BOWs bosses (REZed) ----
+    private static final long BOSS_STEADY_NS = 8_000_000_000L;   // after a flinch or a fall no flinch for this long
+    private static final long BOSS_UPRIGHT_NS = 20_000_000_000L; // after a fall no fall for this long
+    static java.util.function.LongSupplier bossClock = System::nanoTime;
+    // creature -> { last flinch or fall, last fall }, 0 = never
+    private static final Map<Object, long[]> BOSS_STATE = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    // Most of its full health one melee hit can take; 0 = no boss.
+    private static float bossCap(String kind) {
+        return switch (kind == null ? "" : kind) {
+            case "retyrant" -> 0.10f;
+            case "relisa" -> 0.08f;
+            case "reblacktiger" -> 0.15f;
+            // these get up again with full health up to three times
+            case "remrx", "reg1", "reg2", "reg3", "renemesis" -> 0.20f;
+            default -> 0f;
+        };
+    }
+
+    public static float bossMeleeCap(float cap, String kind) {
+        float boss = bossCap(kind);
+        return boss == 0f ? cap : cap > 0f ? Math.min(cap, boss) : boss;
+    }
+
+    private static boolean bossWithin(Object creature, String kind, int what, long pause) {
+        if (bossCap(kind) == 0f) return false;
+        long[] last = BOSS_STATE.get(creature);
+        return last != null && last[what] != 0L && bossClock.getAsLong() - last[what] < pause;
+    }
+
+    public static boolean bossSteady(Object creature, String kind) {
+        return bossWithin(creature, kind, 0, BOSS_STEADY_NS);
+    }
+
+    public static boolean bossUpright(Object creature, String kind) {
+        return bossWithin(creature, kind, 1, BOSS_UPRIGHT_NS);
+    }
+
+    public static void bossFlinched(Object creature, String kind) {
+        if (bossCap(kind) != 0f) BOSS_STATE.computeIfAbsent(creature, c -> new long[2])[0] = bossClock.getAsLong();
+    }
+
+    public static boolean bossStaggers(boolean staggers, Object creature, String kind) {
+        if (!staggers || bossSteady(creature, kind)) return false;
+        bossFlinched(creature, kind);
+        return true;
+    }
+
+    public static boolean bossFalls(boolean falls, Object creature, String kind) {
+        if (falls && bossCap(kind) != 0f) {
+            bossFlinched(creature, kind);
+            BOSS_STATE.get(creature)[1] = bossClock.getAsLong();
+        }
+        return falls;
+    }
+
     private static long parseTtlMs(String prop, long fallback) {
         String raw = System.getProperty(prop);
         if (raw == null || raw.isBlank()) {

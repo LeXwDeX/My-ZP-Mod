@@ -10,6 +10,7 @@ import java.lang.classfile.MethodTransform;
 import java.lang.classfile.Opcode;
 import java.lang.classfile.TypeKind;
 import java.lang.classfile.instruction.ConstantInstruction;
+import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.classfile.instruction.InvokeDynamicInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
@@ -35,6 +36,7 @@ public final class MyZombieTweaksAgent {
     private static final String LUA_MANAGER = "zombie/Lua/LuaManager";
     private static final String BASE_VEHICLE = "zombie/vehicles/BaseVehicle";
     private static final String COMBAT_MANAGER = "zombie/CombatManager";
+    private static final String RE_CREATURE = "svide/rebows/REZed"; // Workshop 3860548217, loaded by ZombieBuddy
 
     private static final ClassDesc CONTAINER_TYPE = ClassDesc.of("zombie.inventory.ItemContainer");
     private static final ClassDesc CONTAINER_ID_TYPE = ClassDesc.of("zombie.network.fields.ContainerID");
@@ -682,6 +684,65 @@ public final class MyZombieTweaksAgent {
     // A melee attack at the floor asks for Bip01_Head, Bip01_Spine and so on; a skeleton without that bone gives -1,
     // which was used as an array index and threw the player out of the world. Use the root bone (0) instead, or
     // answer "missed" (-1) when there are no bones at all.
+    // Resident Evil BOWs bosses: a melee hit takes a limited share of the health, and flinches and falls have a pause.
+    // The runtime decides by the creature's kind; all others get the original values back.
+    private static final class BossToughnessTransform implements CodeTransform {
+        private static final ClassDesc CREATURE = ClassDesc.of("svide.rebows.REZed");
+        private static final ClassDesc KIND = ClassDesc.of("svide.rebows.REZedType");
+        private static final MethodTypeDesc CAP_DESC = MethodTypeDesc.ofDescriptor("(FLjava/lang/String;)F");
+        private static final MethodTypeDesc ASK_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/String;)Z");
+        private static final MethodTypeDesc RESULT_DESC = MethodTypeDesc.ofDescriptor("(ZLjava/lang/Object;Ljava/lang/String;)Z");
+        private static final MethodTypeDesc NOTE_DESC = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/String;)V");
+
+        private final String method;
+        private final int[] matches;
+
+        private BossToughnessTransform(String method, int[] matches) {
+            this.method = method;
+            this.matches = matches;
+        }
+
+        private static CodeBuilder kind(CodeBuilder code) {
+            return code.aload(0).getfield(CREATURE, "dc", KIND).getfield(KIND, "type", STRING_TYPE);
+        }
+
+        @Override
+        public void atStart(CodeBuilder code) {
+            if (method.equals("takeDCDamage")) return;
+            var original = code.newLabel();
+            boolean fall = method.equals("knockDown");
+            kind(code.aload(0)).invokestatic(RUNTIME_TYPE, fall ? "bossUpright" : "bossSteady", ASK_DESC).ifeq(original);
+            if (fall) code.iconst_0().ireturn();
+            else code.return_();
+            code.labelBinding(original);
+            matches[0]++;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            if (method.equals("knockDown") && element instanceof Instruction instruction && instruction.opcode() == Opcode.IRETURN) {
+                kind(code.aload(0)).invokestatic(RUNTIME_TYPE, "bossFalls", RESULT_DESC);
+                matches[1]++;
+            }
+            code.with(element);
+            if (method.equals("takeDCDamage")) {
+                if (element instanceof FieldInstruction field && field.opcode() == Opcode.GETFIELD
+                    && field.name().equalsString("meleeCap")) {
+                    kind(code).invokestatic(RUNTIME_TYPE, "bossMeleeCap", CAP_DESC);
+                    matches[2]++;
+                } else if (element instanceof InvokeInstruction call && call.name().equalsString("staggers")
+                    && call.type().equalsString("(ZF)Z")) {
+                    kind(code.aload(0)).invokestatic(RUNTIME_TYPE, "bossStaggers", RESULT_DESC);
+                    matches[3]++;
+                }
+            } else if (method.equals("shoveFlinch") && element instanceof FieldInstruction field
+                && field.opcode() == Opcode.PUTFIELD && field.name().equalsString("painTimer")) {
+                kind(code.aload(0)).invokestatic(RUNTIME_TYPE, "bossFlinched", NOTE_DESC);
+                matches[4]++;
+            }
+        }
+    }
+
     private static final class MissingBoneTransform implements CodeTransform {
         private final int[] matches;
 
@@ -756,6 +817,9 @@ public final class MyZombieTweaksAgent {
             if (COMBAT_MANAGER.equals(className)) {
                 return transformCombatManager(loader, bytes);
             }
+            if (RE_CREATURE.equals(className)) {
+                return transformBosses(loader, bytes);
+            }
             return null;
         }
 
@@ -827,6 +891,39 @@ public final class MyZombieTweaksAgent {
                 return patched;
             } catch (RuntimeException error) {
                 System.err.println("[MyZombieTweaks] Could not patch ServerPlayerDB: " + error);
+                return null;
+            }
+        }
+
+        private static final Set<String> BOSS_METHODS = Set.of("knockDown()Z",
+            "takeDCDamage(FLzombie/inventory/types/HandWeapon;Lzombie/characters/IsoGameCharacter;Z)V",
+            "shoveFlinch(Lzombie/characters/IsoGameCharacter;)V");
+
+        private byte[] transformBosses(ClassLoader loader, byte[] bytes) {
+            try {
+                ClassFile classFile = loader == null ? ClassFile.of() : ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
+                    ClassHierarchyResolver.ofResourceParsing(loader).orElse(ClassHierarchyResolver.defaultResolver())));
+                ClassModel target = classFile.parse(bytes);
+                int[] matches = new int[5];
+                byte[] patched = classFile.transformClass(target, (builder, element) -> {
+                    if (element instanceof MethodModel method
+                        && BOSS_METHODS.contains(method.methodName().stringValue() + method.methodType().stringValue())) {
+                        String name = method.methodName().stringValue();
+                        builder.transformMethod(method, MethodTransform.transformingCode(
+                            CodeTransform.ofStateful(() -> new BossToughnessTransform(name, matches))));
+                    } else {
+                        builder.with(element);
+                    }
+                });
+                if (matches[0] != 2 || matches[1] < 1 || matches[2] != 2 || matches[3] != 1 || matches[4] != 1) {
+                    System.err.println("[MyZombieTweaks] Unexpected REZed shape: " + java.util.Arrays.toString(matches)
+                        + "; Resident Evil bosses are not made tougher");
+                    return null;
+                }
+                System.out.println("[MyZombieTweaks] Patched REZed: Resident Evil bosses limit melee hits, flinches and falls");
+                return patched;
+            } catch (RuntimeException error) {
+                System.err.println("[MyZombieTweaks] REZed not patched, Resident Evil bosses are not made tougher: " + error);
                 return null;
             }
         }

@@ -1,6 +1,6 @@
 # MyZombieTweaks Java Agent（MyZombieTweaks.jar）
 
-`MyZombieTweaks.jar` 1.2.6 面向 Project Zomboid Build 42.23.0（revision bda9fe80f6；第 6 项的方法签名与字节码形状已对 42.23.0 的 `projectzomboid.jar` 重新核对），由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
+`MyZombieTweaks.jar` 1.2.7 面向 Project Zomboid Build 42.23.0（revision bda9fe80f6；第 6 项的方法签名与字节码形状已对 42.23.0 的 `projectzomboid.jar` 重新核对），由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
 
 1. **人物负重倍率 ×12（原 CarryWeightAgent）**
    - `BodyDamage.UpdateStrength`：按原版结算力量、状态与特质后，将玩家超重阈值乘 12（如 12→144、18→216、20→240）。
@@ -54,6 +54,10 @@
    - 改动：下标为负时改用根骨骼 0；没有任何骨骼数据时按“没打中”返回 `-1`。找得到骨骼时与原版相同。
    - 已知边界：缺头部骨骼的目标，打中根骨骼会按击中头部计算。
    - `pzopt` 整类覆盖 `CombatManager`，方法签名相同，补丁同样生效。只有本机玩家近战时才会走到这里；服务端启动时不加载 `CombatManager`，启动日志里没有这一行是正常的。行为测试：`bonetest/`，`tools/verify.sh` 已包含。
+10. **生化危机 BOSS 强化（ResidentEvilBOWs 的 `REZed`，1.2.7 新增）**
+   - 光剑等近战武器一击的基础伤害封顶：暴君为最大生命的 10%，丽莎 8%，黑虎巨蛛 15%，X 先生、G 各形态和追踪者 20%。枪械和爆炸不封顶。该模组在封顶之后还会算弱点武器 ×1.5、近战打头 ×1.25 和韧性，实际最多约为上述数值的 1.9 倍。
+   - 硬直或倒地之后 8 秒内不会再次硬直（爆炸除外），倒地之后 20 秒内不会再次倒地，不能一直压着打。
+   - 只改这几种 BOSS；没有安装该模组时不生效。测试见 `bosstest/`。
 
 ## 构建与校验
 
@@ -97,7 +101,7 @@ Windows 客户端将 `MyZombieTweaks.jar` 放到游戏目录（与 `ProjectZombo
 - `-Dmzt.favCacheMs=0`：关闭配方收藏星标缓存（默认 `500` ms）
 - `-Dmzt.localizeNames=0`：关闭物品名写入时汉化，退回 Lua 周期扫描
 
-启动成功日志应包含 9 条补丁记录（客户端）；服务端加载 `ServerPlayerDB` 时再多 1 条：
+启动成功日志应包含 9 条补丁记录（客户端；装有 Resident Evil BOWs 时，BOSS 类加载后再多 1 条）；服务端加载 `ServerPlayerDB` 时再多 1 条：
 - `[MyZombieTweaks] Patched BodyDamage.UpdateStrength: player carry x12`
 - `[MyZombieTweaks] Patched ItemContainer.getCapacity: player pickups use carry threshold`
 - `[MyZombieTweaks] Patched ItemContainer: weight cache (ttl=300ms, capHooks=2, mutatorHooks=18)`
@@ -107,6 +111,7 @@ Windows 客户端将 `MyZombieTweaks.jar` 放到游戏目录（与 `ProjectZombo
 - `[MyZombieTweaks] Patched ContainerID.findObject: client bag fallback + remote player error suppression`
 - `[MyZombieTweaks] Patched IsoPlayer.checkCanSeeClient(IsoPlayer): null-sprite NPE guard`
 - `[MyZombieTweaks] Patched BaseVehicle: airborne vehicles skip ground collisions and stay drawn`
+- `[MyZombieTweaks] Patched REZed: Resident Evil bosses limit melee hits, flinches and falls`（装有 Resident Evil BOWs 时）
 - `[MyZombieTweaks] Patched ServerPlayerDB.serverUpdateNetworkCharacterInt: skip save when buffer is null (keep previous row)`（仅服务端）
 
 退出时若产生过缓存查询或背包兜底，将输出一行统计 `[MyZombieTweaks] cache stats: ... containerRecovered=N remoteSuppressed=M canSeeSuppressed=K`。

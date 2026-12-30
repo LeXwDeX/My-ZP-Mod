@@ -132,6 +132,31 @@ if [ -x "$JDK/bin/javac" ] && [ -d "$BT" ]; then
   rm -rf "$bt"
 fi
 
+# 5a-1c. Java agent 行为测试：生化危机 BOSS 强化（桩类 + 真 transformer；在服务端再对工坊里真实的 REZed 转换并校验）
+BO="$AGENT_SRC/bosstest"
+if [ -x "$JDK/bin/javac" ] && [ -d "$BO" ]; then
+  bo=$(mktemp -d); bo_real=()
+  bo_p="${PZ_PROD_ROOT:-/DATA/AppData/ProjectZomboid}/server"
+  bo_jar=$(sudo -n find "$bo_p/steamapps/workshop/content/108600/3860548217" -name ResidentEvilBOWs.jar 2>/dev/null | sort -V | tail -1)
+  if [ -n "$bo_jar" ] && sudo -n cat "$bo_p/java/projectzomboid.jar" >"$bo/pz.jar" 2>/dev/null && sudo -n cat "$bo_jar" >"$bo/re.jar" 2>/dev/null; then
+    bo_real=("$bo/pz.jar" "$bo/re.jar")
+  elif [ "$(hostname)" = "cat-server" ]; then
+    bad "在服务端却读不到游戏 jar 或 ResidentEvilBOWs.jar，BOSS 强化没有对真实 REZed 校验"
+  fi
+  if "$JDK/bin/javac" --release 24 -d "$bo/agent" "$AGENT_SRC/MyZombieTweaksRuntime.java" "$AGENT_SRC/MyZombieTweaksAgent.java" 2>"$bo/err" \
+     && find "$BO/stub" -name '*.java' -print0 | xargs -0 "$JDK/bin/javac" --release 24 -d "$bo/stub" 2>>"$bo/err" \
+     && "$JDK/bin/javac" --release 24 -cp "$bo/agent" -d "$bo/test" "$BO/TestBossToughness.java" 2>>"$bo/err"; then
+    if boout=$("$JDK/bin/java" -Xverify:all -cp "$bo/agent:$bo/test" TestBossToughness "$bo/stub" "${bo_real[@]}" 2>&1); then
+      say "Java agent：生化危机 BOSS 强化行为测试通过（真实 REZed：$([ ${#bo_real[@]} -gt 0 ] && echo 已校验 || echo 跳过)）"
+    else
+      bad "生化危机 BOSS 强化行为测试失败：$(printf '%s' "$boout" | grep -m1 -E 'AssertionError|Exception')"
+    fi
+  else
+    bad "生化危机 BOSS 强化测试编译失败：$(tail -3 "$bo/err")"
+  fi
+  rm -rf "$bo"
+fi
+
 # 5a-2. SnowRampAgent 行为测试（桩类 + 真 transformer；能读到正式服游戏 jar 时再对真实 ClimateManager 转换并校验）
 SR="$ROOT/patches/snow-ramp"
 if [ -x "$JDK/bin/javac" ] && [ -d "$SR/test" ]; then
@@ -282,11 +307,12 @@ for spec in 3659676359/MilitaryStorageBackpackCapacity.lua 3659676359/AnruisiChi
   if [ -z "$src" ] && sudo -n test -d "$br_ws/${spec%%/*}" 2>/dev/null; then bad "工坊模组 ${spec%%/*} 里没有 ${spec##*/}（作者改了文件？MZTAnruisiBagRoom 要重新核对）"; fi
   if [ -n "$src" ] && sudo -n cat "$src" >"$BR_DIR/.part" 2>/dev/null; then mv "$BR_DIR/.part" "$BR_DIR/${spec##*/}"; fi
 done
-#   anruisi_flight_ui.lua、anruisi_ceiling.lua 用 AnruisiTown 的 AnruisFlight/*.lua。
+#   anruisi_flight_ui.lua、anruisi_ceiling.lua 用 AnruisiTown 的 AnruisFlight/*.lua；sableluz_force_panel.lua 用光剑模组的原力面板。
 SN_DIR=$(mktemp -d)
-for spec in 3659676359/client/AnruisFlight/FirstFlightGuide.lua 3659676359/client/AnruisFlight/HUD.lua 3659676359/client/AnruisFlight/Flight.lua; do
+for spec in 3659676359/client/AnruisFlight/FirstFlightGuide.lua 3659676359/client/AnruisFlight/HUD.lua 3659676359/client/AnruisFlight/Flight.lua \
+            3854623190/client/SableLuz_FuerzaPanel.lua 3854623190/client/SableLuz_FuerzaBarra.lua; do
   src=$(sudo -n find "$br_ws/${spec%%/*}" -path "*/${spec#*/}" 2>/dev/null | sort -V | tail -1)
-  if [ -z "$src" ] && sudo -n test -d "$br_ws/${spec%%/*}" 2>/dev/null; then bad "工坊模组 ${spec%%/*} 里没有 ${spec#*/}（作者改了文件？MZTAnruisi* 要重新核对）"; fi
+  if [ -z "$src" ] && sudo -n test -d "$br_ws/${spec%%/*}" 2>/dev/null; then bad "工坊模组 ${spec%%/*} 里没有 ${spec#*/}（作者改了文件？MZTAnruisi* / MZTSableLuzWrap 要重新核对）"; fi
   if [ -n "$src" ] && sudo -n cat "$src" >"$SN_DIR/.part" 2>/dev/null; then mv "$SN_DIR/.part" "$SN_DIR/${spec##*/}"; fi
 done
 tpass=0; tfail=0
@@ -294,7 +320,7 @@ for f in "$ROOT"/tests/*.lua; do
   case "$(basename "$f")" in
     world_container_sync.lua) out=$(lua5.1 "$f" "$MOD/common/media/lua" 2>&1) ;;
     anruisi_bag_room.lua) out=$(lua5.1 "$f" "$BR_DIR" 2>&1) ;;   # 分支里 out=$(…) 之后不能再有命令：下面用 $?
-    anruisi_flight_ui.lua|anruisi_ceiling.lua) out=$(lua5.1 "$f" "$SN_DIR" 2>&1) ;;
+    anruisi_flight_ui.lua|anruisi_ceiling.lua|sableluz_force_panel.lua) out=$(lua5.1 "$f" "$SN_DIR" 2>&1) ;;
     *) out=$(lua5.1 "$f" 2>&1) ;;
   esac
   if [ $? -eq 0 ]; then tpass=$((tpass+1)); else tfail=$((tfail+1)); bad "用例失败：$(basename "$f")  $(printf '%s' "$out" | tail -1)"; fi

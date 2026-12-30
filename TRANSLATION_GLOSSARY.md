@@ -129,6 +129,10 @@
 |Blaster rifle / carbine|爆能步枪 / 爆能短步枪|||
 |Purge Trooper / Staff Trooper|清洗士兵 / 持杖士兵|||
 |Locator / Onboard recorder / Comlink|定位器 / 舰载记录仪 / 通讯器|||
+|Communicator (crafted)|通讯模块|||
+|Skates|轮滑鞋|滑轮||
+|The Tide / Feint|尸潮 / 佯攻|潮汐、假动作||
+|One's own Master|师父||称呼自己的老师时不写成大师；等级“绝地大师”不变|
 
 ## 生化危机怪物（Resident Evil BOWs）
 
@@ -148,6 +152,7 @@
 |Drain Deimos|吸血巨蚤|||
 |Pale Head / Crimson Head|苍白僵尸 / 红头僵尸|||
 |Parasite Zombie|寄生僵尸|||
+|Bounty|赏金||击杀怪物得到的商店货币|
 |Spawn chance / Spawn places|刷新几率 / 刷新地点|||
 
 ## 暴乱余波（Aftermath）
