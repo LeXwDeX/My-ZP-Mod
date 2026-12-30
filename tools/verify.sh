@@ -157,6 +157,44 @@ if [ -x "$JDK/bin/javac" ] && [ -d "$BO" ]; then
   rm -rf "$bo"
 fi
 
+# 5a-1d. Java agent 行为测试：安瑞斯军营院子接上市电（桩类 + 真 transformer；能读到游戏 jar 时再校验真实 IsoGridSquare）
+PW="$AGENT_SRC/powertest"
+if [ -x "$JDK/bin/javac" ] && [ -d "$PW" ]; then
+  pw=$(mktemp -d); pw_real=()
+  if sudo -n cat "${PZ_PROD_ROOT:-/DATA/AppData/ProjectZomboid}/server/java/projectzomboid.jar" >"$pw/pz.jar" 2>/dev/null; then
+    pw_real=("$pw/pz.jar")
+  elif [ "$(hostname)" = "cat-server" ]; then
+    bad "在服务端却读不到游戏 jar，院子市电没有对真实 IsoGridSquare 校验"
+  fi
+  if "$JDK/bin/javac" --release 24 -d "$pw/agent" "$AGENT_SRC/MyZombieTweaksRuntime.java" "$AGENT_SRC/MyZombieTweaksAgent.java" 2>"$pw/err" \
+     && find "$PW/stub" -name '*.java' -print0 | xargs -0 "$JDK/bin/javac" --release 24 -d "$pw/stub" 2>>"$pw/err" \
+     && "$JDK/bin/javac" --release 24 -cp "$pw/agent" -d "$pw/test" "$PW/TestMainsYard.java" 2>>"$pw/err"; then
+    if pwout=$("$JDK/bin/java" -Xverify:all -cp "$pw/agent:$pw/test:$pw/stub" TestMainsYard "$pw/stub" "${pw_real[@]}" 2>&1); then
+      say "Java agent：安瑞斯军营院子市电行为测试通过（真实 IsoGridSquare：$([ ${#pw_real[@]} -gt 0 ] && echo 已校验 || echo 跳过)）"
+    else
+      bad "安瑞斯军营院子市电行为测试失败：$(printf '%s' "$pwout" | grep -m1 -E 'AssertionError|Exception')"
+    fi
+  else
+    bad "安瑞斯军营院子市电测试编译失败：$(tail -3 "$pw/err")"
+  fi
+  rm -rf "$pw"
+fi
+
+# 5a-1e. Java agent：保留光剑模组在本机生成的敌人（桩类；能读到游戏 jar 时核对真实方法名）
+KZ="$AGENT_SRC/keeptest"
+if [ -x "$JDK/bin/javac" ] && [ -d "$KZ" ]; then
+  kz=$(mktemp -d); kz_real=()
+  sudo -n cat "${PZ_PROD_ROOT:-/DATA/AppData/ProjectZomboid}/server/java/projectzomboid.jar" >"$kz/pz.jar" 2>/dev/null && kz_real=("$kz/pz.jar")
+  [ ${#kz_real[@]} -eq 0 ] && [ "$(hostname)" = "cat-server" ] && bad "在服务端却读不到游戏 jar，keepZombie 没有核对真实方法名"
+  if find "$KZ/stub" -name '*.java' -print0 | xargs -0 "$JDK/bin/javac" --release 24 -d "$kz/a" "$AGENT_SRC/MyZombieTweaksRuntime.java" "$AGENT_SRC/MyZombieTweaksAgent.java" "$KZ/TestKeepZombie.java" 2>"$kz/err" \
+     && kzout=$("$JDK/bin/java" -cp "$kz/a" TestKeepZombie "${kz_real[@]}" 2>&1); then
+    say "Java agent：保留本机敌人测试通过（真实方法名：$([ ${#kz_real[@]} -gt 0 ] && echo 已核对 || echo 跳过)）"
+  else
+    bad "保留本机敌人测试失败：$(tail -3 "$kz/err"; printf '%s' "${kzout:-}" | grep -m1 -E 'AssertionError|Exception')"
+  fi
+  rm -rf "$kz"
+fi
+
 # 5a-2. SnowRampAgent 行为测试（桩类 + 真 transformer；能读到正式服游戏 jar 时再对真实 ClimateManager 转换并校验）
 SR="$ROOT/patches/snow-ramp"
 if [ -x "$JDK/bin/javac" ] && [ -d "$SR/test" ]; then

@@ -120,6 +120,14 @@ public final class TestMyZombieTweaksAgent {
             zombie.ZomboidFileSystem.instance.init();
             zombie.core.Languages.instance.init();
             zombie.Lua.LuaManager.init();
+            // enemies of the lightsaber mod must be kept even when the names are not localized
+            java.lang.reflect.Field hooks = MyZombieTweaksRuntime.class.getDeclaredField("nameHooksInstalled");
+            hooks.setAccessible(true);
+            hooks.setBoolean(null, false);
+            MyZombieTweaksRuntime.onLuaInit();
+            assertTrue("keepZombie without the name hooks", Boolean.TRUE.equals(lua("return MZTNative.keepZombie ~= nil and MZTNative.poll == nil and MZTNative.keepZombie(nil) == false")));
+            hooks.setBoolean(null, true);
+            MyZombieTweaksRuntime.onLuaInit();
             assertTrue("MZTNative installed", zombie.Lua.LuaManager.env.rawget("MZTNative") != null);
             assertTrue("prepare from Lua", Boolean.TRUE.equals(lua("return MZTNative.prepare()")));
 

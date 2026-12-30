@@ -6,12 +6,17 @@ if isServer() then return end
 
 local HUM = "SableLuzHum"
 
-local function playLocally(class)
+-- positional: FMODSoundEmitter has two playSoundImpl(name, x), and nil picks the one that needs a square and throws. Its
+-- playSoundImpl(name, boolean, object) is the same without that doubt.
+local function playLocally(class, positional)
     local methods = class and __classmetatables[class.class] and __classmetatables[class.class].__index
     local playSound = methods and methods.playSound
     if not (playSound and methods.playSoundImpl) then return end
     methods.playSound = function(self, name, ...)
-        if type(name) == "string" and string.sub(name, 1, #HUM) == HUM then return self:playSoundImpl(name, nil) end
+        if type(name) == "string" and string.sub(name, 1, #HUM) == HUM then
+            if positional then return self:playSoundImpl(name, false, nil) end
+            return self:playSoundImpl(name, nil)
+        end
         return playSound(self, name, ...)
     end
 end
@@ -37,6 +42,6 @@ Events.OnGameStart.Add(function()
     names = { HUM }
     for _, set in ipairs(SableLuz.PERFILES or {}) do names[#names + 1] = HUM .. "_" .. set end
     playLocally(CharacterSoundEmitter)
-    playLocally(FMODSoundEmitter)
+    playLocally(FMODSoundEmitter, true)
     Events.OnTick.Add(look)
 end)

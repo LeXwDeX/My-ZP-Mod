@@ -12,7 +12,12 @@ local index = {
     isPlaying = function(_, n) return playing[n] == true end,
     stopSoundByName = function(_, n) playing[n] = nil end,
 }
-CharacterSoundEmitter, __classmetatables = { class = "C" }, { C = { __index = index } }
+local free = { playSound = index.playSound, playSoundImpl = function(_, n, ...)
+    if select("#", ...) < 2 then error("ambiguous: the real one throws") end
+    return 3
+end }
+CharacterSoundEmitter, FMODSoundEmitter = { class = "C" }, { class = "F" }
+__classmetatables = { C = { __index = index }, F = { __index = free } }
 local emitter = setmetatable({}, { __index = index })
 local lit = { 1, 0, 0 }
 local function load() start, tick = nil, nil; assert(loadfile("mods/MyZombieTweaks/common/media/lua/client/MZTSableLuzHum.lua"))() end
@@ -22,6 +27,7 @@ SableLuz = { PERFILES = { "Clasico", "Rudo" }, players = function() return { { g
 client = false; load(); start(); eq(tick, nil, "nothing in single player"); client = true
 load(); start()
 eq(emitter:playSound("SableLuzHum_Rudo"), 2, "played here"); eq(#sent, 0, "the hum is not sent")
+eq(setmetatable({}, { __index = free }):playSound("SableLuzHum"), 3, "a thrown saber hums"); eq(#sent, 0, "and is not sent")
 eq(emitter:playSound("SableLuzOn"), 1, "other sounds are as before"); eq(#sent, 1, "and sent")
 tick(); eq(playing.SableLuzHum_Rudo, true, "goes on while the blade is lit")
 lit = nil; tick(); eq(playing.SableLuzHum_Rudo, true, "looks twice a second")

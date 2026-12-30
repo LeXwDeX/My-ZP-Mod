@@ -14,6 +14,7 @@ import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.classfile.instruction.InvokeDynamicInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
 import java.lang.constant.ConstantDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.instrument.ClassFileTransformer;
@@ -36,6 +37,7 @@ public final class MyZombieTweaksAgent {
     private static final String LUA_MANAGER = "zombie/Lua/LuaManager";
     private static final String BASE_VEHICLE = "zombie/vehicles/BaseVehicle";
     private static final String COMBAT_MANAGER = "zombie/CombatManager";
+    private static final String GRID_SQUARE = "zombie/iso/IsoGridSquare";
     private static final String RE_CREATURE = "svide/rebows/REZed"; // Workshop 3860548217, loaded by ZombieBuddy
 
     private static final ClassDesc CONTAINER_TYPE = ClassDesc.of("zombie.inventory.ItemContainer");
@@ -115,7 +117,8 @@ public final class MyZombieTweaksAgent {
             String name = loaded.getName().replace('.', '/');
             if (BODY_DAMAGE.equals(name) || CONTAINER.equals(name)
                 || INVENTORY_ITEM.equals(name) || CONTAINER_ID.equals(name) || SERVER_PLAYER_DB.equals(name)
-                || LUA_MANAGER.equals(name) || BASE_VEHICLE.equals(name) || COMBAT_MANAGER.equals(name)) { // PZOServerEngine loads BaseVehicle first
+                || LUA_MANAGER.equals(name) || BASE_VEHICLE.equals(name) || COMBAT_MANAGER.equals(name)
+                || GRID_SQUARE.equals(name)) { // PZOServerEngine loads BaseVehicle first
                 try {
                     instrumentation.retransformClasses(loaded);
                 } catch (Exception | LinkageError error) {
@@ -743,6 +746,33 @@ public final class MyZombieTweaksAgent {
         }
     }
 
+    // haveElectricity() starts with: if (MyZombieTweaksRuntime.mainsYard(x, y, z)) return true;
+    // Lights, fridges, radios and chargers all ask it when the square belongs to no room.
+    private static final class MainsYardTransform implements CodeTransform {
+        private static final ClassDesc SQUARE = ClassDesc.of("zombie.iso.IsoGridSquare");
+        private final int[] matches;
+
+        private MainsYardTransform(int[] matches) {
+            this.matches = matches;
+        }
+
+        @Override
+        public void atStart(CodeBuilder code) {
+            var original = code.newLabel();
+            code.aload(0).getfield(SQUARE, "x", ConstantDescs.CD_int)
+                .aload(0).getfield(SQUARE, "y", ConstantDescs.CD_int)
+                .aload(0).getfield(SQUARE, "z", ConstantDescs.CD_int)
+                .invokestatic(RUNTIME_TYPE, "mainsYard", MethodTypeDesc.ofDescriptor("(III)Z"))
+                .ifeq(original).iconst_1().ireturn().labelBinding(original);
+            matches[0]++;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            code.with(element);
+        }
+    }
+
     private static final class MissingBoneTransform implements CodeTransform {
         private final int[] matches;
 
@@ -819,6 +849,9 @@ public final class MyZombieTweaksAgent {
             }
             if (RE_CREATURE.equals(className)) {
                 return transformBosses(loader, bytes);
+            }
+            if (GRID_SQUARE.equals(className)) {
+                return transformGridSquare(loader, bytes);
             }
             return null;
         }
@@ -924,6 +957,37 @@ public final class MyZombieTweaksAgent {
                 return patched;
             } catch (RuntimeException error) {
                 System.err.println("[MyZombieTweaks] REZed not patched, Resident Evil bosses are not made tougher: " + error);
+                return null;
+            }
+        }
+
+        private byte[] transformGridSquare(ClassLoader loader, byte[] bytes) {
+            try {
+                // IsoGridSquare itself is being loaded right now: read class files for the hierarchy, do not load.
+                ClassFile classFile = loader == null ? ClassFile.of() : ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
+                    ClassHierarchyResolver.ofResourceParsing(loader).orElse(ClassHierarchyResolver.defaultResolver())));
+                ClassModel target = classFile.parse(bytes);
+                long fields = target.fields().stream()
+                    .filter(f -> Set.of("x:I", "y:I", "z:I").contains(f.fieldName().stringValue() + ":" + f.fieldType().stringValue())).count();
+                int[] matches = {0};
+                byte[] patched = classFile.transformClass(target, (builder, element) -> {
+                    if (element instanceof MethodModel method && method.methodName().equalsString("haveElectricity")
+                        && method.methodType().equalsString("()Z")) {
+                        builder.transformMethod(method, MethodTransform.transformingCode(
+                            CodeTransform.ofStateful(() -> new MainsYardTransform(matches))));
+                    } else {
+                        builder.with(element);
+                    }
+                });
+                if (matches[0] != 1 || fields != 3) {
+                    System.err.println("[MyZombieTweaks] Unexpected IsoGridSquare shape: methods=" + matches[0] + " fields=" + fields
+                        + "; the Anruisi base yard stays without mains power");
+                    return null;
+                }
+                System.out.println("[MyZombieTweaks] Patched IsoGridSquare.haveElectricity: mains power in the Anruisi base yard");
+                return patched;
+            } catch (RuntimeException error) {
+                System.err.println("[MyZombieTweaks] Could not patch IsoGridSquare: " + error);
                 return null;
             }
         }

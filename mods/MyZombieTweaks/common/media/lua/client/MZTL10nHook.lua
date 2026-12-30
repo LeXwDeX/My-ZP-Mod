@@ -21,7 +21,7 @@ local SCAN_INTERVAL_MS = 2000
 local NATIVE_SCAN_INTERVAL_MS = 30000
 local DRAIN_BUDGET = 40
 
-local native = type(MZTNative) == "table" and MZTNative or nil
+local native = type(MZTNative) == "table" and MZTNative.poll and MZTNative or nil
 
 -- The agent only acts on a network client; single player keeps the scan.
 local function nativeActive()

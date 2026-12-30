@@ -934,15 +934,60 @@ public final class MyZombieTweaksRuntime {
         return text instanceof String result && hasCjk(result) ? result : null;
     }
 
+    // AnruisiTown (3659676359): the fenced yard around the army base house is on no room list of the map, and the game
+    // gives mains power to rooms only. World squares 12338..12351 x 11652..11668, ground floor. On while the town has power.
+    private static java.util.function.BooleanSupplier mainsOn;
+
+    public static boolean mainsYard(int x, int y, int z) {
+        if (x < 12338 || x > 12351 || y < 11652 || y > 11668 || z != 0) return false;
+        try {
+            if (mainsOn == null) {
+                Class<?> options = Class.forName("zombie.SandboxOptions");
+                Method current = options.getMethod("getInstance"), grid = options.getMethod("doesPowerGridExist");
+                mainsOn = () -> {
+                    try {
+                        return (Boolean) grid.invoke(current.invoke(null));
+                    } catch (ReflectiveOperationException error) {
+                        return false;
+                    }
+                };
+            }
+            return mainsOn.getAsBoolean();
+        } catch (ReflectiveOperationException | LinkageError error) {
+            System.err.println("[MyZombieTweaks] The Anruisi base yard stays without mains power: " + error);
+            mainsOn = () -> false;
+            return false;
+        }
+    }
+
     static String englishName(Object item) throws Throwable {
         Map<String, String> english = enItemNames;
         String fullType = item == null ? null : (String) mhItemFullType.invokeExact(item);
         return english == null || fullType == null ? null : english.get(fullType);
     }
 
+    // A zombie that Lua makes on a multiplayer client has no online id and no owner, so the game deletes it after a few
+    // seconds as one the server forgot. With this computer as its owner it stays, moves and can be hit here. The server and
+    // the other players do not know it. Zombies the server knows (online id set) are never touched.
+    static boolean keepZombie(Object zombie) throws ReflectiveOperationException {
+        Class<?> type = Class.forName("zombie.characters.IsoZombie");
+        if (!type.isInstance(zombie) || !Class.forName("zombie.network.GameClient").getField("client").getBoolean(null)
+            || ((Number) type.getMethod("getOnlineID").invoke(zombie)).intValue() != -1) return false;
+        Class<?> simulator = Class.forName("zombie.popman.NetworkZombieSimulator");
+        simulator.getMethod("becomeLocal", type).invoke(simulator.getMethod("getInstance").invoke(null), zombie);
+        return true;
+    }
+
     // Called at the end of LuaManager.init(): every Lua reset gets a fresh bridge table and forgets cached names,
     // because the active mods and the language may have changed.
     public static void onLuaInit() {
+        Object bridge = null;
+        try {
+            // keepZombie is needed on every computer that plays, whatever happens to the names below
+            if (!Class.forName("zombie.network.GameServer").getField("server").getBoolean(null)) bridge = newBridge();
+        } catch (Throwable error) {
+            System.err.println("[MyZombieTweaks] MZTNative.keepZombie not installed, enemies of the lightsaber mod vanish: " + error);
+        }
         try {
             nameBridgeReady = false;
             NAME_MEMO.clear();
@@ -951,8 +996,7 @@ public final class MyZombieTweaksRuntime {
             enItemNames = null;
             enItemReverse = Map.of();
             enTextReverse = Map.of();
-            if (!NAMES_ENABLED || !nameHooksInstalled
-                || Class.forName("zombie.network.GameServer").getField("server").getBoolean(null)) {
+            if (bridge == null || !NAMES_ENABLED || !nameHooksInstalled) {
                 return;
             }
             MethodHandles.Lookup lookup = MethodHandles.lookup();
@@ -964,23 +1008,28 @@ public final class MyZombieTweaksRuntime {
             mhItemFullType = lookup.unreflect(itemClass.getMethod("getFullType"))
                 .asType(MethodType.methodType(String.class, Object.class));
 
-            Class<?> luaManager = Class.forName("zombie.Lua.LuaManager");
-            Object platform = luaManager.getField("platform").get(null);
-            Object env = luaManager.getField("env").get(null);
-            Class<?> tableType = Class.forName("se.krka.kahlua.vm.KahluaTable");
-            Method rawset = tableType.getMethod("rawset", Object.class, Object.class);
-            Object bridge = Class.forName("se.krka.kahlua.vm.Platform").getMethod("newTable").invoke(platform);
-            for (String name : List.of("prepare", "poll", "remember", "text", "englishName")) {
+            Method rawset = Class.forName("se.krka.kahlua.vm.KahluaTable").getMethod("rawset", Object.class, Object.class);
+            // poll last: the Lua side takes it as the sign that the names are complete
+            for (String name : List.of("prepare", "remember", "text", "englishName", "poll")) {
                 rawset.invoke(bridge, name, luaFunction(name));
             }
-            rawset.invoke(env, "MZTNative", bridge);
             nameBridgeReady = true;
         } catch (Throwable error) {
             System.err.println("[MyZombieTweaks] MZTNative bridge not installed, Lua falls back to scanning: " + error);
         }
     }
 
+    private static Object newBridge() throws Exception {
+        Class<?> luaManager = Class.forName("zombie.Lua.LuaManager");
+        Object bridge = Class.forName("se.krka.kahlua.vm.Platform").getMethod("newTable").invoke(luaManager.getField("platform").get(null));
+        Method rawset = Class.forName("se.krka.kahlua.vm.KahluaTable").getMethod("rawset", Object.class, Object.class);
+        rawset.invoke(bridge, "keepZombie", luaFunction("keepZombie"));
+        rawset.invoke(luaManager.getField("env").get(null), "MZTNative", bridge);
+        return bridge;
+    }
+
     // prepare() -> true; poll() -> item, rawName | nil; remember(item, rawName, text | nil)
+    // keepZombie(zombie) -> true when it now lives on this computer
     // text(english, itemsOnly) -> client text | nil; englishName(item) -> English default name of its type | nil
     private static Object luaFunction(String name) throws Exception {
         Class<?> functionType = Class.forName("se.krka.kahlua.vm.JavaFunction");
@@ -1004,6 +1053,9 @@ public final class MyZombieTweaksRuntime {
                 }
                 if (name.equals("prepare")) {
                     return (Integer) push.invoke(frame, (Object) prepareEnglishNames());
+                }
+                if (name.equals("keepZombie")) {
+                    return (Integer) push.invoke(frame, (Object) (count >= 1 && keepZombie(get.invoke(frame, 0))));
                 }
                 if (name.equals("text") || name.equals("englishName")) {
                     Object first = count >= 1 ? get.invoke(frame, 0) : null;
