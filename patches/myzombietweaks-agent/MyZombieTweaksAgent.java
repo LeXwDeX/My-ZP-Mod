@@ -38,6 +38,7 @@ public final class MyZombieTweaksAgent {
     private static final String BASE_VEHICLE = "zombie/vehicles/BaseVehicle";
     private static final String COMBAT_MANAGER = "zombie/CombatManager";
     private static final String GRID_SQUARE = "zombie/iso/IsoGridSquare";
+    private static final String MAP_LOADER = "zombie/iso/IsoMetaGrid$MetaGridLoaderThread";
     private static final String RE_CREATURE = "svide/rebows/REZed"; // Workshop 3860548217, loaded by ZombieBuddy
 
     private static final ClassDesc CONTAINER_TYPE = ClassDesc.of("zombie.inventory.ItemContainer");
@@ -118,7 +119,7 @@ public final class MyZombieTweaksAgent {
             if (BODY_DAMAGE.equals(name) || CONTAINER.equals(name)
                 || INVENTORY_ITEM.equals(name) || CONTAINER_ID.equals(name) || SERVER_PLAYER_DB.equals(name)
                 || LUA_MANAGER.equals(name) || BASE_VEHICLE.equals(name) || COMBAT_MANAGER.equals(name)
-                || GRID_SQUARE.equals(name)) { // PZOServerEngine loads BaseVehicle first
+                || GRID_SQUARE.equals(name) || MAP_LOADER.equals(name)) { // PZOServerEngine loads BaseVehicle first
                 try {
                     instrumentation.retransformClasses(loaded);
                 } catch (Exception | LinkageError error) {
@@ -773,6 +774,24 @@ public final class MyZombieTweaksAgent {
         }
     }
 
+    // loadCell(MapFiles,int,int): MyZombieTweaksRuntime.alignRoom(room) right before room.CalculateBounds()
+    private static final class RoomAlignTransform implements CodeTransform {
+        private final int[] matches;
+
+        private RoomAlignTransform(int[] matches) {
+            this.matches = matches;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            if (element instanceof Instruction instruction && invokes(instruction, "zombie/iso/RoomDef", "CalculateBounds", "()V")) {
+                code.dup().invokestatic(RUNTIME_TYPE, "alignRoom", INVALIDATE_DESC);
+                matches[0]++;
+            }
+            code.with(element);
+        }
+    }
+
     private static final class MissingBoneTransform implements CodeTransform {
         private final int[] matches;
 
@@ -819,6 +838,9 @@ public final class MyZombieTweaksAgent {
                                 Class<?> redefined, ProtectionDomain domain, byte[] bytes) {
             if (BODY_DAMAGE.equals(className)) {
                 return transformBodyDamage(loader, bytes);
+            }
+            if (MAP_LOADER.equals(className)) {
+                return transformMapLoader(loader, bytes);
             }
             if (CONTAINER.equals(className)) {
                 return transformContainer(loader, bytes);
@@ -988,6 +1010,34 @@ public final class MyZombieTweaksAgent {
                 return patched;
             } catch (RuntimeException error) {
                 System.err.println("[MyZombieTweaks] Could not patch IsoGridSquare: " + error);
+                return null;
+            }
+        }
+
+        private byte[] transformMapLoader(ClassLoader loader, byte[] bytes) {
+            try {
+                ClassFile classFile = loader == null ? ClassFile.of() : ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
+                    ClassHierarchyResolver.ofResourceParsing(loader).orElse(ClassHierarchyResolver.defaultResolver())));
+                ClassModel target = classFile.parse(bytes);
+                int[] matches = {0};
+                byte[] patched = classFile.transformClass(target, (builder, element) -> {
+                    if (element instanceof MethodModel method && method.methodName().equalsString("loadCell")
+                        && method.methodType().equalsString("(Lzombie/iso/MapFiles;II)V")) {
+                        builder.transformMethod(method, MethodTransform.transformingCode(
+                            CodeTransform.ofStateful(() -> new RoomAlignTransform(matches))));
+                    } else {
+                        builder.with(element);
+                    }
+                });
+                if (matches[0] != 1) {
+                    System.err.println("[MyZombieTweaks] Unexpected map loader shape: " + matches[0]
+                        + " room bounds; the rooms of the Anruisi base stay as on the map");
+                    return null;
+                }
+                System.out.println("[MyZombieTweaks] Patched the map loader: rooms of the Anruisi base follow the saved house");
+                return patched;
+            } catch (RuntimeException error) {
+                System.err.println("[MyZombieTweaks] Could not patch the map loader: " + error);
                 return null;
             }
         }

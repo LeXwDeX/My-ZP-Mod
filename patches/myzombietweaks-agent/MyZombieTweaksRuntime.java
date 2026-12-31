@@ -948,6 +948,8 @@ public final class MyZombieTweaksRuntime {
                     try {
                         return (Boolean) grid.invoke(current.invoke(null));
                     } catch (ReflectiveOperationException error) {
+                        System.err.println("[MyZombieTweaks] The Anruisi base yard lost its mains power: " + error);
+                        mainsOn = () -> false;
                         return false;
                     }
                 };
@@ -957,6 +959,50 @@ public final class MyZombieTweaksRuntime {
             System.err.println("[MyZombieTweaks] The Anruisi base yard stays without mains power: " + error);
             mainsOn = () -> false;
             return false;
+        }
+    }
+
+    // AnruisiTown moved the army base house 3 squares south on its map, but the house in our saved world stands where it was
+    // built. The game reads the rooms from the map, so the northern rooms of the saved house were no rooms at all: no light
+    // switch worked there. These are the rooms of that house on the map ("level:x,y,w,h;..."); exactly these are moved back.
+    // A room the author changes again is left as it is on the map. Remove this when the world is reset.
+    private static final int BASE_SHIFT = -3;
+    private static final java.util.Set<String> BASE_ROOMS = java.util.Set.of(
+        "-1:12349,11663,2,2;12348,11665,3,2;", "-1:12343,11665,2,2;", "-1:12338,11665,4,2;", "-1:12338,11667,2,2;",
+        "-1:12340,11667,2,2;", "-1:12338,11662,1,1;", "-1:12339,11662,1,1;", "-1:12338,11663,1,1;", "-1:12339,11663,1,1;",
+        "-1:12338,11664,1,1;", "-1:12339,11664,1,1;", "-1:12338,11655,11,7;12340,11662,9,3;",
+        "0:12338,11658,8,4;", "0:12348,11658,3,4;", "0:12346,11659,2,2;", "0:12338,11662,1,1;", "0:12339,11662,1,1;",
+        "0:12338,11663,1,1;", "0:12339,11663,1,1;", "0:12338,11664,1,1;", "0:12339,11664,1,1;",
+        "0:12343,11655,5,3;12346,11658,2,1;", "0:12346,11661,2,1;12340,11662,8,3;", "0:12338,11655,5,3;");
+    private static final java.util.concurrent.atomic.AtomicInteger baseRoomsMoved = new java.util.concurrent.atomic.AtomicInteger();
+    private static volatile boolean baseRoomsOff = "0".equals(System.getProperty("mzt.baseRooms"));
+
+    // Called for every room while the map loads (several loader threads), before its bounds and ids are computed.
+    public static void alignRoom(Object room) {
+        if (baseRoomsOff) return;
+        try {
+            Class<?> type = room.getClass();
+            java.util.List<?> rects = (java.util.List<?>) type.getField("rects").get(room);
+            if (rects.isEmpty()) return;
+            Class<?> rectType = rects.get(0).getClass();
+            java.lang.reflect.Field x = rectType.getField("x"), y = rectType.getField("y");
+            int firstX = x.getInt(rects.get(0)), firstY = y.getInt(rects.get(0));
+            if (firstX < 12338 || firstX > 12351 || firstY < 11655 || firstY > 11668) return;
+            StringBuilder key = new StringBuilder().append(type.getField("level").getInt(room)).append(':');
+            for (Object rect : rects) {
+                key.append(x.getInt(rect)).append(',').append(y.getInt(rect)).append(',').append(rectType.getField("w").getInt(rect))
+                    .append(',').append(rectType.getField("h").getInt(rect)).append(';');
+            }
+            if (!BASE_ROOMS.contains(key.toString())) return;
+            for (Object rect : rects) y.setInt(rect, y.getInt(rect) + BASE_SHIFT);
+            // people live there: never fill it with zombies again as a house nobody has entered
+            type.getField("explored").setBoolean(room, true);
+            type.getField("doneSpawn").setBoolean(room, true);
+            if (baseRoomsMoved.incrementAndGet() % BASE_ROOMS.size() == 0)
+                System.out.println("[MyZombieTweaks] Anruisi base: " + BASE_ROOMS.size() + " rooms match the saved house again");
+        } catch (ReflectiveOperationException | RuntimeException error) {
+            baseRoomsOff = true;
+            System.err.println("[MyZombieTweaks] The rooms of the Anruisi base stay as on the map: " + error);
         }
     }
 

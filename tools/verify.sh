@@ -180,6 +180,31 @@ if [ -x "$JDK/bin/javac" ] && [ -d "$PW" ]; then
   rm -rf "$pw"
 fi
 
+# 5a-1d2. Java agent 行为测试：安瑞斯军营的房间对回存档里的房子（桩类；在服务端再校验真实类，并核对当前工坊地图的 24 个房间）
+RT="$AGENT_SRC/roomtest"
+if [ -x "$JDK/bin/javac" ] && [ -d "$RT" ]; then
+  rt=$(mktemp -d); rt_real=()
+  rt_p="${PZ_PROD_ROOT:-/DATA/AppData/ProjectZomboid}/server"
+  if sudo -n cat "$rt_p/java/projectzomboid.jar" >"$rt/pz.jar" 2>/dev/null \
+     && sudo -n cat "$rt_p/steamapps/workshop/content/108600/3659676359/mods/AnruisiTown/common/media/maps/AnruisiTown/48_45.lotheader" >"$rt/map" 2>/dev/null; then
+    rt_real=("$rt/pz.jar" "$rt/map")
+  elif [ "$(hostname)" = "cat-server" ]; then
+    bad "在服务端却读不到游戏 jar 或安瑞斯地图，军营房间没有对真实文件核对"
+  fi
+  if "$JDK/bin/javac" --release 24 -d "$rt/agent" "$AGENT_SRC/MyZombieTweaksRuntime.java" "$AGENT_SRC/MyZombieTweaksAgent.java" 2>"$rt/err" \
+     && find "$RT/stub" -name '*.java' -print0 | xargs -0 "$JDK/bin/javac" --release 24 -d "$rt/stub" 2>>"$rt/err" \
+     && "$JDK/bin/javac" --release 24 -cp "$rt/agent:$rt/stub" -d "$rt/test" "$RT/TestBaseRooms.java" 2>>"$rt/err"; then
+    if rtout=$("$JDK/bin/java" -Xverify:all -cp "$rt/agent:$rt/test:$rt/stub" TestBaseRooms "$rt/stub" "${rt_real[@]}" 2>&1); then
+      say "Java agent：安瑞斯军营房间测试通过（真实类和当前地图：$([ ${#rt_real[@]} -gt 0 ] && echo 已核对 || echo 跳过)）"
+    else
+      bad "安瑞斯军营房间测试失败（地图又改了就更新 BASE_ROOMS）：$(printf '%s' "$rtout" | grep -m1 -E 'AssertionError|Exception')"
+    fi
+  else
+    bad "安瑞斯军营房间测试编译失败：$(tail -3 "$rt/err")"
+  fi
+  rm -rf "$rt"
+fi
+
 # 5a-1e. Java agent：保留光剑模组在本机生成的敌人（桩类；能读到游戏 jar 时核对真实方法名）
 KZ="$AGENT_SRC/keeptest"
 if [ -x "$JDK/bin/javac" ] && [ -d "$KZ" ]; then

@@ -1,0 +1,488 @@
+module Base
+{
+    /* The vanilla recipe takes the first volume 1, 2, ... it finds, of any skill, and is hidden when they do not match. */
+    craftRecipe PackSetOfBooks
+    {
+        enabled = false,
+    }
+
+    craftRecipe MZTPackBooksAiming
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookAiming1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookAiming2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookAiming3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookAiming4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookAiming5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookAimingSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksHusbandry
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookHusbandry1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookHusbandry2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookHusbandry3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookHusbandry4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookHusbandry5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookHusbandrySet,
+        }
+    }
+
+    craftRecipe MZTPackBooksButchering
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookButchering1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookButchering2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookButchering3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookButchering4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookButchering5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookButcheringSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksCarpentry
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookCarpentry1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookCarpentry2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookCarpentry3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookCarpentry4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookCarpentry5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookCarpentrySet,
+        }
+    }
+
+    craftRecipe MZTPackBooksCarving
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookCarving1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookCarving2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookCarving3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookCarving4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookCarving5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookCarvingSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksCooking
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookCooking1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookCooking2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookCooking3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookCooking4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookCooking5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookCookingSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksElectrician
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookElectrician1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookElectrician2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookElectrician3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookElectrician4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookElectrician5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookElectricianSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksFarming
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookFarming1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFarming2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFarming3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFarming4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFarming5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookFarmingSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksFirstAid
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookFirstAid1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFirstAid2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFirstAid3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFirstAid4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFirstAid5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookFirstAidSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksFishing
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookFishing1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFishing2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFishing3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFishing4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFishing5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookFishingSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksForaging
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookForaging1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookForaging2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookForaging3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookForaging4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookForaging5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookForagingSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksGlassmaking
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookGlassmaking1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookGlassmaking2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookGlassmaking3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookGlassmaking4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookGlassmaking5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookGlassmakingSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksFlintKnapping
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookFlintKnapping1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFlintKnapping2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFlintKnapping3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFlintKnapping4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookFlintKnapping5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookFlintKnappingSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksLongBlade
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookLongBlade1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookLongBlade2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookLongBlade3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookLongBlade4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookLongBlade5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookLongBladeSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksMasonry
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookMasonry1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMasonry2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMasonry3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMasonry4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMasonry5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookMasonrySet,
+        }
+    }
+
+    craftRecipe MZTPackBooksMechanics
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookMechanic1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMechanic2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMechanic3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMechanic4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMechanic5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookMechanicsSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksMaintenance
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookMaintenance1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMaintenance2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMaintenance3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMaintenance4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMaintenance5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookMaintenanceSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksBlacksmith
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookBlacksmith1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookBlacksmith2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookBlacksmith3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookBlacksmith4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookBlacksmith5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookBlacksmithSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksMetalWelding
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookMetalWelding1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMetalWelding2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMetalWelding3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMetalWelding4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookMetalWelding5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookMetalWeldingSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksPottery
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookPottery1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookPottery2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookPottery3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookPottery4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookPottery5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookPotterySet,
+        }
+    }
+
+    craftRecipe MZTPackBooksReloading
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookReloading1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookReloading2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookReloading3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookReloading4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookReloading5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookReloadingSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksTailoring
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookTailoring1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookTailoring2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookTailoring3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookTailoring4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookTailoring5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookTailoringSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksTracking
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookTracking1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookTracking2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookTracking3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookTracking4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookTracking5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookTrackingSet,
+        }
+    }
+
+    craftRecipe MZTPackBooksTrapping
+    {
+        timedAction = PackingBox,
+        time = 80,
+        Tags = InHandCraft;Packing;CanBeDoneInDark,
+        category = Packing,
+        inputs
+        {
+            item 1 [Base.BookTrapping1] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookTrapping2] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookTrapping3] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookTrapping4] flags[AllowFavorite;InheritFavorite],
+            item 1 [Base.BookTrapping5] flags[AllowFavorite;InheritFavorite],
+        }
+        outputs
+        {
+            item 1 Base.BookTrappingSet,
+        }
+    }
+}
