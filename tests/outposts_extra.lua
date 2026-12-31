@@ -30,6 +30,21 @@ for _, e in ipairs(M.LIST) do
         eq(named(p[1]), true); eq((p[2] - e.x) ^ 2 + (p[3] - e.y) ^ 2 >= 1600, true)
     end
 end
+-- the bunker: every infected location beyond its gate in the east; a save's infections in the west and north end, once
+local bunker = all[2]
+for _, p in ipairs(bunker.infestationPoints) do eq(p.x > bunker.gate[1], true) end
+eq(#bunker.infestationLayout.points, #bunker.infestationPoints)
+local DO = os.getenv("DYNAMIC_OUTPOSTS_LUA")       -- the mod's own migration, when it is at hand
+if DO then
+    dofile(DO .. "/shared/ClaimableOutposts_LocationMigration.lua")
+    local st = { infestations = { [1] = true, ["1"] = true, [2] = false, [3] = true, ["3"] = true, [4] = true, ["4"] = true }, infestationSpawned = { [1] = true, [3] = true }, threatLevel = 3, crate = "c", active = true }
+    eq(ClaimableOutposts.ApplyLocationLayoutMigration(bunker, st), true)
+    eq(st.infestations[1], true); eq(st.infestationSpawned[1], true); eq(st.infestations[2], false); eq(st.infestations[3], false); eq(st.infestations["4"], false)
+    eq(st.threatLevel, 1); eq(st.crate, "c"); eq(st.active, true)
+    st.infestations[3] = true; eq(ClaimableOutposts.ApplyLocationLayoutMigration(bunker, st), false); eq(st.infestations[3], true)
+else
+    print("skipped: the save's conversion (set DYNAMIC_OUTPOSTS_LUA)")
+end
 mods.AnruisiTown = false; load(); eq(#ClaimableOutposts.Config.AllOutposts, 1)      -- no map, no outpost
 
 -- bosses
