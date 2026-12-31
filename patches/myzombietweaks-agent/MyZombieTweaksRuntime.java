@@ -87,7 +87,7 @@ public final class MyZombieTweaksRuntime {
             long skipped = CHARACTER_SAVE_SKIPPED.get();
             long named = NAMES_LOCALIZED.get(), queued = NAMES_QUEUED.get();
             if (ch + cm + kh + km + fh + fm + rec + sup + seen + skipped + named + queued > 0L) {
-                System.out.println("[MyZombieTweaks] cache stats: contents=" + ch + "/" + (ch + cm)
+                say("[MyZombieTweaks] cache stats: contents=" + ch + "/" + (ch + cm)
                     + " capacity=" + kh + "/" + (kh + km)
                     + " favRecipe=" + fh + "/" + (fh + fm)
                     + " invalidations=" + INVALIDATIONS.get()
@@ -194,7 +194,7 @@ public final class MyZombieTweaksRuntime {
 
     public static void noteCanSeeFailure(Throwable error) {
         if (CAN_SEE_SUPPRESSED.incrementAndGet() == 1L) {
-            System.out.println("[MyZombieTweaks] IsoPlayer.checkCanSeeClient hit a NullPointerException (null sprite on a square in line of sight); treating as visible: " + error);
+            say("[MyZombieTweaks] IsoPlayer.checkCanSeeClient hit a NullPointerException (null sprite on a square in line of sight); treating as visible: " + error);
         }
     }
 
@@ -203,7 +203,7 @@ public final class MyZombieTweaksRuntime {
     public static void noteSkippedCharacterSave(String username, String playerName) {
         try {
             long total = CHARACTER_SAVE_SKIPPED.incrementAndGet();
-            System.err.println("[MyZombieTweaks] character save skipped, serialized data missing (buffer == null); "
+            warn("[MyZombieTweaks] character save skipped, serialized data missing (buffer == null); "
                 + "previous DB row kept for username=" + username + " player=" + playerName + " (skipped so far: " + total + ")");
         } catch (Throwable ignored) {
         }
@@ -912,7 +912,7 @@ public final class MyZombieTweaksRuntime {
         enItemReverse = items;
         enTextReverse = texts;
         enItemNames = names;
-        System.out.println("[MyZombieTweaks] English item names: " + names.size() + " (+" + texts.size() + " texts) loaded in "
+        say("[MyZombieTweaks] English item names: " + names.size() + " (+" + texts.size() + " texts) loaded in "
             + (System.nanoTime() - start) / 1_000_000L + " ms" + (problem == null ? "" : " (incomplete: " + problem + ")"));
         return true;
     }
@@ -948,7 +948,7 @@ public final class MyZombieTweaksRuntime {
                     try {
                         return (Boolean) grid.invoke(current.invoke(null));
                     } catch (ReflectiveOperationException error) {
-                        System.err.println("[MyZombieTweaks] The Anruisi base yard lost its mains power: " + error);
+                        warn("[MyZombieTweaks] The Anruisi base yard lost its mains power: " + error);
                         mainsOn = () -> false;
                         return false;
                     }
@@ -956,7 +956,7 @@ public final class MyZombieTweaksRuntime {
             }
             return mainsOn.getAsBoolean();
         } catch (ReflectiveOperationException | LinkageError error) {
-            System.err.println("[MyZombieTweaks] The Anruisi base yard stays without mains power: " + error);
+            warn("[MyZombieTweaks] The Anruisi base yard stays without mains power: " + error);
             mainsOn = () -> false;
             return false;
         }
@@ -999,10 +999,10 @@ public final class MyZombieTweaksRuntime {
             type.getField("explored").setBoolean(room, true);
             type.getField("doneSpawn").setBoolean(room, true);
             if (baseRoomsMoved.incrementAndGet() % BASE_ROOMS.size() == 0)
-                System.out.println("[MyZombieTweaks] Anruisi base: " + BASE_ROOMS.size() + " rooms match the saved house again");
+                say("[MyZombieTweaks] Anruisi base: " + BASE_ROOMS.size() + " rooms match the saved house again");
         } catch (ReflectiveOperationException | RuntimeException error) {
             baseRoomsOff = true;
-            System.err.println("[MyZombieTweaks] The rooms of the Anruisi base stay as on the map: " + error);
+            warn("[MyZombieTweaks] The rooms of the Anruisi base stay as on the map: " + error);
         }
     }
 
@@ -1024,15 +1024,40 @@ public final class MyZombieTweaksRuntime {
         return true;
     }
 
+    // The game's log cannot be written while some of its own classes are still loading: println then throws. Inside a class
+    // transformer that would silently undo the patch, so such lines are kept and written when Lua starts.
+    private static final java.util.Queue<String> LATE_LOG = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    static void say(String text) {
+        write(System.out, text);
+    }
+
+    static void warn(String text) {
+        write(System.err, text);
+    }
+
+    private static void write(java.io.PrintStream log, String text) {
+        try {
+            log.println(text);
+        } catch (Throwable notReady) {
+            LATE_LOG.add(text);
+        }
+    }
+
+    private static void writeLateLog() {
+        for (int n = LATE_LOG.size(); n > 0; n--) say(LATE_LOG.poll() + " (logged late)");
+    }
+
     // Called at the end of LuaManager.init(): every Lua reset gets a fresh bridge table and forgets cached names,
     // because the active mods and the language may have changed.
     public static void onLuaInit() {
+        writeLateLog();
         Object bridge = null;
         try {
             // keepZombie is needed on every computer that plays, whatever happens to the names below
             if (!Class.forName("zombie.network.GameServer").getField("server").getBoolean(null)) bridge = newBridge();
         } catch (Throwable error) {
-            System.err.println("[MyZombieTweaks] MZTNative.keepZombie not installed, enemies of the lightsaber mod vanish: " + error);
+            warn("[MyZombieTweaks] MZTNative.keepZombie not installed, enemies of the lightsaber mod vanish: " + error);
         }
         try {
             nameBridgeReady = false;
@@ -1061,7 +1086,7 @@ public final class MyZombieTweaksRuntime {
             }
             nameBridgeReady = true;
         } catch (Throwable error) {
-            System.err.println("[MyZombieTweaks] MZTNative bridge not installed, Lua falls back to scanning: " + error);
+            warn("[MyZombieTweaks] MZTNative bridge not installed, Lua falls back to scanning: " + error);
         }
     }
 
@@ -1114,7 +1139,7 @@ public final class MyZombieTweaksRuntime {
                     rememberName(get.invoke(frame, 0), raw, count >= 3 && get.invoke(frame, 2) instanceof String text ? text : null);
                 }
             } catch (Throwable error) {
-                System.err.println("[MyZombieTweaks] MZTNative." + name + " failed: " + error);
+                warn("[MyZombieTweaks] MZTNative." + name + " failed: " + error);
             }
             return 0;
         });

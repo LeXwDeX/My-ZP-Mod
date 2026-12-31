@@ -14,7 +14,7 @@ import zombie.iso.MapFiles;
 import zombie.iso.RoomDef;
 
 /**
- * The rooms of the Anruisi army base follow the house in the saved world (jar 1.2.9).
+ * The rooms of the Anruisi army base follow the house in the saved world (jar 1.2.9, on the clients since 1.2.10).
  * Usage: java -cp AGENT:TEST:STUBS TestBaseRooms STUB_DIR [GAME_JAR [48_45.lotheader]] - with them the real class and map are checked.
  */
 public final class TestBaseRooms {
@@ -86,6 +86,34 @@ public final class TestBaseRooms {
         check("both parts", two.rects.get(0).y == 11652 && two.rects.get(1).y == 11655);
         check("counts as entered", north.explored && north.doneSpawn);
         check("others stay", changed.y == 11655 && other.y == 11655 && far.y == 5 && none.y == 11652 && !far.explored && !changed.explored);
+        java.io.PrintStream out = System.out, err = System.err;
+        java.io.PrintStream closed = new java.io.PrintStream(java.io.OutputStream.nullOutputStream()) {
+            @Override public void println(String text) { throw new NoClassDefFoundError("the game's log is not ready"); }
+        };
+        byte[] quiet;
+        MapFiles silent = new MapFiles();
+        for (int i = 0; i < 24; i++) silent.rooms.add(room(0, 12338, 11655, 5, 3));
+        System.setOut(closed);
+        System.setErr(closed);
+        try {
+            quiet = transform(app, Files.readAllBytes(Path.of(args[0]).resolve(NAME + ".class")));
+            load.invoke(thread, silent, 48, 45);
+        } finally {
+            System.setOut(out);
+            System.setErr(err);
+        }
+        check("patched although the log cannot be written yet", quiet != null);
+        check("rooms move although the log cannot be written yet", silent.rooms.stream().allMatch(r -> r.y == 11652));
+        java.io.ByteArrayOutputStream late = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(late, true));
+        try {
+            Method flush = Class.forName("MyZombieTweaksRuntime").getDeclaredMethod("writeLateLog");
+            flush.setAccessible(true);
+            flush.invoke(null);
+        } finally {
+            System.setOut(out);
+        }
+        check("the lines are written later", late.toString().contains("Patched the map loader") && late.toString().contains("24 rooms match"));
         check("unknown shape is left alone", transform(app, ClassFile.of().build(ClassDesc.of("zombie.iso.X"), b -> { })) == null);
         check("garbage is left alone", transform(app, new byte[] {1, 2, 3}) == null);
 

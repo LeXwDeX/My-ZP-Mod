@@ -123,7 +123,7 @@ public final class MyZombieTweaksAgent {
                 try {
                     instrumentation.retransformClasses(loaded);
                 } catch (Exception | LinkageError error) {
-                    System.err.println("[MyZombieTweaks] Could not retransform " + name + ": " + error);
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Could not retransform " + name + ": " + error);
                 }
             }
         }
@@ -903,13 +903,13 @@ public final class MyZombieTweaksAgent {
                     }
                 });
                 if (matches[0] != AIRBORNE_METHODS.size() || fields != AIRBORNE_FIELDS.size()) {
-                    System.err.println("[MyZombieTweaks] Unexpected BaseVehicle shape: methods=" + matches[0] + " fields=" + fields + "; not patched");
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Unexpected BaseVehicle shape: methods=" + matches[0] + " fields=" + fields + "; not patched");
                     return null;
                 }
-                System.out.println("[MyZombieTweaks] Patched BaseVehicle: airborne vehicles skip ground collisions and stay drawn");
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched BaseVehicle: airborne vehicles skip ground collisions and stay drawn");
                 return patched;
             } catch (RuntimeException error) {
-                System.err.println("[MyZombieTweaks] Could not patch BaseVehicle: " + error);
+                MyZombieTweaksRuntime.warn("[MyZombieTweaks] Could not patch BaseVehicle: " + error);
                 return null;
             }
         }
@@ -935,17 +935,17 @@ public final class MyZombieTweaksAgent {
                     }
                 });
                 if (matches[0] != 1) {
-                    System.err.println("[MyZombieTweaks] Expected 1 match in ServerPlayerDB.serverUpdateNetworkCharacterInt(NetworkCharacterData), found " + matches[0]);
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Expected 1 match in ServerPlayerDB.serverUpdateNetworkCharacterInt(NetworkCharacterData), found " + matches[0]);
                     return null;
                 }
                 if (bufferReads[0] < 1) {
-                    System.err.println("[MyZombieTweaks] ServerPlayerDB.serverUpdateNetworkCharacterInt no longer reads NetworkCharacterData.buffer; not patched");
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] ServerPlayerDB.serverUpdateNetworkCharacterInt no longer reads NetworkCharacterData.buffer; not patched");
                     return null;
                 }
-                System.out.println("[MyZombieTweaks] Patched ServerPlayerDB.serverUpdateNetworkCharacterInt: skip save when buffer is null (keep previous row)");
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched ServerPlayerDB.serverUpdateNetworkCharacterInt: skip save when buffer is null (keep previous row)");
                 return patched;
             } catch (RuntimeException error) {
-                System.err.println("[MyZombieTweaks] Could not patch ServerPlayerDB: " + error);
+                MyZombieTweaksRuntime.warn("[MyZombieTweaks] Could not patch ServerPlayerDB: " + error);
                 return null;
             }
         }
@@ -971,14 +971,14 @@ public final class MyZombieTweaksAgent {
                     }
                 });
                 if (matches[0] != 2 || matches[1] < 1 || matches[2] != 2 || matches[3] != 1 || matches[4] != 1) {
-                    System.err.println("[MyZombieTweaks] Unexpected REZed shape: " + java.util.Arrays.toString(matches)
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Unexpected REZed shape: " + java.util.Arrays.toString(matches)
                         + "; Resident Evil bosses are not made tougher");
                     return null;
                 }
-                System.out.println("[MyZombieTweaks] Patched REZed: Resident Evil bosses limit melee hits, flinches and falls");
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched REZed: Resident Evil bosses limit melee hits, flinches and falls");
                 return patched;
             } catch (RuntimeException error) {
-                System.err.println("[MyZombieTweaks] REZed not patched, Resident Evil bosses are not made tougher: " + error);
+                MyZombieTweaksRuntime.warn("[MyZombieTweaks] REZed not patched, Resident Evil bosses are not made tougher: " + error);
                 return null;
             }
         }
@@ -1002,14 +1002,14 @@ public final class MyZombieTweaksAgent {
                     }
                 });
                 if (matches[0] != 1 || fields != 3) {
-                    System.err.println("[MyZombieTweaks] Unexpected IsoGridSquare shape: methods=" + matches[0] + " fields=" + fields
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Unexpected IsoGridSquare shape: methods=" + matches[0] + " fields=" + fields
                         + "; the Anruisi base yard stays without mains power");
                     return null;
                 }
-                System.out.println("[MyZombieTweaks] Patched IsoGridSquare.haveElectricity: mains power in the Anruisi base yard");
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched IsoGridSquare.haveElectricity: mains power in the Anruisi base yard");
                 return patched;
             } catch (RuntimeException error) {
-                System.err.println("[MyZombieTweaks] Could not patch IsoGridSquare: " + error);
+                MyZombieTweaksRuntime.warn("[MyZombieTweaks] Could not patch IsoGridSquare: " + error);
                 return null;
             }
         }
@@ -1030,14 +1030,14 @@ public final class MyZombieTweaksAgent {
                     }
                 });
                 if (matches[0] != 1) {
-                    System.err.println("[MyZombieTweaks] Unexpected map loader shape: " + matches[0]
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Unexpected map loader shape: " + matches[0]
                         + " room bounds; the rooms of the Anruisi base stay as on the map");
                     return null;
                 }
-                System.out.println("[MyZombieTweaks] Patched the map loader: rooms of the Anruisi base follow the saved house");
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched the map loader: rooms of the Anruisi base follow the saved house");
                 return patched;
             } catch (RuntimeException error) {
-                System.err.println("[MyZombieTweaks] Could not patch the map loader: " + error);
+                MyZombieTweaksRuntime.warn("[MyZombieTweaks] Could not patch the map loader: " + error);
                 return null;
             }
         }
@@ -1058,13 +1058,13 @@ public final class MyZombieTweaksAgent {
                     }
                 });
                 if (matches[0] != 1) {
-                    System.err.println("[MyZombieTweaks] Expected 1 match in CombatManager.DoSwingCollisionBoneCheck, found " + matches[0]);
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Expected 1 match in CombatManager.DoSwingCollisionBoneCheck, found " + matches[0]);
                     return null;
                 }
-                System.out.println("[MyZombieTweaks] Patched CombatManager.DoSwingCollisionBoneCheck: missing bone guard");
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched CombatManager.DoSwingCollisionBoneCheck: missing bone guard");
                 return patched;
             } catch (RuntimeException error) {
-                System.err.println("[MyZombieTweaks] Could not patch CombatManager: " + error);
+                MyZombieTweaksRuntime.warn("[MyZombieTweaks] Could not patch CombatManager: " + error);
                 return null;
             }
         }
@@ -1085,13 +1085,13 @@ public final class MyZombieTweaksAgent {
                     }
                 });
                 if (matches[0] != 1) {
-                    System.err.println("[MyZombieTweaks] Expected 1 match in IsoPlayer.checkCanSeeClient(IsoPlayer), found " + matches[0]);
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Expected 1 match in IsoPlayer.checkCanSeeClient(IsoPlayer), found " + matches[0]);
                     return null;
                 }
-                System.out.println("[MyZombieTweaks] Patched IsoPlayer.checkCanSeeClient(IsoPlayer): null-sprite NPE guard");
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched IsoPlayer.checkCanSeeClient(IsoPlayer): null-sprite NPE guard");
                 return patched;
             } catch (RuntimeException error) {
-                System.err.println("[MyZombieTweaks] Could not patch IsoPlayer: " + error);
+                MyZombieTweaksRuntime.warn("[MyZombieTweaks] Could not patch IsoPlayer: " + error);
                 return null;
             }
         }
@@ -1112,13 +1112,13 @@ public final class MyZombieTweaksAgent {
                     }
                 });
                 if (matches[0] != 1) {
-                    System.err.println("[MyZombieTweaks] Expected 1 match in BodyDamage.UpdateStrength, found " + matches[0]);
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Expected 1 match in BodyDamage.UpdateStrength, found " + matches[0]);
                     return null;
                 }
-                System.out.println("[MyZombieTweaks] Patched BodyDamage.UpdateStrength: player carry x" + MULTIPLIER);
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched BodyDamage.UpdateStrength: player carry x" + MULTIPLIER);
                 return patched;
             } catch (RuntimeException error) {
-                System.err.println("[MyZombieTweaks] Could not patch BodyDamage: " + error);
+                MyZombieTweaksRuntime.warn("[MyZombieTweaks] Could not patch BodyDamage: " + error);
                 return null;
             }
         }
@@ -1156,19 +1156,19 @@ public final class MyZombieTweaksAgent {
                     }
                 });
                 if (capMatches[0] != 1 || contentsMatches[0] != 1 || capWeightMatches[0] != 2) {
-                    System.err.println("[MyZombieTweaks] Unexpected ItemContainer matches: cap=" + capMatches[0]
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Unexpected ItemContainer matches: cap=" + capMatches[0]
                         + " contents=" + contentsMatches[0]
                         + " capWeight=" + capWeightMatches[0]
                         + " mutators=" + mutatorMatches[0]);
                     return null;
                 }
-                System.out.println("[MyZombieTweaks] Patched ItemContainer.getCapacity: player pickups use carry threshold");
-                System.out.println("[MyZombieTweaks] Patched ItemContainer: weight cache (ttl="
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched ItemContainer.getCapacity: player pickups use carry threshold");
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched ItemContainer: weight cache (ttl="
                     + MyZombieTweaksRuntime.getWeightTtlMs() + "ms, capHooks=" + capWeightMatches[0]
                     + ", mutatorHooks=" + mutatorMatches[0] + ")");
                 return patched;
             } catch (RuntimeException error) {
-                System.err.println("[MyZombieTweaks] Could not patch ItemContainer: " + error);
+                MyZombieTweaksRuntime.warn("[MyZombieTweaks] Could not patch ItemContainer: " + error);
                 return null;
             }
         }
@@ -1198,16 +1198,16 @@ public final class MyZombieTweaksAgent {
                     }
                 });
                 if (favMatches[0] != 1 || mutatorMatches[0] != ITEM_WEIGHT_MUTATORS.size()) {
-                    System.err.println("[MyZombieTweaks] Unexpected InventoryItem matches: fav=" + favMatches[0]
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Unexpected InventoryItem matches: fav=" + favMatches[0]
                         + " mutators=" + mutatorMatches[0]);
                     return null;
                 }
-                System.out.println("[MyZombieTweaks] Patched InventoryItem: weight invalidation ("
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched InventoryItem: weight invalidation ("
                     + mutatorMatches[0] + " hooks) + fav-recipe cache (ttl="
                     + MyZombieTweaksRuntime.getFavTtlMs() + "ms)");
                 return patched;
             } catch (RuntimeException error) {
-                System.err.println("[MyZombieTweaks] Could not patch InventoryItem: " + error);
+                MyZombieTweaksRuntime.warn("[MyZombieTweaks] Could not patch InventoryItem: " + error);
                 return null;
             }
         }
@@ -1234,15 +1234,15 @@ public final class MyZombieTweaksAgent {
                     }
                 });
                 if (setMatches[0] != 1 || loadMatches[0] != 1) {
-                    System.err.println("[MyZombieTweaks] Unexpected InventoryItem name hooks: setName=" + setMatches[0]
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Unexpected InventoryItem name hooks: setName=" + setMatches[0]
                         + " load=" + loadMatches[0]);
                     return null;
                 }
                 MyZombieTweaksRuntime.noteNameHooksInstalled();
-                System.out.println("[MyZombieTweaks] Patched InventoryItem: names localized on setName/load (client only)");
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched InventoryItem: names localized on setName/load (client only)");
                 return patched;
             } catch (RuntimeException error) {
-                System.err.println("[MyZombieTweaks] Could not patch InventoryItem names: " + error);
+                MyZombieTweaksRuntime.warn("[MyZombieTweaks] Could not patch InventoryItem names: " + error);
                 return null;
             }
         }
@@ -1263,13 +1263,13 @@ public final class MyZombieTweaksAgent {
                     }
                 });
                 if (matches[0] != 1) {
-                    System.err.println("[MyZombieTweaks] Expected 1 match in LuaManager.init(), found " + matches[0]);
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Expected 1 match in LuaManager.init(), found " + matches[0]);
                     return null;
                 }
-                System.out.println("[MyZombieTweaks] Patched LuaManager.init: MZTNative bridge (client only)");
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched LuaManager.init: MZTNative bridge (client only)");
                 return patched;
             } catch (RuntimeException error) {
-                System.err.println("[MyZombieTweaks] Could not patch LuaManager: " + error);
+                MyZombieTweaksRuntime.warn("[MyZombieTweaks] Could not patch LuaManager: " + error);
                 return null;
             }
         }
@@ -1291,14 +1291,14 @@ public final class MyZombieTweaksAgent {
                     }
                 });
                 if (invMatches[0] != 1 || worldMatches[0] != 1) {
-                    System.err.println("[MyZombieTweaks] Unexpected ContainerID.findObject matches: inv="
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Unexpected ContainerID.findObject matches: inv="
                         + invMatches[0] + " world=" + worldMatches[0]);
                     return null;
                 }
-                System.out.println("[MyZombieTweaks] Patched ContainerID.findObject: client bag fallback + remote player error suppression");
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched ContainerID.findObject: client bag fallback + remote player error suppression");
                 return patched;
             } catch (RuntimeException error) {
-                System.err.println("[MyZombieTweaks] Could not patch ContainerID: " + error);
+                MyZombieTweaksRuntime.warn("[MyZombieTweaks] Could not patch ContainerID: " + error);
                 return null;
             }
         }

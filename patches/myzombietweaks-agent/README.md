@@ -1,6 +1,6 @@
 # MyZombieTweaks Java Agent（MyZombieTweaks.jar）
 
-`MyZombieTweaks.jar` 1.2.9 面向 Project Zomboid Build 42.23.0（revision bda9fe80f6；第 6 项的方法签名与字节码形状已对 42.23.0 的 `projectzomboid.jar` 重新核对），由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
+`MyZombieTweaks.jar` 1.2.10 面向 Project Zomboid Build 42.23.0（revision bda9fe80f6；第 6 项的方法签名与字节码形状已对 42.23.0 的 `projectzomboid.jar` 重新核对），由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
 
 1. **人物负重倍率 ×12（原 CarryWeightAgent）**
    - `BodyDamage.UpdateStrength`：按原版结算力量、状态与特质后，将玩家超重阈值乘 12（如 12→144、18→216、20→240）。
@@ -70,6 +70,7 @@
    - 现象：地图作者把军营那栋房子往南挪了 3 格，而存档里的房子还在原处。游戏按地图判断哪里是房间，于是北边一排房间和东侧小间都“不是房间”：墙上的开关按不动，灯不亮。
    - 改动：读地图时，把这栋房子的 24 个房间（地面层和地下层各 12 个）往北移回 3 格。只认表里坐标完全相同的房间，作者再改地图时不会移错；那时启动日志没有 `24 rooms match the saved house again`，`server/MZTAnruisiBase.lua` 会打 `WARN`，需要更新 `BASE_ROOMS`。
    - 服务端和客户端都要装；`pzopt` 的覆盖类同样适用。**重置世界后必须删掉本项**（新世界的房子和地图一致）。
+   - 1.2.10：在客户端上，这个类加载时游戏日志还不能写，打印“已打补丁”会抛错，补丁跟着作废，灯因此不亮。现在所有日志都走 `say` / `warn`，写不了就留到 Lua 启动时补写（带 `(logged late)`）。**在类转换器里不得直接用 `System.out` / `System.err`。**
    - 开关：`-Dmzt.baseRooms=0`。测试见 `roomtest/`。
 
 ## 构建与校验
