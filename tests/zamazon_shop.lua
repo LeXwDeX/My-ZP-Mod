@@ -147,6 +147,31 @@ eq(#w.buyList.cards, 0, "search filters")
 w.search.value = "nail"; w:update()
 eq(#w.buyList.cards, 1, "search finds")
 
+-- a search stays inside the chosen category and group
+local function found(category, group, query)
+    w:setCategory(category)
+    w.group = group
+    w.search.value = query; w:update()
+    return #w.buyList.cards
+end
+eq(found(1, nil, "nail"), 1, "search in the category of the item")
+eq(found(2, nil, "nail"), 0, "search in another category")
+eq(found(1, "other", "nail"), 0, "search in another group")
+eq(found(-1, nil, "nail"), 0, "search among the originals")
+local rows = MZTShop.rows
+local nail = rows[1]
+nail.subGroup, nail.shopOriginal = "x", true
+eq(found(1, "x", "nail"), 1, "search in the group of the item")
+eq(found(-1, nil, "nail"), 1, "search finds an original")
+nail.subGroup, nail.shopOriginal = nil, nil
+table.insert(rows, { name = "Oak chair", fullType = "Chair", id = "Chair", category = -2, price = 5, search = "oak chair" })
+eq(found(0, nil, ""), 1, "all leaves furniture out")
+eq(found(0, nil, "chair"), 1, "a search under all finds furniture")
+eq(found(-2, nil, "chair"), 1, "search among furniture")
+eq(found(1, nil, "chair"), 0, "no furniture in another category")
+table.remove(rows)
+eq(found(0, nil, "nail"), 1, "search under all")
+
 w:pick(w.buyList.cards[1])
 w:addQuantity(10)
 eq(w.quantity, 10, "quantity capped")

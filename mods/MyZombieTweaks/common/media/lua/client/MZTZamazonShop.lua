@@ -771,8 +771,8 @@ end
 function Window:inCategory(row, query)
     if self.category == HIDDEN then return row.hiddenNow end
     if self.category == PRICED then return ZamazonShopEdit.cardPriced(row) end
-    if query ~= "" then return true end          -- a search looks through every shop category
-    if self.category == ALL then return row.category ~= FURNITURE end
+    -- a search stays inside the chosen category; under "all" it finds furniture too
+    if self.category == ALL then return query ~= "" or row.category ~= FURNITURE end
     if self.category == ORIGINALS then return row.shopOriginal == true end
     return row.category == self.category and (not self.group or row.subGroup == self.group)
 end
