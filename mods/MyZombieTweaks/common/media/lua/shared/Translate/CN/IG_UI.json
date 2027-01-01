@@ -2576,6 +2576,7 @@
   "IGUI_SL_OptDroidRestWake": "有东西靠近时机器人叫醒你",
   "IGUI_SL_OptDroidRestWake_tooltip": "勾选：机器人的警报会叫醒你。不勾选：它只会发出哔哔声，你醒来后才看到。",
   "IGUI_SL_DroideBateriaCritica": "%1：电量告急",
+  "IGUI_SL_DroideAvisoBOW": "%1：生化危机怪物在%2！",
   "IGUI_SL_DroideAviso": "%1：僵尸在%2！",
   "IGUI_SL_DroideRel_Detras": "你身后",
   "IGUI_SL_DroideRel_DetrasIzq": "你左后方",

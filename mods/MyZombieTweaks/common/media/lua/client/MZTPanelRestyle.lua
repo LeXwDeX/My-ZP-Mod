@@ -5,6 +5,7 @@ cannot be reached: the instance is handed over just before it is put on the scre
     MZTPanelRestyle.register("ClassName", function(panel) ... end)   -- name given to ISPanel:derive
 
 If the function fails, the window appears as its author made it, so it must change the panel last.
+If it returns false, the window is not put on the screen at all.
 ]]--
 
 if isServer() then return end
@@ -25,6 +26,7 @@ if not M.installed then
         local fn = self.javaObject == nil and self.Type and M.byType[self.Type]
         if fn then
             local ok, err = pcall(fn, self)
+            if ok and err == false then return end
             if not ok then print("[MyZombieTweaks] " .. self.Type .. " keeps its own layout: " .. tostring(err)) end
         end
         return (own or ISUIElement.addToUIManager)(self, ...)

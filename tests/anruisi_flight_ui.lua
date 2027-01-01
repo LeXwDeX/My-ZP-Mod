@@ -93,6 +93,9 @@ function vehicle.getDriver() return player end
 function player.getVehicle() return seat and vehicle or nil end
 function player.getModData() return md end
 function getPlayer() return player end
+local files = {}
+function getFileReader(name) if not files[name] then return nil end; return { readLine = function() return files[name] end, close = function() end } end
+function getFileWriter(name) return { write = function(_, s) files[name] = s end, close = function() end } end
 function isServer() return false end
 function isClient() return true end
 function setGameSpeed() end
@@ -137,6 +140,7 @@ dofile(ROOT .. "client/MZTPanelRestyle.lua")
 local wrapper = ISPanel.addToUIManager
 dofile(ROOT .. "client/MZTPanelRestyle.lua")
 dofile(ROOT .. "client/MZTAnruisiFlightGuide.lua")
+local function newSession() dofile(ROOT .. "client/MZTAnruisiFlightGuide.lua") end
 dofile(ROOT .. "client/MZTAnruisiDashboard.lua")
 check(ISPanel.addToUIManager == wrapper, "loading twice does not wrap twice")
 check(rawget(ISUIElement, "addToUIManager") == nil, "ISUIElement is left alone")
@@ -155,6 +159,7 @@ local function apart(a, b) return a.x + a.w <= b.x + 0.01 or b.x + b.w <= a.x + 
 for _, l in ipairs({ "CN", "CH", "EN" }) do
     for _, c in ipairs({ { 14, 18, 1280, 720 }, { 16, 22, 1920, 1080 }, { 28, 36, 3840, 2019 }, { 38, 46, 3840, 2019 }, { 38, 46, 1920, 1080 } }) do
         lang, fS, fM, sw, sh = l, c[1], c[2], c[3], c[4]
+        newSession()
         local label = l .. " font " .. fS .. " screen " .. sw .. "x" .. sh .. ": "
         local w = open()
         check(w and w.mztGuide, label .. "new layout used " .. (prints[#prints] or ""))
@@ -179,16 +184,28 @@ for _, l in ipairs({ "CN", "CH", "EN" }) do
     end
 end
 
--- the author's rules still hold: closing, reopening, and "don't show again"
+-- one window per session, whatever the author's marks say; "don't show again" survives them and the session
+newSession()
 local w = open()
+check(w, "shown on the first flight of a session")
+check(open() == nil, "boarding again: no second window")
+md.AnruisGuideVersion = nil
+check(open() == nil, "mod data reset by the server copy: no second window")
+newSession()
+w = open()
 w.okBtn.onclick(w.okBtn.target, w.okBtn)
 check(#screen == 0 and not md.AnruisGuideNever, "the button closes the window")
+check(open() == nil, "closed: not shown again in this session")
+newSession()
 w = open()
-check(w and w.mztGuide, "shown again on the next flight")
+check(w, "shown again in the next session")
 w.neverBox.on = true
 w.okBtn.onclick(w.okBtn.target, w.okBtn)
-check(md.AnruisGuideNever == true and open() == nil, "ticked: not shown again")
-md.AnruisGuideNever = nil
+check(md.AnruisGuideNever == true, "the author's own mark is still set")
+md.AnruisGuideNever, md.AnruisGuideVersion = nil, nil
+newSession()
+check(open() == nil, "ticked: not shown again, even when the mod data is gone")
+files = {}
 
 -- the dashboard: the real HUD.lua when given, else a model with the same fields and handlers
 seat = true
@@ -277,6 +294,7 @@ other:addToUIManager()
 check(other.mztGuide == nil and other.width == 10, "other panels are not touched")
 local kit = MZTShop.kit
 MZTShop.kit = nil
+newSession()
 w = open()
 check(w and not w.mztGuide and w.width ~= 0 and rawget(w, "prerender") == nil, "failure keeps the author's window")
 check(prints[#prints]:find("keeps its own layout", 1, true), "failure is logged")

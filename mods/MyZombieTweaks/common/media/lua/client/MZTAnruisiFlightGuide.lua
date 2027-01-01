@@ -6,9 +6,13 @@ AnruisFlight/FirstFlightGuide.lua draws in a fixed 580 x 440 box with 20 px betw
 font size (Small is about 28 px high on a 4K screen) the lines run into each other and leave the box. Here the
 window is measured from the fonts and the texts, and the numbered sentences become a table: action, keys, note.
 
-Only the look changes. When the window opens, whether it opens again and the pause in single player stay with
-the author's code: its class is a file local, so the one instance is changed as it is added to the screen. Its
-onOK reads self.neverBox and is the handler of the button. If the measuring fails, the author's window is shown.
+The author's code decides when to open the window and pauses single player; its class is a file local, so the
+instance is changed as it is added to the screen. Its onOK reads self.neverBox and is the handler of the button.
+If the measuring fails, the author's window is shown.
+
+The author opens a new window whenever its marks in the player's mod data or its seat check are reset, which in
+multiplayer happens again and again: the windows pile up. So it is let through once per game session, and
+"don't show again" is also kept in a file on this computer (Zomboid/Lua), which no server copy overwrites.
 Drawn with the shop's NeatUI kit. Texts are in Translate/<CN|CH|EN>/IG_UI.json; no Chinese in this file.
 ]]--
 
@@ -156,7 +160,7 @@ local function prerender(self)
     end
 end
 
-local function restyle(panel)
+local function relayout(panel)
     local core = getCore()
     local sw, sh = core:getScreenWidth(), core:getScreenHeight()
     local L = layout(MZTShop.kit, sw, sh)
@@ -165,6 +169,46 @@ local function restyle(panel)
     panel:setX(max(0, floor((sw - L.w) / 2)))
     panel:setY(max(0, floor((sh - L.h) / 2)))
     panel.mztGuide, panel.createChildren, panel.prerender = L, createChildren, prerender
+end
+
+local NEVER_FILE = "MZT_HeliGuide_never.txt"
+local shown = false
+
+local function neverAgain()
+    local reader = getFileReader(NEVER_FILE, false)
+    if not reader then return false end
+    local line = reader:readLine()
+    reader:close()
+    return line == "never"
+end
+
+local function remember()
+    local writer = getFileWriter(NEVER_FILE, true, false)
+    if not writer then return end
+    writer:write("never")
+    writer:close()
+end
+
+-- false = keep this window off the screen
+local function restyle(panel)
+    if shown or neverAgain() then
+        -- the author pauses single player before it adds the window
+        if panel.resumeSpeed and getGameSpeed() == 0 then setGameSpeed(1) end
+        return false
+    end
+    shown = true
+    local theirs = panel.onOK
+    panel.onOK = function(self, ...)
+        if self.neverBox and self.neverBox:isSelected(1) then pcall(remember) end
+        return theirs(self, ...)
+    end
+    -- if our layout fails, the author's button is bound to the class: point it at the one above
+    local make = panel.createChildren
+    panel.createChildren = function(self)
+        make(self)
+        if self.okBtn then self.okBtn.onclick = self.onOK end
+    end
+    relayout(panel)
 end
 
 MZTPanelRestyle.register("AnruisFlightGuide", restyle)
