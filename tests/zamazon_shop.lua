@@ -79,7 +79,7 @@ function sendClientCommand() end
 local function list(t) return { size = function() return #t end, get = function(_, i) return t[i + 1] end } end
 local function item(id, ft, extra)
     return { getID = function() return id end, ft = ft, getDisplayName = function() return ft end,
-        getTex = function() return {} end, keep = extra,
+        getTex = function() return {} end, keep = extra, getContainer = function() end,
         getConditionMax = function() return 10 end, getCondition = function(self) return self.condition or 10 end }
 end
 local nails1, nails2, fav = item(1, "Base.Nails"), item(2, "Base.Nails"), item(3, "Base.Nails", true)
@@ -370,6 +370,68 @@ table.remove(requests, 3)
 w.basket, w.seq = {}, 0
 w:basketAdd({ group = w.groups["Base.Pen"] })
 
+-- the same thing in the main inventory and in a bag: only the chosen pieces are sold
+do
+    local before, oldGet = #requests, player.getInventory
+    local function box(items)
+        local c = {}
+        for _, i in ipairs(items) do i.getContainer = function() return c end end
+        c.getItems = function() return list(items) end
+        return c
+    end
+    local inside, outside = {}, {}
+    for id = 41, 50 do table.insert(inside, item(id, "Base.Nails")) end
+    for id = 31, 33 do table.insert(outside, item(id, "Base.Nails")) end
+    local bag = item(40, "Base.Bag", true)
+    local pack = box(inside)
+    bag.IsInventoryContainer, bag.getInventory = function() return true end, function() return pack end
+    table.insert(outside, 3, bag)               -- two nails, the bag, the third nail: the server meets the bag first
+    local main = box(outside)
+    player.getInventory = function() return main end
+    local function sent()
+        w:onSell()
+        local line = requests[#requests].args.items[1]
+        requests[#requests].cb({ ok = false })
+        table.remove(requests)
+        table.sort(line.ids)
+        return line.qty .. ": " .. table.concat(line.ids, ",")
+    end
+    w.basket = {}
+    w:refreshSell()
+    for id = 31, 33 do w:put(w.groups["Base.Nails"], id) end
+    eq(sent(), "3: 31,32,33", "the three pieces of the main inventory")
+    w.basket = {}
+    w:put(w.groups["Base.Nails"], 45)
+    eq(sent(), "1: 45", "a piece out of the bag")
+    w.basket = {}
+    w:refreshSell()
+    w:basketAdd(w.ownedList.cards[1], 3)
+    eq(sent(), "3: 31,32,33", "a number takes the main inventory first")
+    w:basketAdd(w.ownedList.cards[1], 1)
+    eq(sent(), "4: 31,32,33,41", "then the bag")
+    -- taking pieces back out again: the ones of the bag leave first
+    w:basketRemove(w.basketList.cards[1], true)
+    eq(sent(), "3: 31,32,33", "one less")
+    w.basket = {}
+    w:refreshSell()
+    w:basketAdd(w.ownedList.cards[1])
+    for _ = 1, 10 do w:basketRemove(w.basketList.cards[1], true) end
+    eq(sent(), "3: 31,32,33", "the whole stack less ten")
+    -- equally worn pieces, those in the bag with lower ids
+    for _, i in ipairs(inside) do i.condition = 5; local low = i.getID() - 30; i.getID = function() return low end end
+    for _, i in ipairs(outside) do i.condition = 5 end
+    MZTShop.sellSort, w.basket = "Damaged", {}
+    w:refreshSell()
+    w:basketAdd(w.ownedList.cards[1], 3)
+    eq(sent(), "3: 31,32,33", "same damage: the main inventory first")
+    MZTShop.sellSort = "Default"
+    eq(#requests, before, "no request left")
+    player.getInventory = oldGet
+    w.basket, w.seq = {}, 0
+    w:refreshSell()
+    w:basketAdd({ group = w.groups["Base.Pen"] })
+end
+
 -- dated newspapers: the window shows every type as one card, the server knows them apart and has to be told the real ones
 do
     local function paper(id, ft, title)
@@ -396,7 +458,7 @@ do
     eq(lines[1].fullType .. " x" .. lines[1].qty, "Base.Newspaper_Knews_New x2", "first type")
     eq(lines[2].fullType .. " x" .. lines[2].qty, "Base.Newspaper_Times_New x1", "second type")
     eq(lines[1].card .. lines[2].card, "Base.NewspaperBase.Newspaper", "both from one slot")
-    eq(lines[1].ids, nil, "a whole stack needs no names")
+    eq(table.concat(lines[1].ids, ",") .. " " .. table.concat(lines[2].ids, ","), "21,23 22", "a whole stack names its pieces too")
     Zamazon.itemSellable = function() return true end
     eq(MZTShop.stakeType(merged), "Base.Newspaper_Knews_New", "a bet names the type held")
     eq(MZTShop.stakeType({ fullType = "Base.Fork" }), "Base.Fork", "or the card's own when none is held")
