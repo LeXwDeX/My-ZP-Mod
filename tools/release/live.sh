@@ -63,3 +63,5 @@ for d in $DIRS; do grep -qx "modversion=$VER" $d/common/mod.info || rollback "ve
 rcon players || rollback rcon
 say RELEASE_OK
 python3 -I "$R/tools/release/workshop_check.py"
+# vendored mods do not update themselves: a newer upstream version has to be merged by hand
+python3 -I "$R/tools/release/upstream_check.py" || true
