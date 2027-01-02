@@ -83,7 +83,7 @@
     },
     {
       "name": "MyZombieTweaks",
-      "version": "1.2.10",
+      "version": "1.2.11",
       "jar": "MyZombieTweaks.jar",
       "location": "deploy",
       "inject": "vmargs",
@@ -91,7 +91,7 @@
       "args": null,
       "order": 60,
       "origin": "patches/myzombietweaks-agent",
-      "sha256": "56cae33d42b822159a258b7d83559e2420b298c20e28bb326605e7b1f3ac63fd"
+      "sha256": "8850911a28c4f28410e06e1a2628264373988ec2ef262f9861a36d3e81732ddf"
     },
     {
       "name": "SnowRampAgent",

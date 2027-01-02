@@ -747,25 +747,24 @@ public final class MyZombieTweaksAgent {
         }
     }
 
-    // haveElectricity() starts with: if (MyZombieTweaksRuntime.mainsYard(x, y, z)) return true;
-    // Lights, fridges, radios and chargers all ask it when the square belongs to no room.
-    private static final class MainsYardTransform implements CodeTransform {
-        private static final ClassDesc SQUARE = ClassDesc.of("zombie.iso.IsoGridSquare");
+    // haveElectricity() starts with: if (MyZombieTweaksRuntime.mainsEverywhere()) return true;
+    // isNoPower() starts with: if (MyZombieTweaksRuntime.mainsEverywhere()) return false;
+    // Lights, fridges, radios, chargers, fuel pumps and the mods all ask one of the two about a square.
+    private static final class MainsTransform implements CodeTransform {
         private final int[] matches;
+        private final boolean answer;
 
-        private MainsYardTransform(int[] matches) {
+        private MainsTransform(int[] matches, boolean answer) {
             this.matches = matches;
+            this.answer = answer;
         }
 
         @Override
         public void atStart(CodeBuilder code) {
             var original = code.newLabel();
-            code.aload(0).getfield(SQUARE, "x", ConstantDescs.CD_int)
-                .aload(0).getfield(SQUARE, "y", ConstantDescs.CD_int)
-                .aload(0).getfield(SQUARE, "z", ConstantDescs.CD_int)
-                .invokestatic(RUNTIME_TYPE, "mainsYard", MethodTypeDesc.ofDescriptor("(III)Z"))
-                .ifeq(original).iconst_1().ireturn().labelBinding(original);
-            matches[0]++;
+            code.invokestatic(RUNTIME_TYPE, "mainsEverywhere", MethodTypeDesc.ofDescriptor("()Z"))
+                .ifeq(original).loadConstant(answer ? 1 : 0).ireturn().labelBinding(original);
+            matches[answer ? 0 : 1]++;
         }
 
         @Override
@@ -989,24 +988,23 @@ public final class MyZombieTweaksAgent {
                 ClassFile classFile = loader == null ? ClassFile.of() : ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
                     ClassHierarchyResolver.ofResourceParsing(loader).orElse(ClassHierarchyResolver.defaultResolver())));
                 ClassModel target = classFile.parse(bytes);
-                long fields = target.fields().stream()
-                    .filter(f -> Set.of("x:I", "y:I", "z:I").contains(f.fieldName().stringValue() + ":" + f.fieldType().stringValue())).count();
-                int[] matches = {0};
+                int[] matches = {0, 0};
                 byte[] patched = classFile.transformClass(target, (builder, element) -> {
-                    if (element instanceof MethodModel method && method.methodName().equalsString("haveElectricity")
-                        && method.methodType().equalsString("()Z")) {
+                    if (element instanceof MethodModel method && method.methodType().equalsString("()Z")
+                        && (method.methodName().equalsString("haveElectricity") || method.methodName().equalsString("isNoPower"))) {
+                        boolean answer = method.methodName().equalsString("haveElectricity");
                         builder.transformMethod(method, MethodTransform.transformingCode(
-                            CodeTransform.ofStateful(() -> new MainsYardTransform(matches))));
+                            CodeTransform.ofStateful(() -> new MainsTransform(matches, answer))));
                     } else {
                         builder.with(element);
                     }
                 });
-                if (matches[0] != 1 || fields != 3) {
-                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Unexpected IsoGridSquare shape: methods=" + matches[0] + " fields=" + fields
-                        + "; the Anruisi base yard stays without mains power");
+                if (matches[0] != 1 || matches[1] != 1) {
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Unexpected IsoGridSquare shape: haveElectricity=" + matches[0]
+                        + " isNoPower=" + matches[1] + "; mains power stays in map rooms only");
                     return null;
                 }
-                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched IsoGridSquare.haveElectricity: mains power in the Anruisi base yard");
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched IsoGridSquare: mains power on every square while the town has power");
                 return patched;
             } catch (RuntimeException error) {
                 MyZombieTweaksRuntime.warn("[MyZombieTweaks] Could not patch IsoGridSquare: " + error);

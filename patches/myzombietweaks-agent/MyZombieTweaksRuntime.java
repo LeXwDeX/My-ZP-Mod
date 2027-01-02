@@ -934,30 +934,36 @@ public final class MyZombieTweaksRuntime {
         return text instanceof String result && hasCjk(result) ? result : null;
     }
 
-    // AnruisiTown (3659676359): the fenced yard around the army base house is on no room list of the map, and the game
-    // gives mains power to rooms only. World squares 12338..12351 x 11652..11668, ground floor. On while the town has power.
-    private static java.util.function.BooleanSupplier mainsOn;
+    // The game gives mains power to rooms of the map only: not to open ground, rooms built by players, or "derelict" rooms.
+    // Here every square has it while the town has power. Asked many times per frame, so the answer is kept for a second.
+    private static final boolean MAINS = !"0".equals(System.getProperty("mzt.mainsEverywhere"));
+    private static final long MAINS_KEEP_NANOS = 1_000_000_000L;
 
-    public static boolean mainsYard(int x, int y, int z) {
-        if (x < 12338 || x > 12351 || y < 11652 || y > 11668 || z != 0) return false;
+    private record Mains(boolean on, long at) { }
+
+    private static volatile Mains mains;
+    private static Method mainsOptions, mainsGrid;
+    private static boolean mainsWarned;
+
+    public static boolean mainsEverywhere() {
+        if (!MAINS) return false;
+        Mains last = mains;
+        long now = System.nanoTime();
+        if (last == null || now - last.at >= MAINS_KEEP_NANOS) mains = last = new Mains(readMains(), now);
+        return last.on;
+    }
+
+    private static synchronized boolean readMains() {
         try {
-            if (mainsOn == null) {
+            if (mainsGrid == null) {
                 Class<?> options = Class.forName("zombie.SandboxOptions");
-                Method current = options.getMethod("getInstance"), grid = options.getMethod("doesPowerGridExist");
-                mainsOn = () -> {
-                    try {
-                        return (Boolean) grid.invoke(current.invoke(null));
-                    } catch (ReflectiveOperationException error) {
-                        warn("[MyZombieTweaks] The Anruisi base yard lost its mains power: " + error);
-                        mainsOn = () -> false;
-                        return false;
-                    }
-                };
+                mainsOptions = options.getMethod("getInstance");
+                mainsGrid = options.getMethod("doesPowerGridExist");
             }
-            return mainsOn.getAsBoolean();
-        } catch (ReflectiveOperationException | LinkageError error) {
-            warn("[MyZombieTweaks] The Anruisi base yard stays without mains power: " + error);
-            mainsOn = () -> false;
+            return (Boolean) mainsGrid.invoke(mainsOptions.invoke(null));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) { // asked again in a second
+            if (!mainsWarned) warn("[MyZombieTweaks] Cannot tell whether the town has power, the game's own rule applies: " + error);
+            mainsWarned = true;
             return false;
         }
     }

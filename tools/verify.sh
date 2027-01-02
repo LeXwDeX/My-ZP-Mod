@@ -157,25 +157,25 @@ if [ -x "$JDK/bin/javac" ] && [ -d "$BO" ]; then
   rm -rf "$bo"
 fi
 
-# 5a-1d. Java agent 行为测试：安瑞斯军营院子接上市电（桩类 + 真 transformer；能读到游戏 jar 时再校验真实 IsoGridSquare）
+# 5a-1d. Java agent 行为测试：市电覆盖全地图（桩类 + 真 transformer；能读到游戏 jar 时再校验真实 IsoGridSquare）
 PW="$AGENT_SRC/powertest"
 if [ -x "$JDK/bin/javac" ] && [ -d "$PW" ]; then
   pw=$(mktemp -d); pw_real=()
   if sudo -n cat "${PZ_PROD_ROOT:-/DATA/AppData/ProjectZomboid}/server/java/projectzomboid.jar" >"$pw/pz.jar" 2>/dev/null; then
     pw_real=("$pw/pz.jar")
   elif [ "$(hostname)" = "cat-server" ]; then
-    bad "在服务端却读不到游戏 jar，院子市电没有对真实 IsoGridSquare 校验"
+    bad "在服务端却读不到游戏 jar，市电补丁没有对真实 IsoGridSquare 校验"
   fi
   if "$JDK/bin/javac" --release 24 -d "$pw/agent" "$AGENT_SRC/MyZombieTweaksRuntime.java" "$AGENT_SRC/MyZombieTweaksAgent.java" 2>"$pw/err" \
      && find "$PW/stub" -name '*.java' -print0 | xargs -0 "$JDK/bin/javac" --release 24 -d "$pw/stub" 2>>"$pw/err" \
-     && "$JDK/bin/javac" --release 24 -cp "$pw/agent" -d "$pw/test" "$PW/TestMainsYard.java" 2>>"$pw/err"; then
-    if pwout=$("$JDK/bin/java" -Xverify:all -cp "$pw/agent:$pw/test:$pw/stub" TestMainsYard "$pw/stub" "${pw_real[@]}" 2>&1); then
-      say "Java agent：安瑞斯军营院子市电行为测试通过（真实 IsoGridSquare：$([ ${#pw_real[@]} -gt 0 ] && echo 已校验 || echo 跳过)）"
+     && "$JDK/bin/javac" --release 24 -cp "$pw/agent" -d "$pw/test" "$PW/TestMainsEverywhere.java" 2>>"$pw/err"; then
+    if pwout=$("$JDK/bin/java" -Xverify:all -cp "$pw/agent:$pw/test:$pw/stub" TestMainsEverywhere "$pw/stub" "${pw_real[@]}" 2>&1); then
+      say "Java agent：市电覆盖全地图行为测试通过（真实 IsoGridSquare：$([ ${#pw_real[@]} -gt 0 ] && echo 已校验 || echo 跳过)）"
     else
-      bad "安瑞斯军营院子市电行为测试失败：$(printf '%s' "$pwout" | grep -m1 -E 'AssertionError|Exception')"
+      bad "市电覆盖全地图行为测试失败：$(printf '%s' "$pwout" | grep -m1 -E 'AssertionError|Exception')"
     fi
   else
-    bad "安瑞斯军营院子市电测试编译失败：$(tail -3 "$pw/err")"
+    bad "市电覆盖全地图测试编译失败：$(tail -3 "$pw/err")"
   fi
   rm -rf "$pw"
 fi

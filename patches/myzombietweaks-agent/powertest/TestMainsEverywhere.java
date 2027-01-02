@@ -10,10 +10,10 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * The fenced yard of the Anruisi army base has mains power (jar 1.2.8).
- * Usage: java -cp AGENT:TEST:STUBS TestMainsYard STUB_DIR [GAME_JAR] - with the game jar the real class is patched and verified.
+ * Every square has mains power while the town has power (jar 1.2.11).
+ * Usage: java -cp AGENT:TEST:STUBS TestMainsEverywhere STUB_DIR [GAME_JAR] - with the game jar the real class is patched and verified.
  */
-public final class TestMainsYard {
+public final class TestMainsEverywhere {
     private static final String NAME = "zombie/iso/IsoGridSquare";
 
     private static void check(String name, boolean ok) {
@@ -32,28 +32,35 @@ public final class TestMainsYard {
 
     public static void main(String[] args) throws Exception {
         Path stubs = Path.of(args[0]);
-        ClassLoader app = TestMainsYard.class.getClassLoader();
+        ClassLoader app = TestMainsEverywhere.class.getClassLoader();
         byte[] patched = transform(app, Files.readAllBytes(stubs.resolve(NAME + ".class")));
         check("stub patched", patched != null);
         Class<?> square = new ClassLoader(app) {
             Class<?> make() { return defineClass("zombie.iso.IsoGridSquare", patched, 0, patched.length); }
         }.make();
-        Method have = square.getMethod("haveElectricity");
-        java.util.function.Function<int[], Object> at = p -> {
-            try {
-                return square.getConstructor(int.class, int.class, int.class).newInstance(p[0], p[1], p[2]);
-            } catch (ReflectiveOperationException error) {
-                throw new AssertionError(error);
-            }
-        };
-        for (int[] p : new int[][] {{12339, 11653, 0}, {12338, 11652, 0}, {12351, 11668, 0}}) check("in the yard", (Boolean) have.invoke(at.apply(p)));
-        for (int[] p : new int[][] {{12337, 11653, 0}, {12352, 11660, 0}, {12339, 11651, 0}, {12339, 11669, 0}, {12339, 11653, 1}, {12339, 11653, -1}})
-            check("outside it", !(Boolean) have.invoke(at.apply(p)));
-        Object far = at.apply(new int[] {5, 5, 0});
-        square.getField("generator").setBoolean(far, true);
-        check("a generator works as before", (Boolean) have.invoke(far));
-        Class.forName("zombie.SandboxOptions").getField("grid").setBoolean(null, false);
-        check("off when the town has no power", !(Boolean) have.invoke(at.apply(new int[] {12339, 11653, 0})));
+        Method have = square.getMethod("haveElectricity"), none = square.getMethod("isNoPower"), grid = square.getMethod("hasGridPower");
+        Object open = square.getConstructor().newInstance(), derelict = square.getConstructor().newInstance();
+        square.getField("noPower").setBoolean(derelict, true);
+        for (Object s : new Object[] {open, derelict}) {
+            check("powered", (Boolean) have.invoke(s));
+            check("no dead zone", !(Boolean) none.invoke(s));
+            check("grid power", (Boolean) grid.invoke(s));
+        }
+        var town = Class.forName("zombie.SandboxOptions").getField("grid");
+        town.setBoolean(null, false);
+        check("the answer is kept for a moment", (Boolean) have.invoke(open));
+        Thread.sleep(1100);
+        check("off when the town has no power", !(Boolean) have.invoke(open) && !(Boolean) grid.invoke(open));
+        check("the game's own rule applies then", (Boolean) none.invoke(derelict) && !(Boolean) none.invoke(open));
+        square.getField("generator").setBoolean(open, true);
+        check("a generator works as before", (Boolean) have.invoke(open));
+        Class.forName("zombie.SandboxOptions").getField("broken").setBoolean(null, true);
+        Thread.sleep(1100);
+        check("an error falls back to the game's rule", !(Boolean) have.invoke(derelict));
+        Class.forName("zombie.SandboxOptions").getField("broken").setBoolean(null, false);
+        town.setBoolean(null, true);
+        Thread.sleep(1100);
+        check("and is not final", (Boolean) have.invoke(derelict));
         check("unknown shape is left alone", transform(app, ClassFile.of().build(ClassDesc.of("zombie.iso.IsoGridSquare"), b -> { })) == null);
         check("garbage is left alone", transform(app, new byte[] {1, 2, 3}) == null);
         if (args.length > 1) {
@@ -66,6 +73,6 @@ public final class TestMainsYard {
                 System.out.println("real class verified");
             }
         }
-        System.out.println("Mains yard patch tests passed");
+        System.out.println("Mains patch tests passed");
     }
 }
