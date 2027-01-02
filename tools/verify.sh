@@ -378,12 +378,26 @@ for spec in 3659676359/client/AnruisFlight/FirstFlightGuide.lua 3659676359/clien
   if [ -z "$src" ] && sudo -n test -d "$br_ws/${spec%%/*}" 2>/dev/null; then bad "工坊模组 ${spec%%/*} 里没有 ${spec#*/}（作者改了文件？MZTAnruisi* / MZTSableLuzWrap 要重新核对）"; fi
   if [ -n "$src" ] && sudo -n cat "$src" >"$SN_DIR/.part" 2>/dev/null; then mv "$SN_DIR/.part" "$SN_DIR/${spec##*/}"; fi
 done
+#   ironroads_trains.lua 用铁道模组的共享文件；另核对补丁要接的服务端函数还在。
+IR_DIR=$(mktemp -d); ir_ws="$br_ws/3844124759"
+if sudo -n test -d "$ir_ws" 2>/dev/null; then
+  for name in IR_LanguageData IR_Language IR_Core IR_Curve IR_Rail IR_Cargo IR_Wreck IR_Server IR_WreckRemove IR_WreckUI IR_World; do
+    src=$(sudo -n find "$ir_ws" -name "$name.lua" 2>/dev/null | sort -V | tail -1)
+    if [ -z "$src" ] || ! sudo -n cat "$src" >"$IR_DIR/$name.lua" 2>/dev/null; then bad "铁道模组 3844124759 里没有 $name.lua（作者改了文件？MZTIronRoadsTrains* 要重新核对）"; rm -f "$IR_DIR/$name.lua"; fi
+  done
+  for spec in 'IR_Server|function S.removeTrain(player,a)' 'IR_Server|removeTrain=S.removeTrain' 'IR_Server|removeWreck=WreckRemove.selected' 'IR_Server|S.newId=' \
+              'IR_Server|function S.crossingActive(t)' 'IR_Server|function S.changed()' 'IR_WreckRemove|function Remove.selected(player, args)' \
+              'IR_WreckUI|actions.RemoveWreckDirect=option' 'IR_WreckUI|function UI.menu(player,menu,train,car,actions,vehicle)' 'IR_World|op="removeTrain",trainId='; do
+    grep -qF -- "${spec#*|}" "$IR_DIR/${spec%%|*}.lua" 2>/dev/null || bad "铁道模组 ${spec%%|*}.lua 里没有 ${spec#*|}（MZTIronRoadsTrains* 要重新核对）"
+  done
+fi
 tpass=0; tfail=0
 for f in "$ROOT"/tests/*.lua; do
   case "$(basename "$f")" in
     world_container_sync.lua) out=$(lua5.1 "$f" "$MOD/common/media/lua" 2>&1) ;;
     anruisi_bag_room.lua) out=$(lua5.1 "$f" "$BR_DIR" 2>&1) ;;   # 分支里 out=$(…) 之后不能再有命令：下面用 $?
     anruisi_flight_ui.lua|anruisi_ceiling.lua|sableluz_force_panel.lua) out=$(lua5.1 "$f" "$SN_DIR" 2>&1) ;;
+    ironroads_trains.lua) rm -f "$IR_DIR"/IR_{Server,WreckRemove,WreckUI,World}.lua; out=$(lua5.1 "$f" "$IR_DIR" 2>&1) ;;
     *) out=$(lua5.1 "$f" 2>&1) ;;
   esac
   if [ $? -eq 0 ]; then tpass=$((tpass+1)); else tfail=$((tfail+1)); bad "用例失败：$(basename "$f")  $(printf '%s' "$out" | tail -1)"; fi
@@ -407,7 +421,7 @@ if [ -x "$JDK/bin/javac" ] && sudo -n cat "${PZ_PROD_ROOT:-/DATA/AppData/Project
   else bad "写在 Lua 里的中文（游戏 Lua 引擎）失败：$(tail -2 <<<"$klout")"; fi
 else say "WARN  取不到游戏 jar 或 JDK，跳过光剑中文换行和写在 Lua 里的中文这两项引擎测试"; fi
 rm -rf "$KL"
-rm -rf "$BR_DIR" "$SN_DIR"
+rm -rf "$BR_DIR" "$SN_DIR" "$IR_DIR"
 case "$br_out" in
   *"real AnruisiTown, real Void Storage, real Unified Carts"*) say "AnruisiTown 容量兼容：已用三个真实工坊文件核对" ;;
   *"anruisi_bag_room: OK"*) say "WARN  AnruisiTown 容量兼容：没有全部取到真实工坊文件（$br_out）" ;;

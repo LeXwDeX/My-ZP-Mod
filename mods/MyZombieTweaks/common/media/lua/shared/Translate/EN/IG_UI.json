@@ -210,5 +210,7 @@
   "IGUI_VehicleNameModernCar02SmashedLeft": "Wrecked Chevalier Primani",
   "IGUI_VehicleNameModernCar02SmashedRight": "Wrecked Chevalier Primani",
   "IGUI_VehicleNameModernCar_Martin": "Dash Elite",
-  "IGUI_VehicleNameSportsCar_ez": "Chevalier Cossette"
+  "IGUI_VehicleNameSportsCar_ez": "Chevalier Cossette",
+  "IGUI_MZT_IronRoads_Dismantle": "Take the last car apart: %1 [%2] (needs a hammer and a wrench)",
+  "IGUI_IR_MZTAdminOnly": "Only an admin can remove a whole train or a wreck directly"
 }

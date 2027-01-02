@@ -256,5 +256,7 @@
   "IGUI_VehicleNameModernCar02SmashedLeft": "損毀的騎士·普里馬尼",
   "IGUI_VehicleNameModernCar02SmashedRight": "損毀的騎士·普里馬尼",
   "IGUI_VehicleNameModernCar_Martin": "飛馳·精英",
-  "IGUI_VehicleNameSportsCar_ez": "騎士·珂賽特"
+  "IGUI_VehicleNameSportsCar_ez": "騎士·珂賽特",
+  "IGUI_MZT_IronRoads_Dismantle": "拆解最後一節：%1 [%2]（需要錘子和扳手）",
+  "IGUI_IR_MZTAdminOnly": "只有管理員能移除整列火車或直接移除殘骸"
 }

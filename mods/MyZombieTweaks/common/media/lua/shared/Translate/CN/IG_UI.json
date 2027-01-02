@@ -5964,5 +5964,7 @@
   "IGUI_SL_Balanza_OS_OF1": "“你已经不是他们中的一员了。”",
   "IGUI_SL_Balanza_OS_OF2": "“手握一颗水晶。让你的血洒在上面。”",
   "IGUI_SL_Balanza_OS_OF3": "“他们不肯给你的，我来给你。”",
-  "IGUI_SL_Balanza_OS_LUZ": "“跑吧。你总会回来的。”"
+  "IGUI_SL_Balanza_OS_LUZ": "“跑吧。你总会回来的。”",
+  "IGUI_MZT_IronRoads_Dismantle": "拆解最后一节：%1 [%2]（需要锤子和扳手）",
+  "IGUI_IR_MZTAdminOnly": "只有管理员能移除整列火车或直接移除残骸"
 }
