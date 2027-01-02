@@ -86,6 +86,35 @@ do -- full fabric rolls sell like bought goods, whatever a one-use roll costs to
     end
     assert(cap["Base.GunPowder"] == nil or cap["Base.GunPowder"] >= 14, "a full jar of gunpowder holds ten rounds' worth")
 end
+do -- nothing bought here may be unpacked or made into something that sells for more, whatever the scanner and the bonuses
+    local p, cap = MZTShop.priceTable.price, MZTShop.priceTable.cap
+    local function total(goods, unit)
+        local sum = 0
+        for name, n in pairs(goods) do sum = sum + n * unit(name:find("%.") and name or "Base." .. name) end
+        return sum
+    end
+    local loops = {
+        { { WireStack = 1 }, { Wire = 12 } }, { { BarbedWireStack = 1 }, { BarbedWire = 12 } }, { { SheetRopeBundle = 1 }, { SheetRope = 12 } },
+        { { CigarettePack = 1 }, { CigaretteSingle = 20 }, 2 },     -- a cigarette never sells below $1
+        { { Gravelbag = 5 }, { LongJohns_Crafted_Burlap = 1 } }, { { Gravelbag = 2 }, { Bag_Gunny = 1 }, 2 },     -- thread not counted
+        { { Gravelbag = 2 }, { Bag_ClothSatchel_Burlap = 1 }, 2 }, { { Gravelbag = 1 }, { Gorget_Burlap = 1 }, 1 },
+        { { Kettle = 1, LongHandle = 1, DenimStrips = 2, NutsBolts = 1, Rope = 1 }, { KettleMace_Wood = 1 } },
+        { { Kettle = 1, MetalPipe = 1, DenimStrips = 2, NutsBolts = 1, Rope = 1 }, { KettleMace_Metal = 1 } },
+        { { Bucket = 1, LongHandle = 1, DenimStrips = 2, NutsBolts = 1 }, { BucketMace_Wood = 1 } },
+        { { Bucket = 1, MetalPipe = 1, DenimStrips = 2, NutsBolts = 1 }, { BucketMace_Metal = 1 } },
+    }
+    for _, made in ipairs({ { GoldCup = 1 }, { Goblet_Gold = 1 }, { Hat_HockeyMask_Gold = 1 }, { Fork_Gold = 2 }, { Spoon_Gold = 2 }, { ButterKnife_Gold = 2 }, { GoldCoin = 10 } }) do
+        table.insert(loops, { { Lantern_Hurricane_Gold = 1 }, made })
+    end
+    for _, tier in ipairs({ { 1.1, 0.9 }, { 0.8, 1.2 }, { 0.55, 1.3 * 1.1 * 1.06 } }) do
+        for i, loop in ipairs(loops) do
+            local cost = total(loop[1], function(ft) return math.max(1, round(p[ft] * tier[1])) end)
+            local sale = total(loop[2], function(ft) return math.max(1, math.min(round(p[ft] * 0.25 * tier[2]), cap[ft] or math.huge)) end)
+            assert(sale <= cost + (loop[3] or 0), "profit loop " .. i .. ": " .. cost .. " -> " .. sale)
+        end
+    end
+    eq(p["OCP.RakeHeadCarton"], 6 * p["OCP.RakeHeadBox"], "a carton of rake heads is six boxes")
+end
 do -- cards go by rarity, and sealed goods cost more than their cards sell for
     local p, n = MZTShop.priceTable.price, 0
     eq(p["PokemonTCG.BS046Charmander"], 10, "common card")
