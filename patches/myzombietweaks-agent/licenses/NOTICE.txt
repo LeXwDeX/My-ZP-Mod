@@ -1,0 +1,4 @@
+StairView.java / StairView*.class in MyZombieTweaks.jar are derived from Staircast 1.2.0
+(https://github.com/copiumsawsed/pz-Staircast, commit ac99ae3), Copyright (c) 2026 copiumsawsed,
+modified on 2027-01-02, and are licensed under the GNU LGPL version 3 (LGPL-3.0.txt, GPL-3.0.txt).
+Source: StairView.java in this folder of the jar, or https://github.com/LeXwDeX/My-ZP-Mod, patches/myzombietweaks-agent/StairView.java

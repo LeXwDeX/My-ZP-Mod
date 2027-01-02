@@ -1,0 +1,8 @@
+{
+ "3684713089": {
+  "title": "Staircast (stair view in MyZombieTweaks.jar)",
+  "time_updated": 1796428239,
+  "base": "/DATA/Coding/upstream-originals/staircast/repo, commit ac99ae3",
+  "ours": "/DATA/Coding/My-ZP-Mod/patches/myzombietweaks-agent/StairView.java"
+ }
+}

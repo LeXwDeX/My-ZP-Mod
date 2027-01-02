@@ -20,6 +20,7 @@ import java.lang.constant.MethodTypeDesc;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.security.ProtectionDomain;
+import java.util.Map;
 import java.util.Set;
 
 public final class MyZombieTweaksAgent {
@@ -40,6 +41,34 @@ public final class MyZombieTweaksAgent {
     private static final String GRID_SQUARE = "zombie/iso/IsoGridSquare";
     private static final String MAP_LOADER = "zombie/iso/IsoMetaGrid$MetaGridLoaderThread";
     private static final String RE_CREATURE = "svide/rebows/REZed"; // Workshop 3860548217, loaded by ZombieBuddy
+
+    private static final ClassDesc STAIR_TYPE = ClassDesc.of("StairView");
+    private static final ClassDesc THROWABLE_TYPE = ClassDesc.of("java.lang.Throwable");
+
+    private static final String PZOPT_TORCH = "pzopt/TorchSource"; // only with PZ Optimization; the stair view works without this one
+
+    private record Hook(String enter, String enterDesc, String exit) {
+    }
+
+    // class -> method -> the StairView calls around it; the arguments of "enter" are the first ones of the method
+    private static final Map<String, Map<String, Hook>> STAIR_HOOKS = Map.of(
+        "zombie/iso/IsoWorld", Map.of(
+            "renderInternal()V", new Hook("world", "(Lzombie/iso/IsoWorld;)V", null)),
+        "zombie/iso/fboRenderChunk/FBORenderCell", Map.of(
+            "renderInternal()V", new Hook("cellEnter", "()V", "cellExit"),
+            "renderTilesInternal(I)V", new Hook(null, null, "cellExit"),
+            "renderPlayers(I)V", new Hook("playersEnter", "()V", "playersExit"),
+            "isPotentiallyObscuringObject(Lzombie/iso/IsoObject;)Z", new Hook("obscures", "(Lzombie/iso/IsoObject;)Z", null)),
+        "zombie/iso/fboRenderChunk/FBORenderTrees", Map.of(
+            "init()V", new Hook("treesEnter", "()V", "treesExit")),
+        "zombie/iso/LightingJNI", Map.of(
+            "checkPlayerTorches(Lzombie/characters/IsoPlayer;I)I", new Hook("torchEnter", "(Lzombie/characters/IsoPlayer;I)V", "torchExit"),
+            "updatePlayer(I)V", new Hook("lightEnter", "(I)V", "lightExit")),
+        "zombie/iso/weather/fx/WeatherFxMask", Map.of(
+            "initMask()V", new Hook("maskEnter", "()V", "maskExit"),
+            "renderFxMask(I)V", new Hook("fxEnter", "(I)V", "fxExit")),
+        PZOPT_TORCH, Map.of(
+            "renderFrame()V", new Hook("lampEnter", "()V", "lampExit")));
 
     private static final ClassDesc CONTAINER_TYPE = ClassDesc.of("zombie.inventory.ItemContainer");
     private static final ClassDesc CONTAINER_ID_TYPE = ClassDesc.of("zombie.network.fields.ContainerID");
@@ -119,7 +148,8 @@ public final class MyZombieTweaksAgent {
             if (BODY_DAMAGE.equals(name) || CONTAINER.equals(name)
                 || INVENTORY_ITEM.equals(name) || CONTAINER_ID.equals(name) || SERVER_PLAYER_DB.equals(name)
                 || LUA_MANAGER.equals(name) || BASE_VEHICLE.equals(name) || COMBAT_MANAGER.equals(name)
-                || GRID_SQUARE.equals(name) || MAP_LOADER.equals(name)) { // PZOServerEngine loads BaseVehicle first
+                || GRID_SQUARE.equals(name) || MAP_LOADER.equals(name)
+                || stairView(name)) { // PZOServerEngine loads BaseVehicle first
                 try {
                     instrumentation.retransformClasses(loaded);
                 } catch (Exception | LinkageError error) {
@@ -791,6 +821,64 @@ public final class MyZombieTweaksAgent {
         }
     }
 
+    // "tsc.": prepare.py replaces only those on the server, where server/manifest.json turns this off
+    private static boolean stairView(String className) {
+        return className != null && STAIR_HOOKS.containsKey(className) && !"0".equals(System.getProperty("tsc.stairView"));
+    }
+
+    // Calls hook.enter first and hook.exit on every way out of the method, exceptions included.
+    private static final class HookTransform implements CodeTransform {
+        private final Hook hook;
+        private final int firstSlot; // of the first argument of "enter"
+        private final int[] matches;
+        private java.lang.classfile.Label start;
+
+        private HookTransform(Hook hook, int firstSlot, int[] matches) {
+            this.hook = hook;
+            this.firstSlot = firstSlot;
+            this.matches = matches;
+        }
+
+        @Override
+        public void atStart(CodeBuilder code) {
+            if (hook.enter() != null) {
+                MethodTypeDesc desc = MethodTypeDesc.ofDescriptor(hook.enterDesc());
+                int slot = firstSlot;
+                for (ClassDesc argument : desc.parameterList()) {
+                    TypeKind kind = TypeKind.from(argument);
+                    code.loadLocal(kind, slot);
+                    slot += kind.slotSize();
+                }
+                code.invokestatic(STAIR_TYPE, hook.enter(), desc);
+                if (desc.returnType().equals(ConstantDescs.CD_boolean)) { // true: the method answers true at once
+                    var original = code.newLabel();
+                    code.ifeq(original).iconst_1().ireturn().labelBinding(original);
+                }
+            }
+            start = code.newLabel();
+            code.labelBinding(start);
+            matches[0]++;
+        }
+
+        @Override
+        public void accept(CodeBuilder code, CodeElement element) {
+            if (hook.exit() != null && element instanceof Instruction instruction && isReturnOpcode(instruction.opcode())) {
+                code.invokestatic(STAIR_TYPE, hook.exit(), VOID_DESC);
+            }
+            code.with(element);
+        }
+
+        @Override
+        public void atEnd(CodeBuilder code) {
+            if (hook.exit() == null) return;
+            var end = code.newLabel();
+            code.labelBinding(end)
+                .invokestatic(STAIR_TYPE, hook.exit(), VOID_DESC)
+                .athrow()
+                .exceptionCatch(start, end, end, THROWABLE_TYPE);
+        }
+    }
+
     private static final class MissingBoneTransform implements CodeTransform {
         private final int[] matches;
 
@@ -873,6 +961,9 @@ public final class MyZombieTweaksAgent {
             }
             if (GRID_SQUARE.equals(className)) {
                 return transformGridSquare(loader, bytes);
+            }
+            if (stairView(className)) {
+                return transformStairView(loader, className, bytes);
             }
             return null;
         }
@@ -1008,6 +1099,47 @@ public final class MyZombieTweaksAgent {
                 return patched;
             } catch (RuntimeException error) {
                 MyZombieTweaksRuntime.warn("[MyZombieTweaks] Could not patch IsoGridSquare: " + error);
+                return null;
+            }
+        }
+
+        private byte[] transformStairView(ClassLoader loader, String className, byte[] bytes) {
+            String shortName = className.substring(className.lastIndexOf('/') + 1);
+            try {
+                ClassFile classFile = loader == null ? ClassFile.of() : ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
+                    ClassHierarchyResolver.ofResourceParsing(loader).orElse(ClassHierarchyResolver.defaultResolver())));
+                ClassModel target = classFile.parse(bytes);
+                Map<String, Hook> hooks = STAIR_HOOKS.get(className);
+                int[] matches = {0};
+                byte[] patched = classFile.transformClass(target, (builder, element) -> {
+                    Hook hook = element instanceof MethodModel method
+                        ? hooks.get(method.methodName().stringValue() + method.methodType().stringValue()) : null;
+                    if (hook == null) {
+                        builder.with(element);
+                        return;
+                    }
+                    MethodModel method = (MethodModel) element;
+                    boolean self = hook.enterDesc() != null && hook.enterDesc().startsWith("(L" + className + ";");
+                    int firstSlot = self || method.flags().has(java.lang.reflect.AccessFlag.STATIC) ? 0 : 1;
+                    builder.transformMethod(method, MethodTransform.transformingCode(
+                        CodeTransform.ofStateful(() -> new HookTransform(hook, firstSlot, matches))));
+                });
+                if (matches[0] != hooks.size()) {
+                    if (className.equals(PZOPT_TORCH)) {
+                        MyZombieTweaksRuntime.warn("[MyZombieTweaks] Unexpected TorchSource shape: the torch of PZ Optimization rises early on the stairs");
+                        return null;
+                    }
+                    MyZombieTweaksRuntime.stairViewBroken = true;
+                    MyZombieTweaksRuntime.warn("[MyZombieTweaks] Unexpected " + shortName + " shape: " + matches[0] + " of " + hooks.size()
+                        + " methods; the next floor is not shown from the stairs");
+                    return null;
+                }
+                MyZombieTweaksRuntime.say("[MyZombieTweaks] Patched " + shortName + ": stair view (" + matches[0] + " hooks)");
+                return patched;
+            } catch (RuntimeException error) {
+                MyZombieTweaksRuntime.stairViewBroken |= !className.equals(PZOPT_TORCH);
+                MyZombieTweaksRuntime.warn("[MyZombieTweaks] " + shortName + " not patched, "
+                    + (className.equals(PZOPT_TORCH) ? "the torch of PZ Optimization rises early on the stairs: " : "the next floor is not shown from the stairs: ") + error);
                 return null;
             }
         }

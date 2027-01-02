@@ -1,6 +1,6 @@
 # MyZombieTweaks Java Agent（MyZombieTweaks.jar）
 
-`MyZombieTweaks.jar` 1.2.11 面向 Project Zomboid Build 42.23.0（revision bda9fe80f6；第 6 项的方法签名与字节码形状已对 42.23.0 的 `projectzomboid.jar` 重新核对），由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
+`MyZombieTweaks.jar` 1.2.12 面向 Project Zomboid Build 42.23.0（revision bda9fe80f6；第 6 项的方法签名与字节码形状已对 42.23.0 的 `projectzomboid.jar` 重新核对），由原 `CarryWeightAgent.jar`（1.1.0）更名升级而来，整合以下运行时优化与调整：
 
 1. **人物负重倍率 ×12（原 CarryWeightAgent）**
    - `BodyDamage.UpdateStrength`：按原版结算力量、状态与特质后，将玩家超重阈值乘 12（如 12→144、18→216、20→240）。
@@ -75,13 +75,24 @@
    - 1.2.10：在客户端上，这个类加载时游戏日志还不能写，打印“已打补丁”会抛错，补丁跟着作废，灯因此不亮。现在所有日志都走 `say` / `warn`，写不了就留到 Lua 启动时补写（带 `(logged late)`）。**在类转换器里不得直接用 `System.out` / `System.err`。**
    - 开关：`-Dmzt.baseRooms=0`。测试见 `roomtest/`。
 
+14. **楼梯视野（`StairView`，1.2.12 新增，仅客户端）**
+   - 现象：游戏只画角色所在的那一层，爬到楼梯顶之前看不到楼上，楼梯口的僵尸会突然出现。
+   - 改动：在楼梯上、朝上走、头部高过上一层地板时，绘制世界的这段时间把角色当作站在上一层，于是上层的房间、家具和墙壁提前画出来；角色本身仍画在楼梯上。下楼、乘车时不变。画完立即放回原位，出错也会放回，存档和联机同步用的位置不受影响。
+   - 来源：移植自 Staircast 1.2.0（https://github.com/copiumsawsed/pz-Staircast，提交 ac99ae3，工坊 3684713089，作者 copiumsawsed）。`StairView.java` 按 LGPL v3 授权，许可证在 `licenses/`，打包时放进 jar 的 `META-INF/licenses/`。上游更新由 `tools/release/upstream_check.py` 检查（仓库根 `upstream.json`）。
+   - 与原模组的不同：不依赖 ZombieBuddy；进出方法时保存并还原角色的实际位置；`pzopt` 在自己的线程里算视野多边形，画角色之前先等它算完。检测到 Staircast 或 Peek a View 启用时自动让给它们。
+   - 楼梯顶上方那一格没有房间时，会在本机补上旁边房间的编号（沿用原模组做法），只影响本机显示。
+   - 5 个绘制类任何一个对不上就整项停用，日志打 `the next floor is not shown from the stairs`；运行中出错打 `Stair view switched off` 并停用到重启游戏。第一次生效时打 `Stair view: drawing the next floor for the first time`。
+   - 装了 `pzopt` 时另接它的 `TorchSource.renderFrame`，让它的手电和游戏的手电一样，只在楼梯最上面一段照到楼上；这一处对不上只打一行日志，其余照常。
+   - 服务端不需要，`server/manifest.json` 里用 `tsc.stairView=0` 关掉（`prepare.py` 只接管 `tsc.` 开头的参数，所以沿用这个前缀）。客户端开关：`-Dtsc.stairView=0`。测试见 `stairtest/`；`stairtest/stub` 也是编译 `StairView.java` 用的桩类，不进 jar。`pzopt` 更新后，把客户端的 `pzopt` 目录拷到服务端，用 `PZOPT_OVERRIDES=<pzopt 目录>/overrides bash tools/verify.sh` 再核对一次。
+
 ## 构建与校验
 
 使用 JDK 25，在本目录执行：
 
 ```sh
 mkdir -p build
-javac --release 24 -d build MyZombieTweaksRuntime.java MyZombieTweaksAgent.java
+javac --release 24 -implicit:none -sourcepath stairtest/stub -d build MyZombieTweaksRuntime.java MyZombieTweaksAgent.java StairView.java
+mkdir -p build/META-INF && cp -r licenses build/META-INF/licenses && cp StairView.java build/META-INF/licenses/
 jar --create --file MyZombieTweaks.jar --manifest MANIFEST.MF -C build .
 ```
 
@@ -116,6 +127,8 @@ Windows 客户端将 `MyZombieTweaks.jar` 放到游戏目录（与 `ProjectZombo
 - `-Dmzt.weightCacheMs=0`：关闭容器重量缓存（默认 `300` ms）
 - `-Dmzt.favCacheMs=0`：关闭配方收藏星标缓存（默认 `500` ms）
 - `-Dmzt.localizeNames=0`：关闭物品名写入时汉化，退回 Lua 周期扫描
+
+楼梯视野的 5 个类在进入世界时另打 5 条 `Patched <类名>: stair view (N hooks)`。
 
 启动成功日志应包含 9 条补丁记录（客户端；装有 Resident Evil BOWs 时，BOSS 类加载后再多 1 条）；服务端加载 `ServerPlayerDB` 时再多 1 条：
 - `[MyZombieTweaks] Patched BodyDamage.UpdateStrength: player carry x12`

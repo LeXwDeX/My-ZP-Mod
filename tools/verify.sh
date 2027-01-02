@@ -50,7 +50,7 @@ git diff --check >/dev/null 2>&1 || bad "git diff --check 报错（行尾空白�
 # 5. Java agent：源码能否用 --release 24 编出与仓库 jar 相同的 class
 if [ -x "$JDK/bin/javac" ] && [ -d "$AGENT_SRC" ]; then
   tmp=$(mktemp -d)
-  if "$JDK/bin/javac" --release 24 -d "$tmp" "$AGENT_SRC/MyZombieTweaksRuntime.java" "$AGENT_SRC/MyZombieTweaksAgent.java" 2>"$tmp/err"; then
+  if "$JDK/bin/javac" --release 24 -implicit:none -sourcepath "$AGENT_SRC/stairtest/stub" -d "$tmp" "$AGENT_SRC/MyZombieTweaksRuntime.java" "$AGENT_SRC/MyZombieTweaksAgent.java" "$AGENT_SRC/StairView.java" 2>"$tmp/err"; then
     ref=$(mktemp -d); unzip -qo "$AGENT_SRC/MyZombieTweaks.jar" -d "$ref"
     d=0
     while IFS= read -r c; do
@@ -58,6 +58,8 @@ if [ -x "$JDK/bin/javac" ] && [ -d "$AGENT_SRC" ]; then
       cmp -s "$c" "$ref/$rel" || { d=$((d+1)); say "class 与仓库 jar 不同：$rel"; }
     done < <(find "$tmp" -name '*.class')
     [ "$d" -eq 0 ] && say "Java agent：源码重编与仓库 jar 的 class 一致" || bad "Java agent 源码与 jar 不同步（$d 个 class）"
+    cmp -s "$AGENT_SRC/StairView.java" "$ref/META-INF/licenses/StairView.java" && diff -rq -x StairView.java "$AGENT_SRC/licenses" "$ref/META-INF/licenses" >/dev/null \
+      || bad "jar 里缺 StairView 的许可证或源码（LGPL），用 tools/build-jar.sh --write 重编"
     rm -rf "$ref"
   else
     bad "Java agent 编译失败：$(tail -3 "$tmp/err")"
@@ -218,6 +220,31 @@ if [ -x "$JDK/bin/javac" ] && [ -d "$KZ" ]; then
     bad "保留本机敌人测试失败：$(tail -3 "$kz/err"; printf '%s' "${kzout:-}" | grep -m1 -E 'AssertionError|Exception')"
   fi
   rm -rf "$kz"
+fi
+
+# 5a-1f. Java agent 行为测试：楼梯视野（桩类 + 真 transformer；在服务端再校验真实的 5 个绘制类，并核对 StairView 用到的游戏成员都在）
+#   PZOPT_OVERRIDES=<pzopt/overrides 目录> 时另对 PZ Optimization 的覆盖类校验（客户端才有，手工传入）
+ST="$AGENT_SRC/stairtest"
+if [ -x "$JDK/bin/javac" ] && [ -d "$ST" ]; then
+  st=$(mktemp -d); st_real=()
+  if sudo -n cat "${PZ_PROD_ROOT:-/DATA/AppData/ProjectZomboid}/server/java/projectzomboid.jar" >"$st/pz.jar" 2>/dev/null; then
+    st_real=("$st/pz.jar")
+    [ -n "${PZOPT_OVERRIDES:-}" ] && st_real+=("$PZOPT_OVERRIDES")
+  elif [ "$(hostname)" = "cat-server" ]; then
+    bad "在服务端却读不到游戏 jar，楼梯视野没有对真实类校验"
+  fi
+  if "$JDK/bin/javac" --release 24 -implicit:none -sourcepath "$ST/stub" -d "$st/agent" "$AGENT_SRC/MyZombieTweaksRuntime.java" "$AGENT_SRC/MyZombieTweaksAgent.java" "$AGENT_SRC/StairView.java" 2>"$st/err" \
+     && find "$ST/stub" -name '*.java' -print0 | xargs -0 "$JDK/bin/javac" --release 24 -d "$st/stub" 2>>"$st/err" \
+     && "$JDK/bin/javac" --release 24 -cp "$st/agent:$st/stub" -d "$st/test" "$ST/TestStairView.java" 2>>"$st/err"; then
+    if stout=$("$JDK/bin/java" -Xverify:all -cp "$st/agent:$st/test:$st/stub" TestStairView "$st/stub" "${st_real[@]}" 2>&1); then
+      say "Java agent：楼梯视野行为测试通过（真实类：$([ ${#st_real[@]} -gt 0 ] && echo 已校验 || echo 跳过)，PZ Optimization 覆盖类：$([ ${#st_real[@]} -gt 1 ] && echo 已校验 || echo 跳过)）"
+    else
+      bad "楼梯视野行为测试失败：$(printf '%s' "$stout" | grep -m1 -E 'AssertionError|Exception')"
+    fi
+  else
+    bad "楼梯视野测试编译失败：$(tail -3 "$st/err")"
+  fi
+  rm -rf "$st"
 fi
 
 # 5a-2. SnowRampAgent 行为测试（桩类 + 真 transformer；能读到正式服游戏 jar 时再对真实 ClimateManager 转换并校验）

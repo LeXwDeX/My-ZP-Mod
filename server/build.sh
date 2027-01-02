@@ -42,7 +42,8 @@ for entry in "${AGENTS[@]}"; do
   fi
   mkdir -p "$TMP/$name/build" "$TMP/$name/ref"
   mapfile -t sources < <(find "$src" -maxdepth 1 -name '*.java' ! -name 'Test*.java' | sort)
-  "$JAVAC" --release "$release" -d "$TMP/$name/build" "${sources[@]}"
+  stubs=(); [ -d "$src/stairtest/stub" ] && stubs=(-implicit:none -sourcepath "$src/stairtest/stub")   # 只用来编译，不进 jar
+  "$JAVAC" --release "$release" "${stubs[@]}" -d "$TMP/$name/build" "${sources[@]}"
   unzip -qo "$jar" -d "$TMP/$name/ref"
   rm -rf "$TMP/$name/ref/META-INF"
   if ! diff -r "$TMP/$name/build" "$TMP/$name/ref" >/dev/null; then

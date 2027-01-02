@@ -83,7 +83,7 @@
     },
     {
       "name": "MyZombieTweaks",
-      "version": "1.2.11",
+      "version": "1.2.12",
       "jar": "MyZombieTweaks.jar",
       "location": "deploy",
       "inject": "vmargs",
@@ -91,7 +91,7 @@
       "args": null,
       "order": 60,
       "origin": "patches/myzombietweaks-agent",
-      "sha256": "8850911a28c4f28410e06e1a2628264373988ec2ef262f9861a36d3e81732ddf"
+      "sha256": "90ee8c5bd7efb1e1a4435f0cf5f89f25814b38a0a5da23a6e798f6203d030933"
     },
     {
       "name": "SnowRampAgent",
@@ -108,7 +108,8 @@
   ],
   "system_properties": {
     "tsc.nutritionScale": "0.2",
-    "tsc.calorieScale": "0.2"
+    "tsc.calorieScale": "0.2",
+    "tsc.stairView": "0"
   },
   "managed_script_env": "deploy/java-tool-options.env"
 }

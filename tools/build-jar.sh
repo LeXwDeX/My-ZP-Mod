@@ -14,7 +14,10 @@ SRC="$ROOT/patches/myzombietweaks-agent"
 
 BUILD=$(mktemp -d)
 trap 'rm -rf "$BUILD"' EXIT
-"$JDK/javac" --release 24 -d "$BUILD" "$SRC/MyZombieTweaksRuntime.java" "$SRC/MyZombieTweaksAgent.java"
+"$JDK/javac" --release 24 -implicit:none -sourcepath "$SRC/stairtest/stub" -d "$BUILD" \
+  "$SRC/MyZombieTweaksRuntime.java" "$SRC/MyZombieTweaksAgent.java" "$SRC/StairView.java"
+mkdir -p "$BUILD/META-INF" && cp -r "$SRC/licenses" "$BUILD/META-INF/licenses"   # StairView 来自 Staircast（LGPL v3），源码一起给
+cp "$SRC/StairView.java" "$BUILD/META-INF/licenses/"
 "$JDK/jar" --create --file "$BUILD/out.jar" --manifest "$SRC/MANIFEST.MF" -C "$BUILD" .
 
 echo "编出：$(stat -c%s "$BUILD/out.jar") 字节"

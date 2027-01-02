@@ -1034,6 +1034,8 @@ public final class MyZombieTweaksRuntime {
     // transformer that would silently undo the patch, so such lines are kept and written when Lua starts.
     private static final java.util.Queue<String> LATE_LOG = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
+    static volatile boolean stairViewBroken; // a class of the stair view could not be patched: StairView stays off
+
     static void say(String text) {
         write(System.out, text);
     }
