@@ -14,7 +14,7 @@ local function entry(ft, dc, extra)
     return e
 end
 local cards = { "Mod.CardCommon", "Mod.CardCommon2", "Mod.CardRare" }
-local list = { entry("Base.PropaneTank", "Material"), entry("Base.BlowTorch", "Tool"), entry("Base.CorpseAnimal", "Food"), entry("MeatExpansion.Elk_Whole", "Food"), entry("Mod.Turret", "Weapon"), entry("Mod.New", "WepFire"),
+local list = { entry("Base.PropaneTank", "Material"), entry("Base.BlowTorch", "Tool"), entry("Base.FabricRoll_DenimBlue", "Material"), entry("Base.CorpseAnimal", "Food"), entry("MeatExpansion.Elk_Whole", "Food"), entry("Mod.Turret", "Weapon"), entry("Mod.New", "WepFire"),
     entry("Mod.Gift", "Junk", { original = true, basePrice = 77 }), entry("Mod.Box", "Junk"), entry("Mod.Piece", "Junk"),
     entry("Mod.BrokenGlass", "Junk"), entry("Mod.ArmourA", "Junk"), entry("Mod.ArmourB", "Junk") }
 for _, ft in ipairs(cards) do table.insert(list, entry(ft, "PokemonCard")) end
@@ -70,6 +70,22 @@ do -- the cheapest goods are told apart at a glance
     assert(dung <= 2 and shirt >= dung + 10 and trousers >= shirt + 8, "cheap goods are spread out")
 end
 eq(MZTShop.priceTable.price["Base.SleepingBag_Camo"], 220, "sleeping bag") eq(MZTShop.priceTable.price["Base.SleepingBag_HighQuality_Brown"], 550, "good sleeping bag")
+do -- full fabric rolls sell like bought goods, whatever a one-use roll costs to make; blue ones like the other denim
+    local p, cap = MZTShop.priceTable.price, MZTShop.priceTable.cap
+    for _, c in ipairs({ "Cotton", "DenimBlue", "DenimDarkBlue", "DenimBlack" }) do
+        local ft = "Base.FabricRoll_" .. c
+        assert(p[ft] >= 200 and (cap[ft] or p[ft]) >= p[ft] * 0.25, "full roll not capped: " .. ft)
+    end
+    eq(p["Base.FabricRoll_DenimBlue"], p["Base.FabricRoll_DenimBlack"], "denim rolls cost the same")
+    -- twenty garments merge into a full roll: even at the best discount and the best sale bonuses that must not pay
+    for roll, clothes in pairs({ Cotton = { "Apron_BBQ", "BoobTube", "Shirt_CropTopNoArmTINT" },
+        DenimBlue = { "Shirt_NoSleeves_Crafted_Denim", "Dress_Knees_Crafted_Denim", "Shirt_Crafted_Denim", "Dress_Long_Crafted_Denim", "Bandeau_Denim" } }) do
+        local ft = "Base.FabricRoll_" .. roll
+        local best = math.min(round(p[ft] * 0.25 * 1.3 * 1.1 * 1.06), cap[ft] or math.huge)
+        for _, c in ipairs(clothes) do assert(20 * round(p["Base." .. c] * 0.55) >= best, "a roll made of bought clothes pays: " .. c) end
+    end
+    assert(cap["Base.GunPowder"] == nil or cap["Base.GunPowder"] >= 14, "a full jar of gunpowder holds ten rounds' worth")
+end
 do -- cards go by rarity, and sealed goods cost more than their cards sell for
     local p, n = MZTShop.priceTable.price, 0
     eq(p["PokemonTCG.BS046Charmander"], 10, "common card")
@@ -89,7 +105,7 @@ do -- cards go by rarity, and sealed goods cost more than their cards sell for
 end
 for name in pairs(MZTShop.priceTable.car) do assert(name:find("^%w+%.%w"), "full vehicle name: " .. name) end
 local listed = MZTShop.priceTable
-MZTShop.priceTable = { price = { ["Base.PropaneTank"] = 665, ["Base.BlowTorch"] = 565, ["Base.CorpseAnimal"] = 60, ["MeatExpansion.Elk_Whole"] = 120, ["Mod.Turret"] = 30000, ["PokemonTCG.PackBS"] = 335, ["Mod.Box"] = 100, ["Mod.Piece"] = 11, ["Mod.BrokenGlass"] = 13, ["Mod.ArmourA"] = 90, ["Mod.ArmourB"] = 90,
+MZTShop.priceTable = { price = { ["Base.PropaneTank"] = 665, ["Base.BlowTorch"] = 565, ["Base.FabricRoll_DenimBlue"] = 670, ["Base.CorpseAnimal"] = 60, ["MeatExpansion.Elk_Whole"] = 120, ["Mod.Turret"] = 30000, ["PokemonTCG.PackBS"] = 335, ["Mod.Box"] = 100, ["Mod.Piece"] = 11, ["Mod.BrokenGlass"] = 13, ["Mod.ArmourA"] = 90, ["Mod.ArmourB"] = 90,
         [cards[1]] = 4, [cards[2]] = 4, [cards[3]] = 310, ["Base.Newspaper"] = 18, ["Base.Newspaper_Times_New"] = 18, ["Base.Newspaper_New"] = 20 },
     cap = { ["Mod.Turret"] = 4400, ["Mod.ArmourA"] = 0 }, car = { ["Base.Car"] = 18000 }, byCategory = { Weapon = 195 } }
 assert(loadfile("mods/MyZombieTweaks/common/media/lua/shared/MZTZamazonPrices.lua"))()
@@ -155,6 +171,8 @@ eq(MZTShop.withPartials(function() return Z.itemKey(moveable("Mod.sprite_01_31",
 eq(by["Base.PropaneTank#partial"].price, 255, "empty price")
 eq(MZTShop.itemKey(tank(5000, "Base.BlowTorch")), "Base.BlowTorch", "unused torch")
 eq(MZTShop.itemKey(tank(4999, "Base.BlowTorch")), "Base.BlowTorch#partial", "used torch") eq(by["Base.BlowTorch#partial"].price, 127, "used torch")
+eq(MZTShop.itemKey(tank(5000, "Base.FabricRoll_DenimBlue")), "Base.FabricRoll_DenimBlue", "full roll")
+eq(MZTShop.itemKey(tank(1, "Base.FabricRoll_DenimBlue")), "Base.FabricRoll_DenimBlue#partial", "roll made of one garment") eq(by["Base.FabricRoll_DenimBlue#partial"].price, 20, "used roll")
 eq(Z.orderItemOk(tank(4999)), false, "orders want a full one")
 eq(Z.orderItemOk(tank(5000)), true, "full one accepted")
 eq(Z.sellOverrideState("Base.PropaneTank#partial"), "deny", "never buy covers the part-full ones")

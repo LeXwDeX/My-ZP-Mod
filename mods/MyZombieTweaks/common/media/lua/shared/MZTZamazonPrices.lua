@@ -90,7 +90,7 @@ local ALIAS = {
 local UNKNOWN_PRICE = 50
 
 -- items worth less than their listed price. The game has no separate item for them, so the shop sees such a piece under
--- its own key: a fuel container or blowtorch short of full is worth the empty one, an animal corpse goes by its weight in kg (all
+-- its own key: a fuel container or blowtorch short of full is worth the empty one, a started fabric roll a single use, an animal corpse goes by its weight in kg (all
 -- animals are one item, listed at the price of a large one)
 local PARTIAL, SCRAPS, CORPSE = "#partial", "#scraps", "Base.CorpseAnimal"
 local LESSER_PRICE = {
@@ -99,6 +99,13 @@ local LESSER_PRICE = {
     ["Base.BlowTorch"] = { [PARTIAL] = 127 },
     ["Base.PetrolCan"] = { [PARTIAL] = 65 },
     ["Base.JerryCan"] = { [PARTIAL] = 140 },
+    -- recipes make these with a single use left (one garment, one round, one sinew): that is all a used one is worth
+    ["Base.FabricRoll_Cotton"] = { [PARTIAL] = 8 },
+    ["Base.FabricRoll_DenimBlue"] = { [PARTIAL] = 20 },
+    ["Base.FabricRoll_DenimDarkBlue"] = { [PARTIAL] = 20 },
+    ["Base.FabricRoll_DenimBlack"] = { [PARTIAL] = 20 },
+    ["Base.GunPowder"] = { [PARTIAL] = 6 },
+    ["Base.Thread_Sinew"] = { [PARTIAL] = 4 },
     [CORPSE] = { ["#medium"] = 40, ["#small"] = 20, [SCRAPS] = 4 },
 }
 -- Meat Expansion's carcasses, once a portion has been cut off
